@@ -31,6 +31,8 @@ check:
     cd desktop && pnpm lint
     cd desktop && pnpm test
     cd desktop && pnpm test:e2e
+    cd backend && ./gradlew generateJooqClasses
+    cd backend && sh -c 'git diff --exit-code -- "$0" && test -z "$(git status --porcelain -- "$0")"' src/generated/jooq
     cd backend && ./gradlew build
     cd frontend && pnpm lint
     cd frontend && pnpm build
