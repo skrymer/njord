@@ -18,8 +18,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
 import { InOutChart, StatCard, TransactionsTable } from "./data-display"
 import { AppSidebar } from "./navigation"
-import { transactions } from "./sample-data"
-import { Section } from "./showcase"
+import { stats, transactions } from "./sample-data"
+import { Frame, Section } from "./showcase"
 
 function MonthScreen() {
   return (
@@ -45,18 +45,9 @@ function MonthScreen() {
           </div>
         </header>
         <div className="grid gap-4 lg:grid-cols-3">
-          <StatCard
-            title="Money in"
-            cents={646_430}
-            direction="in"
-            comparison="+$240.00 vs November"
-          />
-          <StatCard
-            title="Money out"
-            cents={389_015}
-            direction="out"
-            comparison="−$1,350.20 vs November"
-          />
+          {stats.map((stat) => (
+            <StatCard key={stat.title} {...stat} />
+          ))}
           <StatCard
             title="Net"
             cents={257_415}
@@ -100,12 +91,12 @@ export function ExampleScreen() {
       title="Example screen"
       lead="The month overview, built only from the tokens and components above."
     >
-      <div className="overflow-hidden rounded-xl ring-1 ring-foreground/10">
+      <Frame>
         <MonthScreen />
-      </div>
-      <div className="dark overflow-hidden rounded-xl ring-1 ring-foreground/10">
+      </Frame>
+      <Frame className="dark">
         <MonthScreen />
-      </div>
+      </Frame>
     </Section>
   )
 }

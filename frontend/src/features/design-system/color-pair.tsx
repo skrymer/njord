@@ -1,13 +1,23 @@
 import * as React from "react"
 
-import { cn } from "@/lib/utils"
+import { Badge } from "@/components/ui/badge"
+
+let pixel: CanvasRenderingContext2D | null | undefined
+
+/** One reusable 1×1 canvas, made on first use. */
+function pixelContext() {
+  if (pixel === undefined) {
+    const canvas = document.createElement("canvas")
+    canvas.width = canvas.height = 1
+    pixel = canvas.getContext("2d", { willReadFrequently: true })
+  }
+  return pixel
+}
 
 // Resolves any CSS color (hex, rgb, oklch, color-mix) to sRGB by painting one pixel.
 // Translucent colors are composited over the backdrop, as the browser would.
 function toRgb(color: string, backdrop = "#fff") {
-  const canvas = document.createElement("canvas")
-  canvas.width = canvas.height = 1
-  const context = canvas.getContext("2d", { willReadFrequently: true })
+  const context = pixelContext()
   if (!context) {
     return null
   }
@@ -38,16 +48,25 @@ function contrast(a: number[], b: number[]) {
   return (light + 0.05) / (dark + 0.05)
 }
 
+const levels = [
+  [7, "AAA"],
+  [4.5, "AA"],
+  [3, "AA Large"],
+] as const
+
+function wcagLevel(ratio: number) {
+  return levels.find(([least]) => ratio >= least)?.[1] ?? "Fail"
+}
+
+/** A surface with its text colour, and the contrast between them, re-measured when the theme changes. */
 export function ColorPair({
   name,
   background,
   foreground,
-  className,
 }: {
   name: string
   background: string
   foreground: string
-  className?: string
 }) {
   const ref = React.useRef<HTMLDivElement>(null)
   const [info, setInfo] = React.useState<{ ratio: number; bg: string } | null>(
@@ -59,7 +78,6 @@ export function ColorPair({
     if (!element) {
       return
     }
-    // Re-measure when the theme class on <html> changes.
     const measure = () => {
       const style = getComputedStyle(element)
       const page = getComputedStyle(document.body).backgroundColor
@@ -73,28 +91,17 @@ export function ColorPair({
       }
     }
     measure()
+    // The theme lives in <html>'s class.
     const observer = new MutationObserver(measure)
-    observer.observe(document.documentElement, { attributes: true })
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    })
     return () => observer.disconnect()
   }, [])
 
-  const level = !info
-    ? ""
-    : info.ratio >= 7
-      ? "AAA"
-      : info.ratio >= 4.5
-        ? "AA"
-        : info.ratio >= 3
-          ? "AA Large"
-          : "Fail"
-
   return (
-    <div
-      className={cn(
-        "flex flex-col overflow-hidden rounded-xl border",
-        className
-      )}
-    >
+    <div className="flex flex-col overflow-hidden rounded-xl border">
       <div
         ref={ref}
         style={{
@@ -103,20 +110,23 @@ export function ColorPair({
         }}
         className="flex h-24 items-end justify-between p-4"
       >
-        <span className="text-2xl font-medium">Aa</span>
+        <span className="type-figure-lg">Aa</span>
         {info && (
-          <span className="rounded-full border border-current/20 px-2 py-0.5 font-mono text-xs">
-            {info.ratio.toFixed(2)} {level}
-          </span>
+          <Badge
+            variant="outline"
+            className="border-current/20 font-mono text-current"
+          >
+            {info.ratio.toFixed(2)} {wcagLevel(info.ratio)}
+          </Badge>
         )}
       </div>
       <div className="flex flex-col gap-0.5 bg-background p-3">
-        <span className="text-sm font-medium">{name}</span>
-        <span className="font-mono text-xs text-muted-foreground">
+        <span className="type-label">{name}</span>
+        <span className="font-mono type-caption text-muted-foreground">
           --{background} / --{foreground}
         </span>
         {info && (
-          <span className="font-mono text-xs text-muted-foreground">
+          <span className="font-mono type-caption text-muted-foreground">
             {info.bg}
           </span>
         )}

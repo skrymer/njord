@@ -81,3 +81,38 @@ export const months = [
 ]
 
 export const accounts = ["Everyday", "NetBank Saver", "Credit card"]
+
+export const stats = [
+  {
+    title: "Money in",
+    cents: 646_430,
+    direction: "in",
+    comparison: "+$240.00 vs November",
+  },
+  {
+    title: "Money out",
+    cents: 389_015,
+    direction: "out",
+    comparison: "−$1,350.20 vs November",
+  },
+] as const satisfies readonly {
+  title: string
+  cents: number
+  direction: Direction
+  comparison: string
+}[]
+
+export const imports = [
+  {
+    file: "CSVData_Everyday_2026-12-12.csv",
+    meta: "142 rows · 12 Dec",
+    status: "warning",
+    label: "3 flagged",
+  },
+  {
+    file: "CSVData_Saver_2026-12-01.csv",
+    meta: "38 rows · 1 Dec",
+    status: "in",
+    label: "Imported",
+  },
+] as const

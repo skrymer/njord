@@ -41,9 +41,9 @@ import {
 } from "@/components/ui/sidebar"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
-import { Block, BlockGrid, Example, Section } from "./showcase"
+import { Block, BlockGrid, Example, Frame, Section } from "./showcase"
 
-export const contexts = [
+const contexts = [
   { title: "Overview", icon: WalletIcon },
   { title: "Transactions", icon: ArrowLeftRightIcon },
   { title: "Budgets", icon: PiggyBankIcon },
@@ -98,7 +98,7 @@ function Shell() {
       title="Sidebar"
       use="The app's left rail: one entry per area of njord, the current one highlighted."
     >
-      <div className="overflow-hidden rounded-xl ring-1 ring-foreground/10">
+      <Frame>
         <SidebarProvider className="min-h-0">
           <AppSidebar active="Transactions" />
           <SidebarInset className="p-4">
@@ -107,10 +107,16 @@ function Shell() {
             </span>
           </SidebarInset>
         </SidebarProvider>
-      </div>
+      </Frame>
     </Block>
   )
 }
+
+const tabs = [
+  ["transactions", "142 transactions this month."],
+  ["rules", "12 categorisation rules."],
+  ["settings", "The account's name and number."],
+] as const
 
 function TabsBlock() {
   return (
@@ -128,24 +134,15 @@ function TabsBlock() {
               Closed
             </TabsTrigger>
           </TabsList>
-          <TabsContent
-            value="transactions"
-            className="pt-3 type-body text-muted-foreground"
-          >
-            142 transactions this month.
-          </TabsContent>
-          <TabsContent
-            value="rules"
-            className="pt-3 type-body text-muted-foreground"
-          >
-            12 categorisation rules.
-          </TabsContent>
-          <TabsContent
-            value="settings"
-            className="pt-3 type-body text-muted-foreground"
-          >
-            The account&apos;s name and number.
-          </TabsContent>
+          {tabs.map(([value, text]) => (
+            <TabsContent
+              key={value}
+              value={value}
+              className="pt-3 type-body text-muted-foreground"
+            >
+              {text}
+            </TabsContent>
+          ))}
         </Tabs>
         <Tabs defaultValue="month" className="mt-4">
           <TabsList variant="line">

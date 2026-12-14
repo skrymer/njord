@@ -1,28 +1,20 @@
 import * as React from "react"
 
-import { cn } from "@/lib/utils"
-
-const defaultStates = [
-  "default",
-  "hover",
-  "focus",
-  "active",
-  "disabled",
-] as const
-
+/**
+ * A labelled variant × state grid. A raw table rather than ui/table: the cells need a spaced grid,
+ * not hairline rows.
+ */
 export function StateMatrix<Row extends string>({
   rows,
-  states = defaultStates,
+  states,
   render,
-  className,
 }: {
   rows: readonly Row[]
-  states?: readonly string[]
+  states: readonly string[]
   render: (row: Row, state: string) => React.ReactNode
-  className?: string
 }) {
   return (
-    <div className={cn("w-full overflow-x-auto", className)}>
+    <div className="w-full overflow-x-auto">
       <table className="w-full border-separate border-spacing-x-2 border-spacing-y-3">
         <thead>
           <tr>
@@ -31,7 +23,7 @@ export function StateMatrix<Row extends string>({
               <th
                 key={state}
                 scope="col"
-                className="text-left font-mono text-xs font-normal text-muted-foreground"
+                className="text-left font-mono type-caption text-muted-foreground"
               >
                 {state}
               </th>
@@ -43,7 +35,7 @@ export function StateMatrix<Row extends string>({
             <tr key={row}>
               <th
                 scope="row"
-                className="pr-4 text-left font-mono text-xs font-normal text-muted-foreground"
+                className="pr-4 text-left font-mono type-caption text-muted-foreground"
               >
                 {row}
               </th>
@@ -58,15 +50,16 @@ export function StateMatrix<Row extends string>({
   )
 }
 
-// Spread onto a component to pin a state without interaction.
+/** Props that pin [state] on a component without interaction, through the theme's data-preview variants. */
 export function previewState(state: string) {
   if (state === "disabled") {
     return { disabled: true }
   }
-
+  if (state === "invalid") {
+    return { "aria-invalid": true }
+  }
   if (["hover", "focus", "active"].includes(state)) {
     return { "data-preview": state }
   }
-
   return {}
 }

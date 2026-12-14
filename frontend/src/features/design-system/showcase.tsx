@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 
 /** A top-level band of the design page, reachable from the header's anchors by its id. */
@@ -8,22 +9,17 @@ export function Section({
   title,
   lead,
   children,
-  className,
 }: {
   id: string
   title: string
   lead: string
   children: React.ReactNode
-  className?: string
 }) {
   return (
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className={cn(
-        "scroll-mt-14 border-t bg-background py-10 text-foreground",
-        className
-      )}
+      className="scroll-mt-14 border-t bg-background py-10 text-foreground"
     >
       <div className="mx-auto flex max-w-6xl flex-col gap-8 px-8">
         <header className="flex flex-col gap-1">
@@ -61,26 +57,23 @@ export function Block({
   )
 }
 
-/** A framed example on the card surface, captioned with what it shows. */
+/** An example on a card, captioned with what it shows. */
 export function Example({
   caption,
   children,
   className,
 }: {
-  caption?: string
+  caption?: React.ReactNode
   children: React.ReactNode
   className?: string
 }) {
   return (
     <figure className="flex min-w-0 flex-col gap-2">
-      <div
-        className={cn(
-          "flex flex-wrap items-center gap-3 rounded-xl bg-card p-4 text-card-foreground ring-1 ring-foreground/10",
-          className
-        )}
+      <Card
+        className={cn("flex-row flex-wrap items-center gap-3 p-4", className)}
       >
         {children}
-      </div>
+      </Card>
       {caption && (
         <figcaption className="type-caption text-muted-foreground">
           {caption}
@@ -88,6 +81,17 @@ export function Example({
       )}
     </figure>
   )
+}
+
+/** A card frame with no padding, for a shell or screen that brings its own. */
+export function Frame({
+  children,
+  className,
+}: {
+  children: React.ReactNode
+  className?: string
+}) {
+  return <Card className={cn("gap-0 py-0", className)}>{children}</Card>
 }
 
 /** The two-column grid blocks sit in. */

@@ -37,10 +37,6 @@ import { StateMatrix, previewState } from "./state-matrix"
 
 const fieldStates = ["default", "hover", "focus", "disabled", "invalid"]
 
-function invalid(state: string) {
-  return state === "invalid" || undefined
-}
-
 function FieldMatrix() {
   return (
     <Block
@@ -58,22 +54,14 @@ function FieldMatrix() {
                 <InputGroupAddon>
                   <InputGroupText>$</InputGroupText>
                 </InputGroupAddon>
-                <InputGroupInput
-                  placeholder="0.00"
-                  aria-invalid={invalid(state)}
-                  {...previewState(state)}
-                />
+                <InputGroupInput placeholder="0.00" {...previewState(state)} />
               </InputGroup>
             )
           }
           if (row === "select") {
             return (
               <Select>
-                <SelectTrigger
-                  className="w-36"
-                  aria-invalid={invalid(state)}
-                  {...previewState(state)}
-                >
+                <SelectTrigger className="w-36" {...previewState(state)}>
                   <SelectValue placeholder="Account" />
                 </SelectTrigger>
                 <SelectContent>
@@ -92,7 +80,6 @@ function FieldMatrix() {
                 className="min-h-8 w-36"
                 rows={1}
                 placeholder="Note"
-                aria-invalid={invalid(state)}
                 {...previewState(state)}
               />
             )
@@ -101,7 +88,6 @@ function FieldMatrix() {
             <Input
               className="w-36"
               placeholder="Woolworths"
-              aria-invalid={invalid(state)}
               {...previewState(state)}
             />
           )

@@ -1,9 +1,21 @@
+import { lazy, Suspense } from "react"
+
 import { Button } from "@/components/ui/button"
-import { DesignSystemPage } from "@/features/design-system"
+
+// Its own chunk, so the page's charts and showcase never load with the app.
+const DesignSystemPage = lazy(() =>
+  import("@/features/design-system").then((module) => ({
+    default: module.DesignSystemPage,
+  }))
+)
 
 export function App() {
   if (window.location.pathname === "/design") {
-    return <DesignSystemPage />
+    return (
+      <Suspense>
+        <DesignSystemPage />
+      </Suspense>
+    )
   }
   return (
     <div className="flex min-h-svh p-6">

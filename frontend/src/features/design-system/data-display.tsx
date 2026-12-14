@@ -52,10 +52,12 @@ import { Amount } from "./amount"
 import {
   type Direction,
   type SampleTransaction,
+  imports,
   months,
+  stats,
   transactions,
 } from "./sample-data"
-import { Block, BlockGrid, Example, Section } from "./showcase"
+import { Block, BlockGrid, Example, Frame, Section } from "./showcase"
 
 /** DESIGN.md's stat card: a caption, one headline figure, one muted comparison line. */
 export function StatCard({
@@ -138,18 +140,15 @@ export function InOutChart() {
         />
         <ChartTooltip content={<ChartTooltipContent />} />
         <ChartLegend content={<ChartLegendContent />} />
-        <Bar
-          dataKey="in"
-          fill="var(--color-in)"
-          radius={[3, 3, 0, 0]}
-          maxBarSize={18}
-        />
-        <Bar
-          dataKey="out"
-          fill="var(--color-out)"
-          radius={[3, 3, 0, 0]}
-          maxBarSize={18}
-        />
+        {Object.keys(chartConfig).map((series) => (
+          <Bar
+            key={series}
+            dataKey={series}
+            fill={`var(--color-${series})`}
+            radius={[3, 3, 0, 0]}
+            maxBarSize={18}
+          />
+        ))}
       </BarChart>
     </ChartContainer>
   )
@@ -163,18 +162,9 @@ function Cards() {
       wide
     >
       <div className="grid gap-4 md:grid-cols-3">
-        <StatCard
-          title="Money in"
-          cents={646_430}
-          direction="in"
-          comparison="+$240.00 vs November"
-        />
-        <StatCard
-          title="Money out"
-          cents={389_015}
-          direction="out"
-          comparison="−$1,350.20 vs November"
-        />
+        {stats.map((stat) => (
+          <StatCard key={stat.title} {...stat} />
+        ))}
         <StatCard
           title="Transfers"
           cents={150_000}
@@ -193,10 +183,10 @@ function Tables() {
       use="Transactions and anything listed by row. 36px rows, no stripes, amounts last."
       wide
     >
-      <Card className="py-0">
+      <Frame>
         <TransactionsTable rows={transactions} />
-      </Card>
-      <Card className="py-0">
+      </Frame>
+      <Frame>
         <Table>
           <TableHeader>
             <TableRow>
@@ -220,7 +210,7 @@ function Tables() {
             <Button size="sm">Import CSV</Button>
           </EmptyContent>
         </Empty>
-      </Card>
+      </Frame>
     </Block>
   )
 }
@@ -258,10 +248,7 @@ function Items() {
     >
       <Example className="block p-0">
         <ItemGroup>
-          {[
-            "CSVData_Everyday_2026-12-12.csv",
-            "CSVData_Saver_2026-12-01.csv",
-          ].map((file, index) => (
+          {imports.map(({ file, meta, status, label }, index) => (
             <div key={file}>
               {index > 0 && <ItemSeparator />}
               <Item size="sm">
@@ -270,14 +257,10 @@ function Items() {
                 </ItemMedia>
                 <ItemContent>
                   <ItemTitle className="truncate">{file}</ItemTitle>
-                  <ItemDescription>
-                    {index ? "38 rows · 1 Dec" : "142 rows · 12 Dec"}
-                  </ItemDescription>
+                  <ItemDescription>{meta}</ItemDescription>
                 </ItemContent>
                 <ItemActions>
-                  <Badge variant={index ? "in" : "warning"}>
-                    {index ? "Imported" : "3 flagged"}
-                  </Badge>
+                  <Badge variant={status}>{label}</Badge>
                 </ItemActions>
               </Item>
             </div>

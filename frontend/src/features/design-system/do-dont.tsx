@@ -5,7 +5,8 @@ import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 
 import { Amount } from "./amount"
-import { BlockGrid, Section } from "./showcase"
+import { transactions } from "./sample-data"
+import { BlockGrid, Example, Section } from "./showcase"
 
 function Pair({
   rule,
@@ -39,31 +40,34 @@ function Verdict({
   children: React.ReactNode
 }) {
   return (
-    <figure className="flex flex-col gap-2">
-      <div className="flex min-h-24 flex-wrap items-center gap-2 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
-        {children}
-      </div>
-      <figcaption
-        className={cn("type-label", bad ? "text-destructive" : "text-money-in")}
-      >
-        {label}
-      </figcaption>
-    </figure>
+    <Example
+      className="min-h-24 gap-2"
+      caption={
+        <span
+          className={cn(
+            "type-label",
+            bad ? "text-destructive" : "text-money-in"
+          )}
+        >
+          {label}
+        </span>
+      }
+    >
+      {children}
+    </Example>
   )
 }
 
-const figures = [
-  { cents: 18_745, direction: "out" },
-  { cents: 642_118, direction: "in" },
-  { cents: 5_000, direction: "out" },
-] as const
+const figures = transactions
+  .filter((row) => row.direction !== "transfer")
+  .slice(0, 3)
 
 function Column({ tabular }: { tabular: boolean }) {
   return (
     <div className="flex w-full flex-col items-end">
       {figures.map((figure) => (
         <Amount
-          key={figure.cents}
+          key={figure.id}
           cents={figure.cents}
           direction={figure.direction}
           className={

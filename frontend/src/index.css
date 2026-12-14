@@ -64,8 +64,6 @@
     --radius-lg: 8px; /* buttons, inputs, tabs, popovers */
     --radius-xl: 10px; /* cards, dialogs */
     --radius-2xl: 12px; /* toasts */
-    --radius-3xl: 12px;
-    --radius-4xl: 9999px; /* badges */
 }
 
 :root {

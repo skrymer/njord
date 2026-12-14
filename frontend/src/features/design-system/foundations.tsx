@@ -7,8 +7,17 @@ import {
   WalletIcon,
 } from "lucide-react"
 
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+
 import { ColorPair } from "./color-pair"
-import { Block, BlockGrid, Example, Section } from "./showcase"
+import { Block, BlockGrid, Example, Frame, Section } from "./showcase"
 
 const pairs = [
   ["Canvas / ink", "background", "foreground"],
@@ -69,7 +78,7 @@ const radii = [
   ["md", "6px", "menu and select items", "rounded-md"],
   ["lg", "8px", "buttons, inputs, tabs, popovers", "rounded-lg"],
   ["xl", "10px", "cards, dialogs", "rounded-xl"],
-  ["4xl", "pill", "badges", "rounded-4xl"],
+  ["full", "pill", "badges", "rounded-full"],
 ] as const
 
 const elevations = [
@@ -143,34 +152,36 @@ function Typography() {
       use="Geist for everything, Geist Mono for codes. Figures are tabular wherever one can sit above another."
       wide
     >
-      <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
-        <table className="w-full">
-          <thead>
-            <tr className="border-b text-left text-muted-foreground">
-              <th className="px-4 py-2 type-label">Token</th>
-              <th className="px-4 py-2 type-label">Spec</th>
-              <th className="px-4 py-2 type-label">Use</th>
-              <th className="px-4 py-2 type-label">Specimen</th>
-            </tr>
-          </thead>
-          <tbody>
+      <Frame>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="px-4">Token</TableHead>
+              <TableHead className="px-4">Spec</TableHead>
+              <TableHead className="px-4">Use</TableHead>
+              <TableHead className="px-4">Specimen</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {typeScale.map(([token, spec, use, specimen]) => (
-              <tr key={token} className="border-b last:border-0">
-                <td className="px-4 py-3 font-mono type-caption">{token}</td>
-                <td className="px-4 py-3 type-caption text-muted-foreground">
+              <TableRow key={token}>
+                <TableCell className="px-4 font-mono type-caption">
+                  {token}
+                </TableCell>
+                <TableCell className="px-4 type-caption text-muted-foreground">
                   {spec}
-                </td>
-                <td className="px-4 py-3 type-caption text-muted-foreground">
+                </TableCell>
+                <TableCell className="px-4 type-caption text-muted-foreground">
                   {use}
-                </td>
-                <td className="max-w-80 truncate px-4 py-3">
+                </TableCell>
+                <TableCell className="max-w-80 truncate px-4">
                   <span className={token}>{specimen}</span>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </TableBody>
+        </Table>
+      </Frame>
       <p className="max-w-2xl type-body">
         Imported transactions are matched against the rules in{" "}
         <a

@@ -15,8 +15,6 @@ window.matchMedia ??= (query: string) =>
     removeListener: () => {},
     dispatchEvent: () => false,
   }) as MediaQueryList
-// jsdom has no 2D canvas and says so on every call; the design page's contrast check then measures nothing.
-HTMLCanvasElement.prototype.getContext = () => null
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
