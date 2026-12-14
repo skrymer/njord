@@ -21,7 +21,7 @@ class EmbeddedPostgresContextTest {
         val dataDir = dataDir("context")
 
         // When the app starts on it, and closes
-        val app = SpringApplicationBuilder(Application::class.java).run("--server.port=0", "--app.data-dir=$dataDir")
+        val app = SpringApplicationBuilder(Application::class.java).run("--app.data-dir=$dataDir")
         val server = app.getBean(Lease::class.java).server
         val dataSource = app.getBean(HikariDataSource::class.java)
         val answered = dataSource.connection.use { it.createStatement().executeQuery("SELECT 1").next() }
@@ -42,7 +42,7 @@ class EmbeddedPostgresContextTest {
 
         // When the app starts as the training run does, its exit named where only the environment reads it, not Spring
         val app = SpringApplicationBuilder(Application::class.java)
-            .run("--server.port=0", "--app.data-dir=$dataDir", "--spring.context.exit=onRefresh")
+            .run("--app.data-dir=$dataDir", "--spring.context.exit=onRefresh")
         val server = app.getBean(Lease::class.java).server
         val stopped = !server.isRunning
         app.close()
@@ -58,7 +58,7 @@ class EmbeddedPostgresContextTest {
 
         // When the app starts as the training run does
         val app = SpringApplicationBuilder(Application::class.java, Warmer::class.java)
-            .run("--server.port=0", "--app.data-dir=$dataDir", "--spring.context.exit=onRefresh")
+            .run("--app.data-dir=$dataDir", "--spring.context.exit=onRefresh")
         val warmed = app.getBean(Warmer::class.java).warmed
         app.close()
 

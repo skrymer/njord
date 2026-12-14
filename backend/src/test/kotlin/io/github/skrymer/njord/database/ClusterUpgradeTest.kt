@@ -50,7 +50,7 @@ class ClusterUpgradeTest {
 
     /** The app, on the bundled major, started on [dataDir] with [arguments] besides, as the desktop shell starts it. */
     private fun app(vararg arguments: String) = SpringApplicationBuilder(Application::class.java)
-        .run("--server.port=0", "--app.data-dir=$dataDir", *arguments)
+        .run("--app.data-dir=$dataDir", *arguments)
 
     private fun start() = postgres().start().also { started += it }
 
