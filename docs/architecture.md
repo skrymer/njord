@@ -9,12 +9,17 @@ Update a diagram in the change that adds or removes a container or an external s
 ```mermaid
 C4Context
   title System Context of njord
-  %% skrymer-ai:placeholder: /core:architecture draws this diagram from the code and the architecture ADR.
-  Person(user, "User", "Who uses njord")
-  System(system, "njord", "What njord does for them")
-  System_Ext(external, "External system", "A system njord depends on")
-  Rel(user, system, "Uses")
-  Rel(system, external, "Calls", "HTTPS")
+  Person(user, "User", "Tracks money in and out, spending and investments")
+  Person(agent, "Script or AI agent", "Queries njord on the user's machine")
+  System(njord, "njord", "Desktop personal finance app")
+  System_Ext(banks, "CommBank and RaboDirect", "Online banking; the user downloads CSV exports")
+  System_Ext(moomoo, "moomoo OpenAPI", "Brokerage: funds, positions, orders and fills")
+  System_Ext(keyring, "OS keyring", "Holds the key secrets are encrypted with")
+  Rel(user, njord, "Imports CSVs, budgets, reviews reports")
+  Rel(user, banks, "Exports transactions", "CSV")
+  Rel(agent, njord, "Calls", "REST or MCP over loopback HTTP")
+  Rel(njord, moomoo, "Pulls read-only", "OAuth 2.1, HTTPS")
+  Rel(njord, keyring, "Encrypts moomoo tokens with")
 ```
 
 ## Containers
@@ -22,12 +27,21 @@ C4Context
 ```mermaid
 C4Container
   title Containers of njord
-  %% skrymer-ai:placeholder: /core:architecture draws this diagram from the code and the architecture ADR.
-  Person(user, "User", "Who uses njord")
+  Person(user, "User", "Tracks money in and out, spending and investments")
+  Person(agent, "Script or AI agent", "Queries njord on the user's machine")
   System_Boundary(boundary, "njord") {
-    Container(app, "App", "Technology", "What it does")
-    ContainerDb(db, "Database", "Technology", "What it stores")
+    Container(shell, "Desktop shell", "Electron, TypeScript", "Windows, menus, backup and restore, spawns the backend, forwards /api")
+    Container(spa, "SPA", "React, TypeScript", "The finance screens, served over app://")
+    Container(backend, "Backend", "Kotlin, Spring Boot", "Domain modules and importers; REST and MCP")
+    ContainerDb(db, "Database", "Embedded PostgreSQL", "The app's data and import history")
   }
-  Rel(user, app, "Uses", "HTTPS")
-  Rel(app, db, "Reads and writes", "SQL")
+  System_Ext(moomoo, "moomoo OpenAPI", "Brokerage")
+  System_Ext(keyring, "OS keyring", "Holds the key secrets are encrypted with")
+  Rel(user, shell, "Uses")
+  Rel(spa, shell, "Calls /api", "app:// protocol")
+  Rel(shell, backend, "Forwards /api, backs up and restores", "JSON/HTTP, loopback, bearer token")
+  Rel(agent, backend, "Calls", "REST or MCP, loopback, API key")
+  Rel(backend, db, "Reads and writes", "SQL, jOOQ")
+  Rel(backend, moomoo, "Pulls read-only", "OAuth 2.1, HTTPS")
+  Rel(shell, keyring, "Encrypts tokens with", "safeStorage")
 ```
