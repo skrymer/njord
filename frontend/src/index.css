@@ -2,12 +2,31 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
 @custom-variant dark (&:is(.dark *));
 
+/* Lets the design page pin interaction states with data-preview="hover focus active". */
+@custom-variant hover {
+  @media (hover: hover) {
+    &:hover {
+      @slot;
+    }
+  }
+  &[data-preview~="hover"] {
+    @slot;
+  }
+}
+@custom-variant focus-visible (&:focus-visible, &[data-preview~="focus"]);
+@custom-variant active (&:active, &[data-preview~="active"]);
+
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-sans: 'Geist Variable', system-ui, sans-serif;
+    --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+    --color-money-in: var(--money-in);
+    --color-money-out: var(--money-out);
+    --color-warning: var(--warning);
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -39,82 +58,138 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+    /* DESIGN.md's radius steps, pinned to the classes the components use. */
+    --radius-sm: 4px; /* accents */
+    --radius-md: 6px; /* menu and select items */
+    --radius-lg: 8px; /* buttons, inputs, tabs, popovers */
+    --radius-xl: 10px; /* cards, dialogs */
+    --radius-2xl: 12px; /* toasts */
+    --radius-3xl: 12px;
+    --radius-4xl: 9999px; /* badges */
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
+    --background: oklch(0.985 0.002 247);
+    --foreground: oklch(0.21 0.012 255);
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
+    --card-foreground: oklch(0.21 0.012 255);
     --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --popover-foreground: oklch(0.21 0.012 255);
+    --primary: oklch(0.5 0.08 232);
+    --primary-foreground: oklch(0.985 0.004 232);
+    --secondary: oklch(0.955 0.005 247);
+    --secondary-foreground: oklch(0.25 0.012 255);
+    --muted: oklch(0.955 0.005 247);
+    --muted-foreground: oklch(0.5 0.014 255);
+    --accent: oklch(0.945 0.008 240);
+    --accent-foreground: oklch(0.21 0.012 255);
+    --destructive: oklch(0.55 0.19 25);
+    --border: oklch(0.915 0.005 247);
+    --input: oklch(0.88 0.006 247);
+    --ring: oklch(0.5 0.08 232);
+    --money-in: oklch(0.5 0.1 155);
+    --money-out: oklch(0.52 0.13 15);
+    --warning: oklch(0.56 0.12 65);
+    --chart-1: oklch(0.55 0.08 232);
+    --chart-2: oklch(0.63 0.08 185);
+    --chart-3: oklch(0.7 0.1 80);
+    --chart-4: oklch(0.58 0.08 300);
+    --chart-5: oklch(0.72 0.03 250);
+    --radius: 8px;
+    --sidebar: oklch(0.97 0.004 247);
+    --sidebar-foreground: oklch(0.21 0.012 255);
+    --sidebar-primary: oklch(0.5 0.08 232);
+    --sidebar-primary-foreground: oklch(0.985 0.004 232);
+    --sidebar-accent: oklch(0.93 0.008 240);
+    --sidebar-accent-foreground: oklch(0.21 0.012 255);
+    --sidebar-border: oklch(0.915 0.005 247);
+    --sidebar-ring: oklch(0.5 0.08 232);
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --background: oklch(0.17 0.008 255);
+    --foreground: oklch(0.94 0.005 247);
+    --card: oklch(0.205 0.009 255);
+    --card-foreground: oklch(0.94 0.005 247);
+    --popover: oklch(0.225 0.009 255);
+    --popover-foreground: oklch(0.94 0.005 247);
+    --primary: oklch(0.72 0.08 228);
+    --primary-foreground: oklch(0.18 0.02 235);
+    --secondary: oklch(0.26 0.01 255);
+    --secondary-foreground: oklch(0.94 0.005 247);
+    --muted: oklch(0.26 0.01 255);
+    --muted-foreground: oklch(0.7 0.012 255);
+    --accent: oklch(0.27 0.012 245);
+    --accent-foreground: oklch(0.94 0.005 247);
+    --destructive: oklch(0.68 0.17 22);
+    --border: oklch(1 0 0 / 9%);
+    --input: oklch(1 0 0 / 14%);
+    --ring: oklch(0.72 0.08 228);
+    --money-in: oklch(0.75 0.11 155);
+    --money-out: oklch(0.74 0.12 15);
+    --warning: oklch(0.79 0.12 75);
+    --chart-1: oklch(0.72 0.08 228);
+    --chart-2: oklch(0.74 0.08 185);
+    --chart-3: oklch(0.8 0.1 80);
+    --chart-4: oklch(0.72 0.08 300);
+    --chart-5: oklch(0.6 0.03 250);
+    --sidebar: oklch(0.19 0.008 255);
+    --sidebar-foreground: oklch(0.94 0.005 247);
+    --sidebar-primary: oklch(0.72 0.08 228);
+    --sidebar-primary-foreground: oklch(0.18 0.02 235);
+    --sidebar-accent: oklch(0.26 0.012 245);
+    --sidebar-accent-foreground: oklch(0.94 0.005 247);
+    --sidebar-border: oklch(1 0 0 / 9%);
+    --sidebar-ring: oklch(0.72 0.08 228);
+}
+
+/* Hairlines carry the structure: no shadow on fields or buttons, soft for menus, deeper for dialogs. */
+@theme {
+    --shadow-xs: 0 0 #0000;
+    --shadow-sm: 0 0 #0000;
+    --shadow-md: 0 1px 2px oklch(0.2 0.01 255 / 0.06), 0 4px 12px oklch(0.2 0.01 255 / 0.08);
+    --shadow-lg: 0 1px 3px oklch(0.2 0.01 255 / 0.08), 0 12px 32px oklch(0.2 0.01 255 / 0.14);
+}
+
+/* DESIGN.md's type scale. Utilities, not --text-* keys, so cn() never mistakes one for a colour. */
+@utility type-page-title {
+    font-size: 20px;
+    line-height: 28px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+@utility type-section-title {
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 600;
+}
+@utility type-body {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+}
+@utility type-label {
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+}
+@utility type-caption {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 400;
+}
+@utility type-figure-lg {
+    font-size: 28px;
+    line-height: 32px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+}
+@utility type-figure {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
 }
 
 @layer base {

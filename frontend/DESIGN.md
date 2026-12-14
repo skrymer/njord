@@ -1,0 +1,80 @@
+# njord design
+
+A calm, data-dense finance tool for one person, opened often to read numbers. The design gets out
+of the way of the figures: neutral surfaces, one accent, hairlines instead of shadows, and amounts
+that line up.
+
+## Overview
+
+- **Personality:** quiet, precise, trustworthy. Closer to a well-set ledger than a dashboard with a
+  marketing gloss.
+- **Density:** compact. 32px controls, 8px radius on controls, tables with 36px rows, generous only
+  around page headings.
+- **Signature:** money in a tabular figure, coloured by its direction, never shouted.
+- **Platform:** desktop only, in the Electron shell. Layouts target windows 1024px wide and up;
+  nothing is designed for phones.
+- **Live reference:** the design page at `/design` (`just frontend`, then
+  `http://localhost:5173/design`) renders every token and component below.
+
+## Colors
+
+Neutral surfaces on a cool grey, one accent for actions and focus, and semantic money colours.
+Every colour is a role; components use the role, never a raw value.
+
+| Role      | Token                        | Light                                 | Dark                  | Use                                                            |
+| --------- | ---------------------------- | ------------------------------------- | --------------------- | -------------------------------------------------------------- |
+| Canvas    | `background`                 | near-white                            | near-black, not pure  | The page floor                                                 |
+| Ink       | `foreground`                 | near-black                            | near-white            | Body text, figures                                             |
+| Card      | `card`                       | white                                 | one step above canvas | Cards, table surfaces                                          |
+| Muted     | `muted` / `muted-foreground` | soft grey / mid grey                  |                       | Bands, secondary text, captions                                |
+| Accent    | `primary`                    | muted teal-blue                       | lighter teal-blue     | The one primary action per view, focus ring, selected state    |
+| Hairline  | `border` / `input`           | light grey                            | white at 10–15%       | Card edges, table rules, field outlines                        |
+| Money in  | `money-in`                   | muted green                           | lighter muted green   | Income, positive net                                           |
+| Money out | `money-out`                  | muted rose                            | lighter muted rose    | Spending, negative net                                         |
+| Transfer  | `muted-foreground`           |                                       |                       | A transfer between the user's own accounts: neither in nor out |
+| Flagged   | `warning`                    | amber                                 | lighter amber         | A flagged import, a reconciliation mismatch                    |
+| Error     | `destructive`                | red                                   | lighter red           | Validation errors, destructive actions                         |
+| Charts    | `chart-1`…`chart-5`          | accent first, then distinct calm hues |                       | Series in charts; in and out use the money colours             |
+
+## Typography
+
+One family, Geist, with Geist Mono for codes and identifiers. Figures use tabular numerals
+everywhere a number can sit above another.
+
+| Token                | Spec                        | Use                                              |
+| -------------------- | --------------------------- | ------------------------------------------------ |
+| `type-page-title`    | 20px / 28px / 600 / -0.01em | The page heading                                 |
+| `type-section-title` | 15px / 22px / 600           | Card and section headings                        |
+| `type-body`          | 14px / 20px / 400           | Body text, table cells                           |
+| `type-label`         | 13px / 18px / 500           | Field labels, column headers                     |
+| `type-caption`       | 12px / 16px / 400           | Hints, timestamps, footnotes                     |
+| `type-figure-lg`     | 28px / 32px / 600 / tabular | The headline figure of a card (this month's net) |
+| `type-figure`        | 14px / 20px / 500 / tabular | An amount in a table or list                     |
+
+## Shapes and elevation
+
+- Radius: 4px accents, 6px menu items, 8px controls, 10px cards and dialogs, pill badges.
+- Elevation: hairline only for cards. A soft shadow for popovers and menus, a deeper one for
+  dialogs. No shadow on buttons or fields.
+
+## Components
+
+- **Amount:** an amount is right-aligned in tables, tabular, with its sign. In is `money-in` and
+  out is `money-out`; a transfer and a zero are `muted-foreground`. Currency is shown once per
+  column header or card, not on every row.
+- **Table:** 36px rows, hairline rules between rows, no zebra stripes, sticky header, amounts in
+  the last column.
+- **Stat card:** a caption, one `type-figure-lg` figure, and one muted comparison line
+  ("+$240 vs last month").
+- **Badge:** small and quiet: secondary by default; the import status badges use the semantic
+  colours as a tint, never a solid fill.
+- **Navigation:** a left sidebar with the bounded contexts (Transactions, Budgets, Investments,
+  Imports, Settings).
+
+## Do's and Don'ts
+
+- Do keep one primary button per view. Don't put two accent buttons side by side.
+- Do colour an amount by its direction. Don't colour a whole row or cell background.
+- Do align amounts on tabular figures. Don't use proportional figures in a column of numbers.
+- Do use hairlines to separate. Don't add shadows to cards.
+- Don't use pure black or pure white surfaces in dark mode.
