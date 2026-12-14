@@ -1,0 +1,11 @@
+{
+  "name": "njord",
+  "stacks": [
+    "desktop"
+  ],
+  "group": "io.github.skrymer",
+  "database": "embedded-postgres",
+  "port": "47508",
+  "mcp": "yes",
+  "github": "no"
+}

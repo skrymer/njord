@@ -1,0 +1,45 @@
+#!/bin/sh
+# The skrymer-ai pre-commit hook: each stack root with staged files runs its lint on what is staged.
+# /core:setup rewrites the lines between the skrymer-ai markers; edits outside them are kept.
+# skrymer-ai:start
+skrymer_aside() {
+  [ -n "$skrymer_patch" ] && return 0
+  skrymer_patch="$(git rev-parse --git-path skrymer-ai)/unstaged-$$.patch"
+  mkdir -p "$(dirname "$skrymer_patch")" || exit 1
+  git diff-files -p --binary --no-color --diff-filter=MDT --ignore-submodules > "$skrymer_patch" || exit 1
+  if [ ! -s "$skrymer_patch" ]; then rm -f "$skrymer_patch"; return 0; fi
+  trap 'skrymer_status=$?; skrymer_putback || skrymer_status=1; exit $skrymer_status' EXIT
+  trap 'exit 1' HUP INT TERM
+  git diff-files --name-only -z --diff-filter=MDT --ignore-submodules | xargs -0 git checkout -q -- || exit 1
+}
+skrymer_putback() {
+  [ -n "$skrymer_patch" ] && [ -s "$skrymer_patch" ] || return 0
+  trap - EXIT HUP INT TERM
+  if ! git apply --whitespace=nowarn "$skrymer_patch" 2>/dev/null; then
+    git diff-files --name-only -z --diff-filter=MDT --ignore-submodules | xargs -0 -r git checkout -q --
+    if ! git apply --whitespace=nowarn "$skrymer_patch" 2>/dev/null; then
+      echo "skrymer-ai: the lint staged changes to files you have unstaged edits in, so your edits could not be put back. They are in $skrymer_patch: run git apply --3way \"$skrymer_patch\", then commit again." >&2
+      return 1
+    fi
+    echo 'skrymer-ai: the lint changed files you have unstaged edits in; its unstaged changes were dropped, what it staged is kept.' >&2
+  fi
+  rm -f "$skrymer_patch"
+  skrymer_patch=
+}
+if ! git diff --cached --quiet --diff-filter=ACMR -- desktop; then
+  echo 'skrymer-ai: desktop lint in desktop'
+  skrymer_aside
+  git diff --cached --name-only --diff-filter=ACMR -z --relative=desktop | (cd desktop && xargs -0 -r pnpm exec eslint --no-warn-ignored) || exit 1
+fi
+if ! git diff --cached --quiet --diff-filter=ACMR -- backend; then
+  echo 'skrymer-ai: kotlin-spring lint in backend'
+  skrymer_aside
+  (cd backend && ./gradlew detekt) || exit 1
+fi
+if ! git diff --cached --quiet --diff-filter=ACMR -- frontend; then
+  echo 'skrymer-ai: react lint in frontend'
+  skrymer_aside
+  git diff --cached --name-only --diff-filter=ACMR -z --relative=frontend | (cd frontend && xargs -0 -r pnpm exec eslint --no-warn-ignored) || exit 1
+fi
+skrymer_putback || exit 1
+# skrymer-ai:end

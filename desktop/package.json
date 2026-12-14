@@ -1,0 +1,49 @@
+{
+  "name": "njord-desktop",
+  "productName": "njord",
+  "version": "0.1.0",
+  "description": "njord, a desktop app",
+  "author": {
+    "name": "Sonni Nielsen",
+    "email": "2747546+skrymer@users.noreply.github.com"
+  },
+  "homepage": "https://example.com/njord",
+  "private": true,
+  "type": "module",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "node scripts/dev.ts",
+    "build": "electron-vite build",
+    "built": "node scripts/built.ts",
+    "package": "node scripts/package.ts",
+    "startup": "node scripts/startup.ts",
+    "smoke": "node scripts/smoke.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:e2e": "node scripts/e2e.ts"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "^12",
+      "onFail": "ignore"
+    }
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.2",
+    "@types/node": "24.12.0",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.1",
+    "electron-vite": "6.0.0",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "undici": "8.14.1",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,8 @@
+# The tools this project runs: run `mise install` (skrymer-ai ADR 0026).
+# CI installs them too. Run `mise lock` and commit mise.lock, and CI installs exactly the builds you do.
+# /core:setup writes this file when it is absent, and never rewrites it.
+[tools]
+java = "temurin-25"
+node = "lts"
+pnpm = "12.29.0"
+just = "1"

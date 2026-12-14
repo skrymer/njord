@@ -1,0 +1,10 @@
+# Versions published under a day ago aren't installed: pnpm's default since 11, set so every pnpm resolves alike.
+minimumReleaseAge: 1440
+
+# Another pnpm downloads and runs the one package.json pins; npm reads the pin's own onFail, ignore.
+pmOnFail: download
+
+# No package's build script runs. electron-builder brings electron-winstaller, whose script only picks
+# a 7-Zip for Windows' Squirrel installer; scripts/electron.test.ts fails should another appear.
+allowBuilds:
+  electron-winstaller: false

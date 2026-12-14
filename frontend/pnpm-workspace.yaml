@@ -1,0 +1,11 @@
+packages: []
+
+allowBuilds:
+  esbuild: true
+  msw: false
+
+# Versions published under a day ago aren't installed: pnpm's default since 11, set so every pnpm resolves alike.
+minimumReleaseAge: 1440
+
+# Another pnpm downloads and runs the one package.json pins; npm reads the pin's own onFail, ignore.
+pmOnFail: download

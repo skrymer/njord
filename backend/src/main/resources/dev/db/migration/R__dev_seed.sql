@@ -1,0 +1,12 @@
+-- Data for local development only, which Flyway applies under the dev profile (`just` runs
+-- the app so, as does the local compose file): after every versioned migration, and again whenever
+-- this file changes. So every statement must be idempotent, safe to run again over the rows it
+-- already wrote: insert on a unique key the rows collide on (a natural key, never a generated id)
+-- and skip the collision, such as:
+--
+-- INSERT INTO product (sku, name) VALUES ('SAMPLE-1', 'Sample product') ON CONFLICT (sku) DO NOTHING;
+--
+-- or guard the insert with WHERE NOT EXISTS (SELECT 1 FROM product WHERE sku = 'SAMPLE-1').
+--
+-- Schema changes never go here: they are versioned migrations in db/migration.
+-- /core:setup writes this file when it is absent, and never rewrites it.

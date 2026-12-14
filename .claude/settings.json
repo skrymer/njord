@@ -1,0 +1,27 @@
+{
+  "enabledPlugins": {
+    "core@skrymer-ai": true,
+    "desktop@skrymer-ai": true,
+    "kotlin-spring@skrymer-ai": true,
+    "react@skrymer-ai": true,
+    "web-e2e@skrymer-ai": true,
+    "typescript-lsp@claude-plugins-official": true,
+    "kotlin-lsp@claude-plugins-official": true,
+    "spring-tools@spring-tools-marketplace": true
+  },
+  "extraKnownMarketplaces": {
+    "skrymer-ai": {
+      "source": {
+        "source": "github",
+        "repo": "skrymer/skrymer-ai",
+        "ref": "v0.2.0"
+      }
+    },
+    "spring-tools-marketplace": {
+      "source": {
+        "source": "url",
+        "url": "https://cdn.spring.io/spring-tools/release/claude-plugins/marketplace.json"
+      }
+    }
+  }
+}

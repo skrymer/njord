@@ -1,0 +1,2 @@
+org.springframework.boot.EnvironmentPostProcessor=io.github.skrymer.njord.database.EmbeddedPostgresEnvironment
+org.springframework.context.ApplicationContextInitializer=io.github.skrymer.njord.database.EmbeddedPostgresContext
