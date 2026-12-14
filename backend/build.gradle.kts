@@ -245,6 +245,9 @@ tasks.generateJooqClasses {
 	usingJavaConfig {
 		withName("org.jooq.codegen.KotlinGenerator")
 		generate.withKotlinNotNullRecordAttributes(true)
+		// The configuration hash covers the checkout's absolute paths and the codegen server's port, picked anew each
+		// run, so no regeneration would match the committed classes.
+		generate.withGeneratedAnnotationConfigurationHash(false)
 	}
 	val server = codegenPostgresql
 	doFirst {

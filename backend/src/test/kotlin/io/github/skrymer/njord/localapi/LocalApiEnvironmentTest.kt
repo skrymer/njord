@@ -35,7 +35,6 @@ class LocalApiEnvironmentTest {
         // When the app starts in it
         val properties = SpringApplicationBuilder(Application::class.java)
             .environment(environment)
-            .properties("server.port=0")
             .run()
             .use { it.getBean(LocalApiProperties::class.java) }
 
