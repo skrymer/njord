@@ -35,8 +35,8 @@ class LocalApiEnvironmentTest {
         // When the app starts in it
         val properties = SpringApplicationBuilder(Application::class.java)
             .environment(environment)
-            .properties("server.port=0")
-            .run()
+            // A command-line argument, since a default property loses to application.properties' fixed port.
+            .run("--server.port=0")
             .use { it.getBean(LocalApiProperties::class.java) }
 
         // Then the dev profile was active, yet the tokens are the environment's
