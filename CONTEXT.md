@@ -25,12 +25,13 @@ The adapter that reads one **Institution**'s format and yields **Imported transa
 _Avoid_: Parser, connector
 
 **Imported transaction**:
-A movement of money on an **Account**, as an **Import** brought it in, immutable once imported.
+A movement of money on an **Account**, as an **Import** brought it in; its imported facts never
+change.
 _Avoid_: Entry, record, line
 
 **Fingerprint**:
 The identity of an **Imported transaction** across **Imports**: its fields plus its occurrence
-among identical rows in the same file.
+among identical rows in the same file or sync window.
 _Avoid_: Hash, dedup key
 
 **Transfer**:
@@ -38,13 +39,14 @@ A pair of **Imported transactions** moving money between two of the user's own *
 _Avoid_: Internal payment
 
 **Flagged import**:
-An **Import** whose reconciliation against the **Institution**'s reported balance or positions did
+An **Import** whose reconciliation against the **Institution**'s reported balance or holdings did
 not match.
 
 ### Budgeting
 
 **Category**:
-What an **Imported transaction** was for, such as groceries or rent; each holds exactly one.
+What an **Imported transaction** was for, such as groceries or rent; each has exactly one, a
+changeable assignment Budgeting owns.
 _Avoid_: Tag, label
 
 **Categorisation rule**:
@@ -61,7 +63,7 @@ The span in/out and **Budgets** are measured over, such as a month.
 
 **Holding**:
 The quantity of one security the user owns in a broker **Account**.
-_Avoid_: Position (moomoo's word, used only inside its **Importer**)
+_Avoid_: Position (moomoo's word, used only to name its API's resources)
 
 **Trade**:
 One fill that bought or sold a security in a broker **Account**.
@@ -74,8 +76,8 @@ What the user paid for a **Holding**, derived from its **Trades**.
 
 - An **Institution** has one or more **Accounts**; an **Account** has many **Imported transactions**
 - An **Import** comes from one **Importer** and adds **Imported transactions** to one or more **Accounts**
-- An **Imported transaction** holds exactly one **Category**; a **Transfer** counts as neither income nor spending
-- A **Holding**'s quantity and **Cost basis** equal the sum of its **Trades**
+- An **Imported transaction** has exactly one **Category**, which the user can change; a **Transfer** counts as neither income nor spending
+- A **Holding**'s quantity and **Cost basis** derive from its **Trades**
 
 ## Example dialogue
 
@@ -85,5 +87,5 @@ What the user paid for a **Holding**, derived from its **Trades**.
 
 ## Flagged ambiguities
 
-- "position" is moomoo's word for a **Holding**: resolved, njord says **Holding** outside the moomoo **Importer**.
-- "order" and "deal" are moomoo's words: resolved, a filled one is a **Trade**, and unfilled orders aren't modelled.
+- "position" is moomoo's word for a **Holding**: resolved, njord says **Holding** except when naming moomoo's API resources.
+- "order" and "deal" are moomoo's words: resolved, a filled one is a **Trade**, unfilled orders aren't modelled, and the words name only moomoo's API resources.

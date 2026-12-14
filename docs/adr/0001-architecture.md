@@ -15,9 +15,10 @@ attributes below on 2026-12-14.
 - **Domain complexity:** moderate, and growing. Three bounded contexts today, more expected:
   accounts and transactions (imported, deduplicated), budgeting (categories, rules, budgets, in/out
   per period), investments (holdings, trades, cost basis, performance). Invariants mostly sit
-  within one entity (an imported transaction is immutable and holds one category); two span
+  within one entity (an imported transaction's imported facts never change, and it has exactly one category, a
+  changeable assignment the budgeting context owns); two span
   entities: a transfer between the user's own accounts counts as neither income nor spending, and
-  a holding's quantity and cost basis equal the sum of its trades. Categorisation rules and budgets
+  a holding's quantity and cost basis derive from its trades. Categorisation rules and budgets
   change weekly; cost-basis and performance rules rarely.
 - **Integrations:**
   - CommBank and RaboDirect: CSV import of the export from online banking (neither offers an
@@ -29,12 +30,12 @@ attributes below on 2026-12-14.
     no OpenD gateway; Moomoo AU accounts are on it
     ([moomoo OpenAPI, getting started](https://open.moomoo.com/api/overview/getting-started),
     [trading capabilities](https://open.moomoo.com/api/overview/#trading-capabilities)).
-  - Each source is one importer that maps its format to one normalised imported transaction,
+  - Each institution's format has one importer that maps it to one normalised imported transaction,
     deduplicated by a fingerprint of its fields plus its occurrence among identical rows in the
-    same file, so two identical purchases on one day both count and a re-import adds neither. Nothing downstream of import knows which bank a
+    same file or sync window, so two identical purchases on one day both count and a re-import adds neither. Nothing downstream of import knows which bank a
     transaction came from: the institution is data on the account, and changing bank means a new
     importer and a new account, with the old account closed and its history kept.
-  - Imports and syncs run synchronously, on demand. No messaging, no broker. A scheduled sync
+  - Imports, a CSV file or a moomoo sync, run synchronously, on demand. No messaging, no broker. A scheduled sync
     needs an amendment to this ADR saying how it serialises with imports and restores.
 - **Read/write ratio and volume:** reads far outnumber writes. Writes are batched imports every few
   days plus the user's edits; reads are dashboards and reports aggregated by period, category and
@@ -61,22 +62,22 @@ attributes below on 2026-12-14.
   30 s; launch to a usable dashboard in under 5 s.
 - **Throughput and growth:** not a concern (one user); growth is the volume and the new contexts
   the app profile names.
-- **Availability:** no uptime target. A failed import or sync leaves the data viewable, with an
-  error saying what to fix. Imports are idempotent: re-importing a CSV or sync
+- **Availability:** no uptime target. A failed import leaves the data viewable, with an
+  error saying what to fix. Imports are idempotent: re-importing a file or sync
   window adds no duplicates. Backups are manual (File ▸ Back up…, `desktop/README.md` § Backing up
   and restoring), so the most that can be lost is the user's edits since the last backup. The app
   must also back up automatically before a schema migration, which it doesn't yet.
 - **Consistency:** strong everywhere. An import commits whole or not at all; every read comes from
   the one PostgreSQL, with no projections or caches. After each import, an account's computed
-  balance must match the closing balance the source reports, and each holding's quantity the
-  positions moomoo returns; a mismatch flags the import, it doesn't reject it.
+  balance must match the closing balance the institution reports, and each holding's quantity
+  the holdings moomoo reports; a mismatch flags the import, it doesn't reject it.
 - **Observability:** the backend and shell log where `desktop/README.md` says (`DESKTOP_LOG_DIR`):
-  each import or sync with its source, row counts and duration, each error with
+  each import with its institution, row counts and duration, each error with
   its cause, never a transaction description, an amount or a token. An import history, visible in
-  the app, records each run's time, source, file, rows added, skipped and flagged, reconciliation
+  the app, records each import's time, institution, file, rows added and skipped, whether it was flagged, reconciliation
   result and errors. A request slower than 500 ms is logged with its endpoint.
 - **Cost:** $0 a month to run. No hosted service, paid aggregator or market-data feed; holdings are
-  valued from moomoo's positions. A paid dependency needs an amendment to this ADR saying what it
+  valued from the holdings moomoo reports. A paid dependency needs an amendment to this ADR saying what it
   buys.
 - **Team size:** one developer working with AI agents. Module boundaries an architecture test can
   enforce keep an agent in one context from reaching into another.
@@ -85,7 +86,8 @@ attributes below on 2026-12-14.
 
 - kotlin-spring: `domain-modules`, forced by the domain complexity: several bounded contexts with
   more to come, invariants spanning entities, and rules that change weekly. The pipeline's rules
-  are tested in a pure domain, and each importer is an adapter behind a port.
+  are tested in a pure domain, and each importer is an adapter behind a port, placed like a repository: its
+  interface beside the service that calls it, its implementations outside the domain.
   ([Spring Modulith fundamentals](https://docs.spring.io/spring-modulith/reference/fundamentals.html))
 - react: `feature-folders`, forced by a single client on one backend; its features follow the
   bounded contexts.

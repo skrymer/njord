@@ -14,12 +14,12 @@ C4Context
   System(njord, "njord", "Desktop personal finance app")
   System_Ext(banks, "CommBank and RaboDirect", "Online banking; the user downloads CSV exports (planned)")
   System_Ext(moomoo, "moomoo WebAPI", "Brokerage: funds, positions, orders and fills (planned)")
-  System_Ext(keyring, "OS keyring", "Holds the key secrets are encrypted with")
-  Rel(user, njord, "Imports CSVs, budgets, reviews reports")
+  System_Ext(keyring, "OS keyring", "Holds the key secrets are encrypted with (planned)")
+  Rel(user, njord, "Imports CSVs, budgets, reviews reports (planned)")
   Rel(user, banks, "Exports transactions", "CSV")
   Rel(agent, njord, "Calls", "REST or MCP over loopback HTTP")
-  Rel(njord, moomoo, "Pulls read-only", "OAuth 2.1, HTTPS")
-  Rel(njord, keyring, "Encrypts the moomoo refresh token with", "safeStorage")
+  Rel(njord, moomoo, "Pulls read-only (planned)", "REST, OAuth 2.1, HTTPS")
+  Rel(njord, keyring, "Encrypts the moomoo refresh token with (planned)", "safeStorage")
 ```
 
 ## Containers
@@ -31,17 +31,17 @@ C4Container
   Person(agent, "Script or AI agent", "Queries njord on the user's machine")
   System_Boundary(boundary, "njord") {
     Container(shell, "Desktop shell", "Electron, TypeScript", "Windows, menus, backup and restore, spawns the backend, forwards /api")
-    Container(spa, "SPA", "React, TypeScript", "The finance screens, served over app://")
-    Container(backend, "Backend", "Kotlin, Spring Boot", "Domain modules and importers; REST and MCP")
-    ContainerDb(db, "Database", "Embedded PostgreSQL", "The app's data and import history")
+    Container(spa, "SPA", "React, TypeScript", "The finance screens (planned), served over app://")
+    Container(backend, "Backend", "Kotlin, Spring Boot", "Domain modules, importers (planned); REST and MCP")
+    ContainerDb(db, "Database", "Embedded PostgreSQL", "The app's data, import history (planned)")
   }
   System_Ext(moomoo, "moomoo WebAPI", "Brokerage (planned)")
-  System_Ext(keyring, "OS keyring", "Holds the key secrets are encrypted with")
+  System_Ext(keyring, "OS keyring", "Holds the key secrets are encrypted with (planned)")
   Rel(user, shell, "Uses")
   Rel(spa, shell, "Calls /api", "app:// protocol")
-  Rel(shell, backend, "Forwards /api, backs up and restores, lends the moomoo access token", "JSON/HTTP, loopback, bearer token")
+  Rel(shell, backend, "Forwards /api, backs up and restores, lends the moomoo access token (planned)", "JSON/HTTP, loopback, bearer token")
   Rel(agent, backend, "Calls", "REST or MCP, loopback, API key")
   Rel(backend, db, "Reads and writes", "SQL, jOOQ")
-  Rel(backend, moomoo, "Pulls read-only", "OAuth 2.1, HTTPS")
-  Rel(shell, keyring, "Encrypts the moomoo refresh token with", "safeStorage")
+  Rel(backend, moomoo, "Pulls read-only (planned)", "REST, OAuth 2.1, HTTPS")
+  Rel(shell, keyring, "Encrypts the moomoo refresh token with (planned)", "safeStorage")
 ```
