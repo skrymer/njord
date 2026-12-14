@@ -20,18 +20,22 @@ attributes below on 2026-12-14.
   a holding's quantity and cost basis equal the sum of its trades. Categorisation rules and budgets
   change weekly; cost-basis and performance rules rarely.
 - **Integrations:**
-  - CommBank and RaboDirect: CSV import of the export from online banking (no bank API is open
-    to an individual: see Considered options). CommBank's personal CSV export is reliable for
-    about 12 months back, so the imported CSVs are kept as part of the backup.
-  - moomoo: read-only pull through its OpenAPI (funds, positions, historical orders and fills,
-    walked in 90-day windows), with a CSV statement import as the fallback, since live AU-account
-    access is unconfirmed.
+  - CommBank and RaboDirect: CSV import of the export from online banking (neither offers an
+    individual an API: see Considered options). CommBank's personal CSV export is reliable for
+    about 12 months back, so each imported file's bytes are stored in the database, where the
+    backup carries them.
+  - moomoo: read-only pull through its hosted REST WebAPI (`trade:read`: funds, positions,
+    historical orders and fills, walked in 90-day windows), authorised with OAuth 2.1 and PKCE,
+    no OpenD gateway; Moomoo AU accounts are on it
+    ([moomoo OpenAPI, getting started](https://open.moomoo.com/api/overview/getting-started),
+    [trading capabilities](https://open.moomoo.com/api/overview/#trading-capabilities)).
   - Each source is one importer that maps its format to one normalised imported transaction,
-    deduplicated by a stable fingerprint. Nothing downstream of import knows which bank a
+    deduplicated by a fingerprint of its fields plus its occurrence among identical rows in the
+    same file, so two identical purchases on one day both count and a re-import adds neither. Nothing downstream of import knows which bank a
     transaction came from: the institution is data on the account, and changing bank means a new
     importer and a new account, with the old account closed and its history kept.
-  - Imports and syncs run synchronously, on demand (perhaps also daily while the app is open). No
-    messaging, no broker.
+  - Imports and syncs run synchronously, on demand. No messaging, no broker. A scheduled sync
+    needs an amendment to this ADR saying how it serialises with imports and restores.
 - **Read/write ratio and volume:** reads far outnumber writes. Writes are batched imports every few
   days plus the user's edits; reads are dashboards and reports aggregated by period, category and
   holding. About 2,000–5,000 bank transactions and a few hundred trades a year: roughly 50,000 rows
@@ -39,12 +43,16 @@ attributes below on 2026-12-14.
 
 ## Quality attributes
 
-- **Security and compliance:** confidential personal financial data. It leaves the machine only in
-  calls to moomoo's API: no cloud sync, no telemetry. The OS login is the user's auth; the local
+- **Security and compliance:** confidential personal financial data. The app itself sends it off
+  the machine only in calls to moomoo's API: no cloud sync, no telemetry. Two exits are the user's
+  to consent to: a backup they place in a synced folder, which must be encrypted, and an agent they
+  gave an API key, which may pass what it reads to its model provider. The OS login is the user's auth; the local
   REST and MCP API keeps its guards, as `desktop/README.md` § Who may call the API sets them out.
-  moomoo tokens are encrypted with Electron `safeStorage`, never stored in plain files or the
-  database, and the app refuses to save a secret when the selected backend is `basic_text` (no
-  keyring). The embedded database is unencrypted at rest, protected by full-disk encryption;
+  The shell runs moomoo's OAuth login and refreshes, and keeps the refresh token encrypted with
+  Electron `safeStorage`, never in plain files, environment variables or the database; it refuses
+  to save a secret when the selected backend is `basic_text` (no keyring). Before a sync it lends
+  the backend the 2-hour access token through a shell-token-only endpoint, and the backend holds it
+  in memory only. The embedded database is unencrypted at rest, protected by full-disk encryption;
   backups are as sensitive as the database. No regulation applies: the app is not a CDR data
   recipient, and the Privacy Act doesn't cover an individual's personal use.
 - **Latency:** at the backend, over ten years of data, on the user's machine: dashboard and report
@@ -55,9 +63,9 @@ attributes below on 2026-12-14.
   the app profile names.
 - **Availability:** no uptime target. A failed import or sync leaves the data viewable, with an
   error saying what to fix. Imports are idempotent: re-importing a CSV or sync
-  window adds no duplicates. Backups are manual (File ▸ Back up…, `desktop/README.md` § Backing up and
-  restoring), kept in an encrypted folder if it is cloud-synced, so the most that can be lost is the user's edits since the last backup; the
-  app backs up automatically before a schema migration.
+  window adds no duplicates. Backups are manual (File ▸ Back up…, `desktop/README.md` § Backing up
+  and restoring), so the most that can be lost is the user's edits since the last backup. The app
+  must also back up automatically before a schema migration, which it doesn't yet.
 - **Consistency:** strong everywhere. An import commits whole or not at all; every read comes from
   the one PostgreSQL, with no projections or caches. After each import, an account's computed
   balance must match the closing balance the source reports, and each holding's quantity the
@@ -163,7 +171,9 @@ src/
 
 - **Leaving the architecture to be inferred from the code.** An agent copies whatever patterns are
   already there, uneven ones included, and a reviewer has no rule to cite.
-- **Switching to a bank with an API.** No Australian bank gives an individual API access to their
-  own account; data-sharing runs through the Consumer Data Right, to accredited recipients only
-  ([CommBank, sharing with third parties](https://www.commbank.com.au/banking/open-banking/data-sharing-third-party-cdr.html)).
-  The importer port makes the bank replaceable instead.
+- **Switching to a bank with an API.** CommBank and RaboDirect share account data only with
+  accredited recipients under the Consumer Data Right
+  ([CommBank, sharing with third parties](https://www.commbank.com.au/banking/open-banking/data-sharing-third-party-cdr.html)),
+  while a few banks give their customers a personal API token, such as Up
+  ([Up API](https://developer.up.com.au)). Which bank to use is the user's choice, outside the
+  app's scope; the importer port keeps it open, since such a bank is one more importer.
