@@ -245,6 +245,8 @@ tasks.generateJooqClasses {
 	usingJavaConfig {
 		withName("org.jooq.codegen.KotlinGenerator")
 		generate.withKotlinNotNullRecordAttributes(true)
+		// The configuration hash covers the checkout's absolute paths, so CI's regeneration would never match.
+		generate.withGeneratedAnnotationConfigurationHash(false)
 	}
 	val server = codegenPostgresql
 	doFirst {
