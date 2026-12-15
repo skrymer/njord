@@ -172,7 +172,7 @@ export function Overlays() {
       <BlockGrid>
         <Block
           title="Dialog and sheet"
-          use="A dialog for a short decision; a sheet for a record's details beside the list."
+          use="A dialog for a short decision; a sheet for a transaction's details beside the list."
         >
           <Example>
             <DialogExample />

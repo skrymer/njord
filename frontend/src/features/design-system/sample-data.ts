@@ -6,7 +6,8 @@ export type SampleTransaction = {
   id: string
   date: string
   description: string
-  category: string
+  /** None for a transfer, which is neither income nor spending. */
+  category: string | null
   account: string
   direction: Direction
   /** Whole cents, never negative: the direction carries the sign. */
@@ -36,7 +37,7 @@ export const transactions: SampleTransaction[] = [
     id: "t3",
     date: "11 Dec",
     description: "Transfer to NetBank Saver",
-    category: "Transfer",
+    category: null,
     account: "Everyday",
     direction: "transfer",
     cents: 150_000,
@@ -107,12 +108,12 @@ export const imports = [
     file: "CSVData_Everyday_2026-12-12.csv",
     meta: "142 rows · 12 Dec",
     status: "warning",
-    label: "3 flagged",
+    statusText: "3 flagged",
   },
   {
     file: "CSVData_Saver_2026-12-01.csv",
     meta: "38 rows · 1 Dec",
     status: "success",
-    label: "Imported",
+    statusText: "Imported",
   },
 ] as const

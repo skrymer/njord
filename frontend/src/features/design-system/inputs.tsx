@@ -208,7 +208,7 @@ function DatePicker() {
   return (
     <Block
       title="Calendar and label"
-      use="Picking a day for a statement period or a manual entry."
+      use="Picking a day for a statement period."
     >
       <Example className="flex-col items-start">
         <Label>Statement date</Label>

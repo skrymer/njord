@@ -108,7 +108,13 @@ export function TransactionsTable({ rows }: { rows: SampleTransaction[] }) {
               {row.description}
             </TableCell>
             <TableCell>
-              <Badge variant="secondary">{row.category}</Badge>
+              {row.category ? (
+                <Badge variant="secondary">{row.category}</Badge>
+              ) : (
+                <span className="text-caption text-muted-foreground">
+                  Transfer
+                </span>
+              )}
             </TableCell>
             <TableCell className="text-right">
               <Amount cents={row.cents} direction={row.direction} />
@@ -248,7 +254,7 @@ function Items() {
     >
       <Example className="block p-0">
         <ItemGroup>
-          {imports.map(({ file, meta, status, label }, index) => (
+          {imports.map(({ file, meta, status, statusText }, index) => (
             <div key={file}>
               {index > 0 && <ItemSeparator />}
               <Item size="sm">
@@ -260,7 +266,7 @@ function Items() {
                   <ItemDescription>{meta}</ItemDescription>
                 </ItemContent>
                 <ItemActions>
-                  <Badge variant={status}>{label}</Badge>
+                  <Badge variant={status}>{statusText}</Badge>
                 </ItemActions>
               </Item>
             </div>

@@ -62,7 +62,8 @@ everywhere a number can sit above another.
 
 - **Amount:** an amount is right-aligned in tables, tabular, with its sign. In is `money-in` and
   out is `money-out`; a transfer and a zero are `muted-foreground`. Currency is shown once per
-  column header or card, not on every row.
+  column header or card, not on every row, unless the column mixes currencies (holdings in USD
+  or HKD): then each amount carries its code.
 - **Table:** 36px rows, hairline rules between rows, no zebra stripes, sticky header, amounts in
   the last column.
 - **Stat card:** a caption, one `text-figure-lg` figure, and one muted comparison line
