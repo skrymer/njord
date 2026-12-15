@@ -54,7 +54,8 @@ const contexts = [
 /** The app's shell rail, inline: collapsible="none" keeps it inside its frame. */
 export function AppSidebar({ active }: { active: string }) {
   return (
-    <Sidebar collapsible="none" className="border-r">
+    // h-auto: the frame sets no height for h-full to resolve, so the row stretches the rail instead.
+    <Sidebar collapsible="none" className="h-auto border-r">
       <SidebarHeader>
         <span className="px-2 text-section-title">njord</span>
       </SidebarHeader>
