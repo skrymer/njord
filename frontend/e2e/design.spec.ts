@@ -43,3 +43,17 @@ test("the example screen keeps one light and one dark frame in dark mode", async
     .filter({ has: page.getByRole("textbox", { name: "Search descriptions" }) })
   await expect(search).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
 })
+
+test("the input group's focus cell shows the focus ring", async ({ page }) => {
+  // Given the design page's field states
+  await page.goto("/design")
+  const groups = page
+    .getByRole("group")
+    .filter({ has: page.getByPlaceholder("0.00") })
+  await expect(groups).toHaveCount(5)
+  // When the default and focus cells of the input group row render
+  const ring = (index: number) =>
+    groups.nth(index).evaluate((group) => getComputedStyle(group).boxShadow)
+  // Then the focus cell carries a ring the default one doesn't
+  await expect.poll(async () => (await ring(2)) !== (await ring(0))).toBe(true)
+})
