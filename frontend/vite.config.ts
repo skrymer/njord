@@ -31,6 +31,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./test/setup.ts"],
+    // One zone for every run, the user's, so a time the screen shows in local time reads the same on any machine.
+    env: { TZ: "Australia/Sydney" },
     include: ["{src,test}/**/*.{test,spec}.{ts,tsx}"],
   },
 })

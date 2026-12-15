@@ -1,26 +1,34 @@
-import { screen } from "@testing-library/react"
+import { screen, within } from "@testing-library/react"
 
 import { renderWithProviders } from "../test/render"
 import { App } from "./App"
 
-it("opens on the design page at /, its only screen so far", async () => {
-  // Given the app opened at /, as the shell loads it
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null)
+it("opens on the workspace: a sidebar with the screens and the user's Accounts", async () => {
+  // Given the app opened at /, as the shell loads it, for a user with an Everyday Account
   window.history.pushState({}, "", "/")
   // When it renders
   renderWithProviders(<App />)
-  // Then the scaffold's greeting is gone, and the design page is shown
+  // Then the sidebar holds Money in & out (not built yet, so not a link) and links Imports, and
+  // lists the Accounts
+  const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
   expect(
-    screen.queryByRole("heading", { name: "Project ready!" })
-  ).not.toBeInTheDocument()
+    within(sidebar).getByRole("button", { name: "Money in & out" })
+  ).toBeDisabled()
+  expect(within(sidebar).getByRole("link", { name: "Imports" })).toBeVisible()
+  expect(await within(sidebar).findByText("Everyday")).toBeVisible()
+})
+
+it("opens on the Imports screen until Money in & out is built", async () => {
+  // Given the app opened at /
+  window.history.pushState({}, "", "/")
+  // When it renders
+  renderWithProviders(<App />)
+  // Then the Imports screen is shown, at /imports
   expect(
-    await screen.findByRole(
-      "heading",
-      { level: 1, name: "njord design system" },
-      { timeout: 10_000 }
-    )
+    await screen.findByRole("heading", { level: 1, name: "Imports" })
   ).toBeVisible()
-}, 15_000)
+  expect(window.location.pathname).toBe("/imports")
+})
 
 it("shows the design system at /design, section by section", async () => {
   // Given the app opened at /design, and jsdom's missing 2D canvas quietened for the contrast
