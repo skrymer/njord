@@ -1,5 +1,10 @@
 import { screen, within } from "@testing-library/react"
 
+import { HttpResponse } from "msw"
+
+import { handleListAccounts } from "@/api/generated/msw.gen"
+
+import { server } from "../test/mocks/node"
 import { renderWithProviders } from "../test/render"
 import { App } from "./App"
 
@@ -16,6 +21,27 @@ it("opens on the workspace: a sidebar with the screens and the user's Accounts",
   ).toBeDisabled()
   expect(within(sidebar).getByRole("link", { name: "Imports" })).toBeVisible()
   expect(await within(sidebar).findByText("Everyday")).toBeVisible()
+})
+
+it("lists no Account in the sidebar while the Accounts can't load", async () => {
+  // Given the Accounts won't load
+  server.use(
+    handleListAccounts(() =>
+      HttpResponse.json({ message: "unavailable" }, { status: 503 })
+    )
+  )
+  window.history.pushState({}, "", "/imports")
+
+  // When the app opens
+  renderWithProviders(<App />)
+
+  // Then the sidebar holds the screens and no Account
+  const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
+  expect(
+    within(sidebar)
+      .getAllByRole("button")
+      .map((button) => button.textContent)
+  ).toEqual(["Money in & out"])
 })
 
 it("opens on the Imports screen until Money in & out is built", async () => {

@@ -85,6 +85,23 @@ class ImportControllerTest {
     }
 
     @Test
+    fun `an imported Import carries the id the Imports list holds for it, its own and no other Import's`() {
+        // Given two files imported into an Account
+        val account = createAccount("Everyday ${UUID.randomUUID()}")
+        val first = JsonPath.read<Number>(importFile(account, "first.csv").response.contentAsString, "$.id").toLong()
+        val second = JsonPath.read<Number>(importFile(account, "second.csv").response.contentAsString, "$.id").toLong()
+
+        // When the Imports screen lists them
+        val result = mvc.get().uri("/api/imports").with(localCaller()).exchange()
+
+        // Then each Import's id is the one the list holds for its file, and the two differ
+        assertThat(second).isNotEqualTo(first)
+        val json = assertThat(result).bodyJson()
+        json.extractingPath("$[?(@.account.id == $account)].id").isEqualTo(listOf(second.toInt(), first.toInt()))
+        json.extractingPath("$[?(@.account.id == $account)].fileName").isEqualTo(listOf("second.csv", "first.csv"))
+    }
+
+    @Test
     @ExtendWith(OutputCaptureExtension::class)
     fun `the log records each Import's Institution, row counts and duration, and never a description or amount`(
         output: CapturedOutput,
@@ -96,8 +113,11 @@ class ImportControllerTest {
         importFile(account)
 
         // Then one line names the Institution, the rows read and added, and how long it took
-        assertThat(output.out.lines().filter { "Import into account $account" in it }).singleElement().asString()
-            .contains("institution=COMMBANK", "rows=2", "added=2").containsPattern("durationMs=\\d+")
+        val line = output.out.lines().single { "Import into account $account" in it }
+        assertThat(line).contains("institution=COMMBANK", "rows=2", "added=2")
+        // the duration is the Import's own, well under the minute the test takes, never a clock reading
+        val durationMs = checkNotNull(Regex("durationMs=(\\d+)").find(line)).groupValues[1].toLong()
+        assertThat(durationMs).isBetween(0, 60_000)
         // and nothing logged holds a description or an amount from the file
         assertThat(output.all).doesNotContain("Salary Acme Pty", "Coffee Corner", "2500.00", "-4.50", "3120.45")
     }

@@ -3,9 +3,15 @@ import "../../../test/node-uploads"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent, { type UserEvent } from "@testing-library/user-event"
 
+import { HttpResponse } from "msw"
+
+import { handleImportFile, handleListAccounts } from "@/api/generated/msw.gen"
+
+import { everyday } from "../../../test/mocks/handlers/accounts"
 import { importsThatGrow } from "../../../test/mocks/handlers/imports"
 import { server } from "../../../test/mocks/node"
 import { renderWithProviders } from "../../../test/render"
+import App from "../../App"
 import { ImportsScreen } from "./imports-screen"
 
 /** Opens the dialog, picks the file and the Everyday Account, and imports; returns the dialog. */
@@ -37,6 +43,79 @@ describe("the import dialog", () => {
     expect(
       await within(dialog).findByRole("status", { name: "Imported" })
     ).toHaveTextContent("statement.csv: 3 rows added to Everyday")
+  })
+
+  it("asks for an Account until one is chosen", async () => {
+    // Given the Imports screen
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+
+    // When the user opens the dialog
+    await user.click(screen.getByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+
+    // Then the Account select asks for one
+    expect(
+      within(dialog).getByRole("combobox", { name: "Account" })
+    ).toHaveTextContent("Choose an Account")
+  })
+
+  it("offers only New account… while the Accounts can't load", async () => {
+    // Given the Accounts won't load
+    server.use(
+      handleListAccounts(() =>
+        HttpResponse.json({ message: "unavailable" }, { status: 503 })
+      )
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+
+    // When the user opens the dialog's Account select
+    await user.click(screen.getByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+
+    // Then New account… is its one option
+    expect(
+      (await screen.findAllByRole("option")).map((option) => option.textContent)
+    ).toEqual(["New account…"])
+  })
+
+  it("leaves the Accounts as they were once a file is imported", async () => {
+    // Given the app on the Imports screen, and a backend whose Accounts hold Savings too once a
+    // file is imported
+    let imported = false
+    server.use(
+      handleImportFile(() => {
+        imported = true
+        return undefined // on to the Imports that grow
+      }),
+      ...importsThatGrow(),
+      handleListAccounts(() =>
+        HttpResponse.json(
+          imported
+            ? [everyday, { id: 2, name: "Savings", institution: "COMMBANK" }]
+            : [everyday]
+        )
+      )
+    )
+    window.history.pushState({}, "", "/imports")
+    const user = userEvent.setup()
+    renderWithProviders(<App />)
+    const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
+    await within(sidebar).findByText("Everyday")
+
+    // When the user imports a file into Everyday, and the Imports list it
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+    await within(dialog).findByRole("status", { name: "Imported" })
+    await user.keyboard("{Escape}")
+    await screen.findByRole("cell", { name: "statement.csv" })
+
+    // Then the sidebar's Accounts weren't read again
+    expect(within(sidebar).queryByText("Savings")).not.toBeInTheDocument()
   })
 
   it("lists the new Import first on the Imports screen once the dialog closes", async () => {

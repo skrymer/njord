@@ -1,3 +1,5 @@
+import { HttpResponse } from "msw"
+
 import type { Account } from "@/api/generated"
 import {
   handleCreateAccount,
@@ -11,10 +13,15 @@ export const everyday: Account = {
   institution: "COMMBANK",
 }
 
-/** A created Account as the backend sends it back: its name and Institution, with the given id. */
+/**
+ * A created Account as the backend sends it back: its name and Institution, with the given id. An
+ * Institution the backend doesn't know is refused (400), as its enum refuses it.
+ */
 async function accountOf(request: Request, id: number) {
   const account: Account = { id, ...(await request.json()) }
-  return account
+  return account.institution === "COMMBANK"
+    ? account
+    : HttpResponse.json({ message: "Bad request" }, { status: 400 })
 }
 
 /**
@@ -27,6 +34,7 @@ export function accountsThatGrow() {
     handleListAccounts(() => Response.json(accounts)),
     handleCreateAccount(async ({ request }) => {
       const account = await accountOf(request, accounts.length + 1)
+      if (account instanceof Response) return account
       accounts.push(account)
       return Response.json(account, { status: 201 })
     }),
@@ -35,7 +43,10 @@ export function accountsThatGrow() {
 
 export const accountHandlers = [
   handleListAccounts({ body: [everyday] }),
-  handleCreateAccount(async ({ request }) =>
-    Response.json(await accountOf(request, 2), { status: 201 })
-  ),
+  handleCreateAccount(async ({ request }) => {
+    const account = await accountOf(request, 2)
+    return account instanceof Response
+      ? account
+      : Response.json(account, { status: 201 })
+  }),
 ]

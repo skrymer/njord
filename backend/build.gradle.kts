@@ -435,3 +435,42 @@ dependencyManagement {
 		mavenBom("org.springframework.ai:spring-ai-bom:2.1.0")
 	}
 }
+
+// Mutation testing, scoped by core:mutation-test to the classes a branch changed (-PmutationTargets). A JavaExec
+// against pitest's own CLI, since its Gradle plugin lags Gradle. Its minions run the tests on the same binaries, on a
+// cluster folder of their own, one at a time, so no two share a database.
+val pitest: Configuration by configurations.creating
+dependencies {
+	pitest("org.pitest:pitest-command-line:1.30.2")
+	pitest("org.pitest:pitest-junit5-plugin:1.2.3")
+}
+
+tasks.register<JavaExec>("mutationTest") {
+	group = "verification"
+	dependsOn("testClasses", postgresqlBinaries, previousPostgresqlBinaries)
+	classpath = pitest
+	mainClass.set("org.pitest.mutationtest.commandline.MutationCoverageReport")
+	environment("APP_POSTGRES_BINARIES", postgresql.get().asFile.absolutePath)
+	environment("APP_POSTGRES_PREVIOUS_BINARIES", postgresqlPrevious.get().asFile.absolutePath)
+	val reportDir = layout.buildDirectory.dir("reports/pitest").get().asFile
+	val dataDir = layout.buildDirectory.dir("test-data/mutation-${System.currentTimeMillis()}").get().asFile
+	args(
+		"--reportDir", reportDir.absolutePath,
+		"--targetClasses", providers.gradleProperty("mutationTargets").getOrElse("io.github.skrymer.njord.*"),
+		"--targetTests", "io.github.skrymer.njord.*",
+		"--excludedGroups", "e2e",
+		"--excludedClasses", "io.github.skrymer.njord.*\$\$inlined\$*,io.github.skrymer.njord.jooq.*",
+		"--avoidCallsTo",
+		"kotlin.jvm.internal.Intrinsics,java.util.logging,org.apache.log4j,org.slf4j,org.apache.commons.logging",
+		"--sourceDirs", file("src/main/kotlin").absolutePath,
+		"--classPath", sourceSets["test"].runtimeClasspath.joinToString(","),
+		"--mutableCodePaths", layout.buildDirectory.dir("classes/kotlin/main").get().asFile.absolutePath,
+		"--outputFormats", "HTML,XML",
+		"--timestampedReports", "false",
+		"--threads", "1",
+		"--jvmArgs", "-Xmx1g,-Dapp.data-dir=${dataDir.absolutePath}",
+	)
+	if (providers.gradleProperty("mutationFullMatrix").isPresent) args("--fullMutationMatrix", "true")
+	maxHeapSize = "1g"
+	doFirst { dataDir.mkdirs() }
+}

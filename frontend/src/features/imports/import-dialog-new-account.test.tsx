@@ -1,7 +1,12 @@
-import { screen, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
+import { HttpResponse } from "msw"
+
+import { handleListImports } from "@/api/generated/msw.gen"
+
 import { accountsThatGrow } from "../../../test/mocks/handlers/accounts"
+import { firstImport } from "../../../test/mocks/handlers/imports"
 import { server } from "../../../test/mocks/node"
 import { renderWithProviders } from "../../../test/render"
 import App from "../../App"
@@ -43,6 +48,119 @@ describe("the import dialog's New account", () => {
     })
     expect(await within(sidebar).findByText("Savings")).toBeInTheDocument()
     expect(within(sidebar).getByText("Everyday")).toBeInTheDocument()
+  })
+
+  it("asks for the new Account's details only once New account… is picked", async () => {
+    // Given the dialog, open
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+    await user.click(screen.getByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    expect(
+      within(dialog).queryByRole("textbox", { name: "Name" })
+    ).not.toBeInTheDocument()
+
+    // When the user picks New account…
+    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+    await user.click(
+      await screen.findByRole("option", { name: "New account…" })
+    )
+
+    // Then it asks for the new Account's name
+    expect(within(dialog).getByRole("textbox", { name: "Name" })).toBeVisible()
+  })
+
+  it("offers Create account only once the new Account has a name, not just spaces", async () => {
+    // Given the dialog with New account… picked
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+    await user.click(screen.getByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+    await user.click(
+      await screen.findByRole("option", { name: "New account…" })
+    )
+    const name = within(dialog).getByRole("textbox", { name: "Name" })
+    const create = within(dialog).getByRole("button", {
+      name: "Create account",
+    })
+
+    // When the name is empty, then only spaces, then a name
+    // Then Create account is unavailable until it's a name
+    expect(create).toBeDisabled()
+    await user.type(name, "   ")
+    expect(create).toBeDisabled()
+    await user.type(name, "Savings")
+    expect(create).toBeEnabled()
+  })
+
+  it("creates the Account under its name without the spaces around it", async () => {
+    // Given the dialog with New account… picked, on a backend whose Accounts grow
+    server.use(...accountsThatGrow())
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+    await user.click(screen.getByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+    await user.click(
+      await screen.findByRole("option", { name: "New account…" })
+    )
+
+    // When the user names it "  Savings  " and creates it
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Name" }),
+      "  Savings  "
+    )
+    await user.click(
+      within(dialog).getByRole("button", { name: "Create account" })
+    )
+
+    // Then the backend took it, and it is the chosen Account, named Savings exactly
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole("combobox", { name: "Account" }).textContent
+      ).toBe("Savings")
+    )
+  })
+
+  it("leaves the Imports as they were when an Account is created", async () => {
+    // Given the Imports couldn't load, on a backend whose Imports would load if read again
+    let reads = 0
+    server.use(
+      ...accountsThatGrow(),
+      handleListImports(() =>
+        reads++ === 0
+          ? HttpResponse.json({ message: "unavailable" }, { status: 503 })
+          : HttpResponse.json([firstImport])
+      )
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+    await screen.findByRole("alert", { name: "The Imports couldn't load" })
+
+    // When the user creates the Account Savings in the dialog
+    await user.click(screen.getByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+    await user.click(
+      await screen.findByRole("option", { name: "New account…" })
+    )
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Name" }),
+      "Savings"
+    )
+    await user.click(
+      within(dialog).getByRole("button", { name: "Create account" })
+    )
+    await within(dialog).findByText("Savings", { selector: "span" })
+
+    // Then the Imports weren't read again: they still say they couldn't load
+    expect(
+      screen.queryByRole("alert", {
+        name: "The Imports couldn't load",
+        hidden: true,
+      })
+    ).toBeInTheDocument()
   })
 
   it("keeps Import unavailable until the new Account is created", async () => {

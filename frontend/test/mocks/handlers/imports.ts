@@ -16,13 +16,20 @@ export const firstImport: Import = {
 }
 
 /**
- * Any file sent as multipart's `file` part is imported into Everyday, adding 3 rows; a request
- * without one is refused, as the backend refuses it.
+ * Any file sent as multipart's `file` part into Everyday is imported, adding 3 rows. As the backend
+ * does, it refuses a request without a file or with an Account id that isn't a number (400), and
+ * fails one for an Account it doesn't know (500).
  */
-async function importOf(request: Request, id: number) {
+async function importOf(request: Request, accountId: string, id: number) {
+  if (!/^\d+$/.test(accountId)) {
+    return HttpResponse.json({ message: "Bad request" }, { status: 400 })
+  }
+  if (Number(accountId) !== everyday.id) {
+    return HttpResponse.json({ message: "No Account" }, { status: 500 })
+  }
   const file = (await request.formData()).get("file")
   if (!(file instanceof File)) {
-    return undefined
+    return HttpResponse.json({ message: "No file" }, { status: 400 })
   }
   return {
     ...firstImport,
@@ -33,8 +40,6 @@ async function importOf(request: Request, id: number) {
   } satisfies Import
 }
 
-const noFile = () => HttpResponse.json({ message: "No file" }, { status: 400 })
-
 /**
  * A backend whose Imports grow: each new Import is listed first, newest first as the backend
  * lists them. For a test that imports a file and reads the list again.
@@ -43,9 +48,13 @@ export function importsThatGrow() {
   const imports: Import[] = [firstImport]
   return [
     handleListImports(() => HttpResponse.json(imports)),
-    handleImportFile(async ({ request }) => {
-      const imported = await importOf(request, imports.length + 1)
-      if (!imported) return noFile()
+    handleImportFile(async ({ request, params }) => {
+      const imported = await importOf(
+        request,
+        params.accountId,
+        imports.length + 1
+      )
+      if (imported instanceof Response) return imported
       imports.unshift(imported)
       return HttpResponse.json(imported, { status: 201 })
     }),
@@ -54,9 +63,9 @@ export function importsThatGrow() {
 
 export const importHandlers = [
   handleListImports({ body: [firstImport] }),
-  handleImportFile(async ({ request }) => {
-    const imported = await importOf(request, 2)
-    if (!imported) return noFile()
+  handleImportFile(async ({ request, params }) => {
+    const imported = await importOf(request, params.accountId, 2)
+    if (imported instanceof Response) return imported
     return HttpResponse.json(imported, { status: 201 })
   }),
 ]
