@@ -15,7 +15,7 @@ C4Context
   System_Ext(banks, "CommBank and RaboDirect", "Online banking; the user downloads CSV exports (planned)")
   System_Ext(moomoo, "moomoo WebAPI", "Brokerage: funds, positions, orders and fills (planned)")
   System_Ext(keyring, "OS keyring", "Holds the key secrets are encrypted with (planned)")
-  Rel(user, njord, "Imports CSVs, budgets, reviews reports (planned)")
+  Rel(user, njord, "Imports CSVs; budgets and reviews reports (planned)")
   Rel(user, banks, "Exports transactions", "CSV")
   Rel(agent, njord, "Calls", "REST or MCP over loopback HTTP")
   Rel(njord, moomoo, "Pulls read-only (planned)", "REST, OAuth 2.1, HTTPS")
@@ -31,9 +31,9 @@ C4Container
   Person(agent, "Script or AI agent", "Queries njord on the user's machine")
   System_Boundary(boundary, "njord") {
     Container(shell, "Desktop shell", "Electron, TypeScript", "Windows, menus, backup and restore, spawns the backend, forwards /api")
-    Container(spa, "SPA", "React, TypeScript", "The finance screens (planned), served over app://")
+    Container(spa, "SPA", "React, TypeScript", "The finance screens: Imports; budgeting and reports (planned). Served over app://")
     Container(backend, "Backend", "Kotlin, Spring Boot", "Domain modules, importers (planned); REST and MCP")
-    ContainerDb(db, "Database", "Embedded PostgreSQL", "The app's data, import history (planned)")
+    ContainerDb(db, "Database", "Embedded PostgreSQL", "The app's data: Accounts, Imports and their transactions")
   }
   System_Ext(moomoo, "moomoo WebAPI", "Brokerage (planned)")
   System_Ext(keyring, "OS keyring", "Holds the key secrets are encrypted with (planned)")
