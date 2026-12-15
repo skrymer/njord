@@ -15,3 +15,31 @@ test("a type-scale step on a card sets the card's text size", async ({
     "12px"
   )
 })
+
+test("the example screen keeps one light and one dark frame in dark mode", async ({
+  page,
+}) => {
+  // Given the design page
+  await page.goto("/design")
+  const frames = page
+    .locator("[data-slot=card]")
+    .filter({ has: page.getByRole("heading", { name: "December 2026" }) })
+  await expect(frames).toHaveCount(2)
+  // When the user switches the page to dark
+  await page.keyboard.press("d")
+  // Then the two frames still differ: the first stays light, the second is dark
+  await expect(page.locator("html")).toHaveClass(/dark/)
+  const background = (index: number) =>
+    frames
+      .nth(index)
+      .evaluate((frame) => getComputedStyle(frame).backgroundColor)
+  await expect
+    .poll(async () => (await background(0)) !== (await background(1)))
+    .toBe(true)
+  // And the light frame's fields take no dark-only styles: its search field stays unfilled
+  const search = frames
+    .nth(0)
+    .getByRole("group")
+    .filter({ has: page.getByRole("textbox", { name: "Search descriptions" }) })
+  await expect(search).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+})

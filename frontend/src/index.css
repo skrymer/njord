@@ -4,7 +4,8 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 
-@custom-variant dark (&:is(.dark *));
+/* A .light scope keeps light tokens, and no dark: styles, inside a dark page. */
+@custom-variant dark (&:is(.dark *):not(.light *));
 
 /* Lets the design page pin interaction states with data-preview="hover focus active". */
 @custom-variant hover {
@@ -66,7 +67,8 @@
     --radius-2xl: 12px; /* toasts */
 }
 
-:root {
+:root,
+.light {
     --background: oklch(0.985 0.002 247);
     --foreground: oklch(0.21 0.012 255);
     --card: oklch(1 0 0);
