@@ -31,7 +31,7 @@ attributes below on 2026-12-14.
     ([moomoo OpenAPI, getting started](https://open.moomoo.com/api/overview/getting-started),
     [trading capabilities](https://open.moomoo.com/api/overview/#trading-capabilities)).
   - Each institution's format has one importer that maps it to one normalised imported transaction,
-    deduplicated by a fingerprint of its fields plus its occurrence among identical rows in the
+    deduplicated by a fingerprint of its account, date, description and amount (never a running balance) plus its occurrence among identical rows in the
     same file or sync window, so two identical purchases on one day both count and a re-import adds neither. Nothing downstream of import knows which bank a
     transaction came from: the institution is data on the account, and changing bank means a new
     importer and a new account, with the old account closed and its history kept.
