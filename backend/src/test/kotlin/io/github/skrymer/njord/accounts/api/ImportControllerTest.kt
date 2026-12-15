@@ -3,8 +3,9 @@ package io.github.skrymer.njord.accounts.api
 import com.jayway.jsonpath.JsonPath
 import io.github.skrymer.njord.accounts.domain.Cents
 import io.github.skrymer.njord.accounts.domain.ImportedTransaction
-import io.github.skrymer.njord.accounts.service.ImportRepository
+import io.github.skrymer.njord.jooq.tables.references.IMPORTED_TRANSACTION
 import io.github.skrymer.njord.localapi.localCaller
+import org.jooq.DSLContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -27,7 +28,7 @@ class ImportControllerTest {
     lateinit var mvc: MockMvcTester
 
     @Autowired
-    lateinit var imports: ImportRepository
+    lateinit var dsl: DSLContext
 
     @Test
     fun `importing a well-formed CommBank file into an Account says it was imported and how many rows it added`() {
@@ -53,8 +54,10 @@ class ImportControllerTest {
         importFile(account)
 
         // Then the Account holds both rows as the file reported them, in cents
-        // (no endpoint lists an Account's transactions yet, so they are read through the repository)
-        assertThat(imports.transactionsOf(account)).containsExactlyInAnyOrder(
+        // (no endpoint lists an Account's transactions yet, so they are read from the database)
+        val stored = dsl.selectFrom(IMPORTED_TRANSACTION).where(IMPORTED_TRANSACTION.ACCOUNT_ID.eq(account))
+            .fetch { ImportedTransaction(it.date, it.description, Cents(it.amount), Cents(it.balance)) }
+        assertThat(stored).containsExactlyInAnyOrder(
             ImportedTransaction(LocalDate.of(2026, 12, 3), "Salary Acme Pty", Cents(250_000), Cents(312_045)),
             ImportedTransaction(LocalDate.of(2026, 12, 1), "Coffee Corner", Cents(-450), Cents(62_045)),
         )
@@ -102,6 +105,19 @@ class ImportControllerTest {
     }
 
     @Test
+    fun `importing into an Account that doesn't exist is refused as not found, naming the Account`() {
+        // Given an Account id no Account has
+        val missing = Long.MAX_VALUE
+
+        // When the user imports a file into it
+        val result = importFile(missing)
+
+        // Then it is refused as not found, and the refusal names the Account
+        assertThat(result).hasStatus(404)
+        assertThat(result).bodyJson().extractingPath("$.detail").isEqualTo("No Account $missing")
+    }
+
+    @Test
     @ExtendWith(OutputCaptureExtension::class)
     fun `the log records each Import's Institution, row counts and duration, and never a description or amount`(
         output: CapturedOutput,
@@ -120,6 +136,22 @@ class ImportControllerTest {
         assertThat(durationMs).isBetween(0, 60_000)
         // and nothing logged holds a description or an amount from the file
         assertThat(output.all).doesNotContain("Salary Acme Pty", "Coffee Corner", "2500.00", "-4.50", "3120.45")
+    }
+
+    @Test
+    fun `a row the Importer can't read fails by its row number, never by what it holds`() {
+        // Given a CommBank Account, and a made-up export whose second row has a date no calendar has
+        val account = createAccount("Everyday ${UUID.randomUUID()}")
+        val file = COMMBANK_FILE.replace("01/12/2026", "32/12/2026")
+
+        // When the user imports it
+        val result = mvc.post().uri("/api/accounts/$account/imports").with(localCaller())
+            .multipart().file(MockMultipartFile("file", "everyday.csv", "text/csv", file.toByteArray()))
+            .exchange()
+
+        // Then the failure, as the server logs it with every cause, names the row and holds nothing the row held
+        val logged = checkNotNull(result.unresolvedException).stackTraceToString()
+        assertThat(logged).contains("row 3").doesNotContain("32/12/2026", "Coffee Corner", "-4.50")
     }
 
     private fun createAccount(name: String): Long {

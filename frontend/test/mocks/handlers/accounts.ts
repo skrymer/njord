@@ -15,13 +15,21 @@ export const everyday: Account = {
 
 /**
  * A created Account as the backend sends it back: its name and Institution, with the given id. An
- * Institution the backend doesn't know is refused (400), as its enum refuses it.
+ * Institution the backend doesn't know is refused (400), as its enum refuses it, and so is a blank
+ * name, in the backend's words.
  */
 async function accountOf(request: Request, id: number) {
   const account: Account = { id, ...(await request.json()) }
-  return account.institution === "COMMBANK"
-    ? account
-    : HttpResponse.json({ message: "Bad request" }, { status: 400 })
+  if (account.institution !== "COMMBANK") {
+    return HttpResponse.json({ message: "Bad request" }, { status: 400 })
+  }
+  if (!account.name.trim()) {
+    return HttpResponse.json(
+      { status: 400, detail: "An Account needs a name" },
+      { status: 400 }
+    )
+  }
+  return account
 }
 
 /**

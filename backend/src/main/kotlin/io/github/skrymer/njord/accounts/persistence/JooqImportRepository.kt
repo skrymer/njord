@@ -65,9 +65,4 @@ class JooqImportRepository(private val dsl: DSLContext) : ImportRepository {
                     ImportStatus.valueOf(import.status),
                 )
             }
-
-    override fun transactionsOf(accountId: Long): List<ImportedTransaction> =
-        dsl.selectFrom(IMPORTED_TRANSACTION)
-            .where(IMPORTED_TRANSACTION.ACCOUNT_ID.eq(accountId))
-            .fetch { ImportedTransaction(it.date, it.description, Cents(it.amount), Cents(it.balance)) }
 }

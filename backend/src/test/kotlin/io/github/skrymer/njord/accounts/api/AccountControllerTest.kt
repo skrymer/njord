@@ -36,4 +36,19 @@ class AccountControllerTest {
         assertThat(listed).bodyJson().extractingPath("$[?(@.name == '$name')].institution")
             .isEqualTo(listOf("COMMBANK"))
     }
+
+    @Test
+    fun `an Account with a blank name is refused, saying it needs a name`() {
+        // Given a name of spaces alone
+
+        // When the user creates an Account with it
+        val created = mvc.post().uri("/api/accounts").with(localCaller())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""{"name":"   ","institution":"COMMBANK"}""")
+            .exchange()
+
+        // Then it is refused as a bad request, saying why
+        assertThat(created).hasStatus(400)
+        assertThat(created).bodyJson().extractingPath("$.detail").isEqualTo("An Account needs a name")
+    }
 }

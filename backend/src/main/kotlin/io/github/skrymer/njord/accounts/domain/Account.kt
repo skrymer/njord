@@ -5,3 +5,9 @@ enum class Institution { COMMBANK }
 
 /** One of the user's Accounts, at one Institution. */
 data class Account(val id: Long, val name: String, val institution: Institution)
+
+/** Refuses a name with nothing but spaces in it: an Account needs a name. */
+class AccountNameMissing : IllegalArgumentException("An Account needs a name")
+
+/** [typed] as an Account's name, once it holds more than spaces. */
+fun accountName(typed: String): String = typed.takeIf { it.isNotBlank() } ?: throw AccountNameMissing()

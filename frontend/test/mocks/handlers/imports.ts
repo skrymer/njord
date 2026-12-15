@@ -25,7 +25,10 @@ async function importOf(request: Request, accountId: string, id: number) {
     return HttpResponse.json({ message: "Bad request" }, { status: 400 })
   }
   if (Number(accountId) !== everyday.id) {
-    return HttpResponse.json({ message: "No Account" }, { status: 500 })
+    return HttpResponse.json(
+      { status: 404, detail: `No Account ${accountId}` },
+      { status: 404 }
+    )
   }
   const file = (await request.formData()).get("file")
   if (!(file instanceof File)) {

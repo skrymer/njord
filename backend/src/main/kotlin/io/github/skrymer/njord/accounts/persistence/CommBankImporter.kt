@@ -18,10 +18,18 @@ class CommBankImporter : Importer {
     override val institution = Institution.COMMBANK
 
     override fun read(file: ByteArray): List<ImportedTransaction> =
-        file.decodeToString().lines().drop(1).filter { it.isNotBlank() }.map { line ->
+        file.decodeToString().lines().withIndex().drop(1).filter { it.value.isNotBlank() }.map { (index, line) ->
             val (date, description, amount, balance) = fields(line)
-            ImportedTransaction(LocalDate.parse(date, DATE), description, cents(amount), cents(balance))
+            ImportedTransaction(date(date, row = index + 1), description, cents(amount), cents(balance))
         }
+
+    /**
+     * The row's date, refused by its row number alone: the parser's own message quotes the field, and the
+     * server logs it (ADR 0001).
+     */
+    private fun date(text: String, row: Int): LocalDate =
+        runCatching { LocalDate.parse(text, DATE) }
+            .getOrElse { throw IllegalArgumentException("The file's row $row can't be read") }
 
     /** The quoted fields of one line, a doubled quote inside one standing for a quote. */
     private fun fields(line: String): List<String> =

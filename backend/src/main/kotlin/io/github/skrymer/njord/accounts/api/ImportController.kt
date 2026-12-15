@@ -5,6 +5,8 @@ import io.github.skrymer.njord.accounts.service.ImportFile
 import io.github.skrymer.njord.accounts.service.Imports
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
+import org.springframework.http.ProblemDetail
+import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -22,4 +24,8 @@ class ImportController(private val imports: Imports) {
 
     @GetMapping("/api/imports")
     fun listImports(): List<Import> = imports.list()
+
+    @ExceptionHandler
+    fun noSuchAccount(error: NoSuchElementException): ProblemDetail =
+        ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, error.message.orEmpty())
 }
