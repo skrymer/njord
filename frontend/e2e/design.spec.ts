@@ -1,0 +1,84 @@
+import { expect, test } from "./support/network"
+
+test("a type-scale step on a card sets the card's text size", async ({
+  page,
+}) => {
+  // Given the design page
+  await page.goto("/design")
+  // When the hairline rule's example card, which takes the caption step, renders
+  const rule = page
+    .getByRole("heading", { name: "Separate with hairlines, not shadows." })
+    .locator("xpath=..")
+  // Then its text is caption-sized, not the card's base size
+  await expect(rule.getByText("Money in").first()).toHaveCSS(
+    "font-size",
+    "12px"
+  )
+})
+
+test("the example screen keeps one light and one dark frame in dark mode", async ({
+  page,
+}) => {
+  // Given the design page
+  await page.goto("/design")
+  const frames = page
+    .locator("[data-slot=card]")
+    .filter({ has: page.getByRole("heading", { name: "December 2026" }) })
+  await expect(frames).toHaveCount(2)
+  // When the user switches the page to dark
+  await page.keyboard.press("d")
+  // Then the two frames still differ: the first stays light, the second is dark
+  await expect(page.locator("html")).toHaveClass(/dark/)
+  const background = (index: number) =>
+    frames
+      .nth(index)
+      .evaluate((frame) => getComputedStyle(frame).backgroundColor)
+  await expect
+    .poll(async () => (await background(0)) !== (await background(1)))
+    .toBe(true)
+  // And the light frame's fields take no dark-only styles: its search field stays unfilled
+  const search = frames
+    .nth(0)
+    .getByRole("group")
+    .filter({ has: page.getByRole("textbox", { name: "Search descriptions" }) })
+  await expect(search).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+})
+
+test("the example screen's dark frame takes its dark styles in light mode", async ({
+  page,
+}) => {
+  // Given the design page in light mode
+  await page.goto("/design")
+  await expect(page.locator("html")).toHaveClass(/light/)
+  const frames = page
+    .locator("[data-slot=card]")
+    .filter({ has: page.getByRole("heading", { name: "December 2026" }) })
+  await expect(frames).toHaveCount(2)
+  // When the dark frame's search field renders
+  const search = frames
+    .nth(1)
+    .getByRole("group")
+    .filter({ has: page.getByRole("textbox", { name: "Search descriptions" }) })
+  // Then it takes its dark-only fill
+  await expect(search).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+})
+
+test("the input group's focus cell shows the focus ring", async ({ page }) => {
+  // Given the design page's field states
+  await page.goto("/design")
+  const groups = page
+    .getByRole("group")
+    .filter({ has: page.getByPlaceholder("0.00") })
+  await expect(groups).toHaveCount(5)
+  // When the default cell's input really takes focus
+  await groups.nth(0).getByPlaceholder("0.00").focus()
+  // Then the pinned focus cell looks as the really focused one does: ring and border
+  const look = (index: number) =>
+    groups.nth(index).evaluate((group) => {
+      const style = getComputedStyle(group)
+      return `${style.boxShadow} | ${style.borderColor}`
+    })
+  // (both re-read, since the border colour transitions)
+  await expect.poll(async () => (await look(2)) === (await look(0))).toBe(true)
+  expect(await look(0)).not.toBe(await look(1))
+})

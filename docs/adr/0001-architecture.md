@@ -144,6 +144,8 @@ src/
   components/      shared presentational components (the design system's, shadcn's)
   hooks/           hooks a second feature needs
   utils/           pure presentation helpers
+  lib/             shadcn's helpers, where its CLI puts them: the cn class merger, configured
+                   with the theme's type-scale steps
   api/             the client generated from the backend's spec, and the query setup
 ```
 
