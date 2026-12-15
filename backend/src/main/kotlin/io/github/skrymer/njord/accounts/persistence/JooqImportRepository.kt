@@ -48,17 +48,19 @@ class JooqImportRepository(private val dsl: DSLContext) : ImportRepository {
         return Import(id, at, file.name, account, transactions.size, status)
     }
 
+    /** Every Import's summary, without the stored file, which a list never shows. */
     override fun newestFirst(): List<Import> =
-        dsl.select(IMPORT, ACCOUNT)
+        dsl.select(IMPORT.asterisk().except(IMPORT.FILE), ACCOUNT.asterisk())
             .from(IMPORT)
             .join(ACCOUNT).on(ACCOUNT.ID.eq(IMPORT.ACCOUNT_ID))
             .orderBy(IMPORT.IMPORTED_AT.desc(), IMPORT.ID.desc())
-            .fetch { (import, account) ->
+            .fetch { row ->
+                val import = row.into(IMPORT)
                 Import(
                     checkNotNull(import.id) { "A stored import has an id" },
                     import.importedAt.toInstant(),
                     import.fileName,
-                    account.toAccount(),
+                    row.into(ACCOUNT).toAccount(),
                     import.added,
                     ImportStatus.valueOf(import.status),
                 )

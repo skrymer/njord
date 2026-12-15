@@ -1,10 +1,8 @@
-import * as React from "react"
-
 import { Button } from "@/components/ui/button"
 
 /**
- * What a screen that threw or whose file failed to load shows instead, so the window never goes
- * blank: the router's errorElement, and RouteErrorBoundary's fallback outside the router.
+ * What the router shows for a screen that threw or whose file failed to load, so the window never
+ * goes blank.
  */
 export function RouteError() {
   return (
@@ -22,20 +20,4 @@ export function RouteError() {
       <Button onClick={() => window.location.reload()}>Reload</Button>
     </div>
   )
-}
-
-/** Catches what throws outside the router's own error handling. */
-export class RouteErrorBoundary extends React.Component<
-  { children: React.ReactNode },
-  { failed: boolean }
-> {
-  state = { failed: false }
-
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-
-  render() {
-    return this.state.failed ? <RouteError /> : this.props.children
-  }
 }

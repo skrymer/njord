@@ -33,12 +33,9 @@ class ImportControllerTest {
     fun `importing a well-formed CommBank file into an Account says it was imported and how many rows it added`() {
         // Given a CommBank Account, and a made-up export with two rows
         val account = createAccount("Everyday ${UUID.randomUUID()}")
-        val file = MockMultipartFile("file", "everyday.csv", "text/csv", COMMBANK_FILE.toByteArray())
 
         // When the user imports the file into it
-        val result = mvc.post().uri("/api/accounts/$account/imports").with(localCaller())
-            .multipart().file(file)
-            .exchange()
+        val result = importFile(account)
 
         // Then the Import is imported, with both rows added
         assertThat(result).hasStatus(201)
@@ -53,9 +50,7 @@ class ImportControllerTest {
         val account = createAccount("Everyday ${UUID.randomUUID()}")
 
         // When the user imports the made-up export into it
-        mvc.post().uri("/api/accounts/$account/imports").with(localCaller())
-            .multipart().file(MockMultipartFile("file", "everyday.csv", "text/csv", COMMBANK_FILE.toByteArray()))
-            .exchange()
+        importFile(account)
 
         // Then the Account holds both rows as the file reported them, in cents
         // (no endpoint lists an Account's transactions yet, so they are read through the repository)
@@ -73,9 +68,7 @@ class ImportControllerTest {
         val older = "older-${UUID.randomUUID()}.csv"
         val newer = "newer-${UUID.randomUUID()}.csv"
         for (fileName in listOf(older, newer)) {
-            mvc.post().uri("/api/accounts/$account/imports").with(localCaller())
-                .multipart().file(MockMultipartFile("file", fileName, "text/csv", COMMBANK_FILE.toByteArray()))
-                .exchange()
+            importFile(account, fileName)
         }
 
         // When the Imports screen lists them
@@ -100,9 +93,7 @@ class ImportControllerTest {
         val account = createAccount("Everyday ${UUID.randomUUID()}")
 
         // When the user imports the made-up export into it
-        mvc.post().uri("/api/accounts/$account/imports").with(localCaller())
-            .multipart().file(MockMultipartFile("file", "everyday.csv", "text/csv", COMMBANK_FILE.toByteArray()))
-            .exchange()
+        importFile(account)
 
         // Then one line names the Institution, the rows read and added, and how long it took
         assertThat(output.out.lines().filter { "Import into account $account" in it }).singleElement().asString()
@@ -118,6 +109,12 @@ class ImportControllerTest {
             .exchange()
         return JsonPath.read<Number>(created.response.contentAsString, "$.id").toLong()
     }
+
+    /** Imports the made-up CommBank export into the Account, as the dialog sends it. */
+    private fun importFile(account: Long, fileName: String = "everyday.csv") =
+        mvc.post().uri("/api/accounts/$account/imports").with(localCaller())
+            .multipart().file(MockMultipartFile("file", fileName, "text/csv", COMMBANK_FILE.toByteArray()))
+            .exchange()
 
     private companion object {
         val COMMBANK_FILE = """

@@ -1,7 +1,8 @@
 #!/bin/sh
 # Brings the backend up from source under the dev profile, in the background, and takes it down
-# again: the verify walk-through's stack (.claude/skrymer-ai.config.mjs). `up` returns once the
-# backend answers on its port; `down` stops the process group `up` started, and nothing else.
+# again, for the verify walk-through (.claude/skrymer-ai.config.mjs) and the smokes' web server.
+# `up` returns once the backend answers on its port; `down` stops what `up` started, and nothing
+# else; `run` is `up` that stays in the foreground until it is stopped, then takes it down.
 set -eu
 
 cd "$(dirname "$0")/../backend"
@@ -47,8 +48,16 @@ down)
   done
   rm -f "$pid_file"
   ;;
+run)
+  sh "$0" up
+  trap 'sh "$0" down' EXIT
+  trap 'exit 0' INT TERM
+  while kill -0 "$(cat "$pid_file")" 2>/dev/null; do
+    sleep 1
+  done
+  ;;
 *)
-  echo "usage: $0 up|down" >&2
+  echo "usage: $0 up|down|run" >&2
   exit 2
   ;;
 esac

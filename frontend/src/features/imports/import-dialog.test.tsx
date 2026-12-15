@@ -1,10 +1,23 @@
+import "../../../test/node-uploads"
+
 import { screen, waitFor, within } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
+import userEvent, { type UserEvent } from "@testing-library/user-event"
 
 import { importsThatGrow } from "../../../test/mocks/handlers/imports"
 import { server } from "../../../test/mocks/node"
 import { renderWithProviders } from "../../../test/render"
 import { ImportsScreen } from "./imports-screen"
+
+/** Opens the dialog, picks the file and the Everyday Account, and imports; returns the dialog. */
+async function importIntoEveryday(user: UserEvent, file: File) {
+  await user.click(screen.getByRole("button", { name: "Import CSV" }))
+  const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+  await user.upload(within(dialog).getByLabelText("CommBank CSV file"), file)
+  await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+  await user.click(await screen.findByRole("option", { name: "Everyday" }))
+  await user.click(within(dialog).getByRole("button", { name: "Import" }))
+  return dialog
+}
 
 describe("the import dialog", () => {
   it("imports a CommBank file into the chosen Account and says how many rows it added", async () => {
@@ -14,18 +27,11 @@ describe("the import dialog", () => {
     const file = new File(
       ['"Transaction Date","Description","Amount","Balance"\n'],
       "statement.csv",
-      {
-        type: "text/csv",
-      }
+      { type: "text/csv" }
     )
 
-    // When the user opens the dialog, picks the file and the Everyday Account, and imports
-    await user.click(screen.getByRole("button", { name: "Import CSV" }))
-    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
-    await user.upload(within(dialog).getByLabelText("CommBank CSV file"), file)
-    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
-    await user.click(await screen.findByRole("option", { name: "Everyday" }))
-    await user.click(within(dialog).getByRole("button", { name: "Import" }))
+    // When the user imports it into Everyday
+    const dialog = await importIntoEveryday(user, file)
 
     // Then the dialog says the file was imported, and how many rows it added
     expect(
@@ -41,12 +47,7 @@ describe("the import dialog", () => {
     const file = new File(["x"], "statement.csv", { type: "text/csv" })
 
     // When the user imports a file into Everyday and closes the dialog
-    await user.click(screen.getByRole("button", { name: "Import CSV" }))
-    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
-    await user.upload(within(dialog).getByLabelText("CommBank CSV file"), file)
-    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
-    await user.click(await screen.findByRole("option", { name: "Everyday" }))
-    await user.click(within(dialog).getByRole("button", { name: "Import" }))
+    const dialog = await importIntoEveryday(user, file)
     await within(dialog).findByRole("status", { name: "Imported" })
     await user.keyboard("{Escape}")
 

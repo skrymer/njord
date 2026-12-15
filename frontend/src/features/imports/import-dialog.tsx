@@ -1,6 +1,6 @@
 import { useId, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { FileUpIcon } from "lucide-react"
+import { CircleCheckIcon, FileUpIcon } from "lucide-react"
 
 import type { Account, Import } from "@/api/generated"
 import {
@@ -10,6 +10,7 @@ import {
   listAccountsQueryKey,
   listImportsQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -32,18 +33,13 @@ import {
 function Outcome({ outcome }: { outcome: Import }) {
   const titleId = useId()
   return (
-    <div
-      role="status"
-      aria-labelledby={titleId}
-      className="flex flex-col gap-1"
-    >
-      <p id={titleId} className="text-section-title">
-        Imported
-      </p>
-      <p className="text-body text-muted-foreground">
+    <Alert role="status" aria-labelledby={titleId}>
+      <CircleCheckIcon className="text-success" />
+      <AlertTitle id={titleId}>Imported</AlertTitle>
+      <AlertDescription>
         {outcome.fileName}: {outcome.added} rows added to {outcome.account.name}
-      </p>
-    </div>
+      </AlertDescription>
+    </Alert>
   )
 }
 
@@ -105,6 +101,8 @@ function ImportForm() {
   const [file, setFile] = useState<File>()
   const [accountId, setAccountId] = useState("")
   const { data: accounts = [] } = useQuery(listAccountsOptions())
+  // The chosen Account, if the select names one: "New account…" names none until it is created.
+  const account = accounts.find(({ id }) => String(id) === accountId)
   const queryClient = useQueryClient()
   const importFile = useMutation({
     ...importFileMutation(),
@@ -120,9 +118,9 @@ function ImportForm() {
       className="flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault()
-        if (file && accountId) {
+        if (file && account) {
           importFile.mutate({
-            path: { accountId: Number(accountId) },
+            path: { accountId: account.id },
             body: { file },
           })
         }
@@ -163,7 +161,7 @@ function ImportForm() {
       <DialogFooter>
         <Button
           type="submit"
-          disabled={!file || !accountId || importFile.isPending}
+          disabled={!file || !account || importFile.isPending}
         >
           Import
         </Button>

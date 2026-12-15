@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest"
 import { cleanup } from "@testing-library/react"
-import { Blob as NodeBlob, File as NodeFile } from "node:buffer"
+import { client } from "@/api/generated/client.gen"
 import { server } from "./mocks/node"
 
 // Browser APIs jsdom lacks, which the sidebar (matchMedia), Radix and Recharts (ResizeObserver) and Radix Select (scrollIntoView) read.
@@ -26,16 +26,8 @@ Element.prototype.scrollIntoView ??= () => {}
 // Radix Select captures the pointer when its trigger is pressed; jsdom implements no pointer capture.
 Element.prototype.hasPointerCapture ??= () => false
 Element.prototype.releasePointerCapture ??= () => {}
-// A multipart upload: Vitest 5.1's jsdom compat Request rebuilds a jsdom FormData for Node's fetch,
-// and loses each file's name and bytes on the way. Send uploads in Node's own types, end to end.
-globalThis.Request = Object.getPrototypeOf(Request) as typeof Request
-globalThis.Blob = NodeBlob as unknown as typeof Blob
-globalThis.File = NodeFile as unknown as typeof File
-globalThis.FormData = (
-  await new Response("", {
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-  }).formData()
-).constructor as typeof FormData
+// The client calls /api relative to the page, which a Request outside a browser cannot resolve.
+client.setConfig({ baseUrl: window.location.origin })
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }))
 afterEach(() => {

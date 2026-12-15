@@ -7,10 +7,7 @@ export default defineConfig({
   input: "../backend/openapi.json",
   output: { path: "src/api/generated" },
   plugins: [
-    {
-      name: "@hey-api/client-fetch",
-      runtimeConfigPath: "./src/api/client-config",
-    },
+    "@hey-api/client-fetch",
     "@hey-api/typescript",
     "@hey-api/sdk",
     "@tanstack/react-query",

@@ -10,7 +10,7 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {
-      command: "cd ../backend && SPRING_PROFILES_ACTIVE=dev ./gradlew bootRun",
+      command: "sh ../scripts/dev-backend.sh run",
       port: 47508,
       timeout: 300_000,
       reuseExistingServer: !process.env.CI,
