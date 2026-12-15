@@ -51,9 +51,15 @@ test("the input group's focus cell shows the focus ring", async ({ page }) => {
     .getByRole("group")
     .filter({ has: page.getByPlaceholder("0.00") })
   await expect(groups).toHaveCount(5)
-  // When the default and focus cells of the input group row render
-  const ring = (index: number) =>
-    groups.nth(index).evaluate((group) => getComputedStyle(group).boxShadow)
-  // Then the focus cell carries a ring the default one doesn't
-  await expect.poll(async () => (await ring(2)) !== (await ring(0))).toBe(true)
+  // When the default cell's input really takes focus
+  await groups.nth(0).getByPlaceholder("0.00").focus()
+  // Then the pinned focus cell looks as the really focused one does: ring and border
+  const look = (index: number) =>
+    groups.nth(index).evaluate((group) => {
+      const style = getComputedStyle(group)
+      return `${style.boxShadow} | ${style.borderColor}`
+    })
+  // (both re-read, since the border colour transitions)
+  await expect.poll(async () => (await look(2)) === (await look(0))).toBe(true)
+  expect(await look(0)).not.toBe(await look(1))
 })
