@@ -44,6 +44,25 @@ test("the example screen keeps one light and one dark frame in dark mode", async
   await expect(search).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
 })
 
+test("the example screen's dark frame takes its dark styles in light mode", async ({
+  page,
+}) => {
+  // Given the design page in light mode
+  await page.goto("/design")
+  await expect(page.locator("html")).toHaveClass(/light/)
+  const frames = page
+    .locator("[data-slot=card]")
+    .filter({ has: page.getByRole("heading", { name: "December 2026" }) })
+  await expect(frames).toHaveCount(2)
+  // When the dark frame's search field renders
+  const search = frames
+    .nth(1)
+    .getByRole("group")
+    .filter({ has: page.getByRole("textbox", { name: "Search descriptions" }) })
+  // Then it takes its dark-only fill
+  await expect(search).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+})
+
 test("the input group's focus cell shows the focus ring", async ({ page }) => {
   // Given the design page's field states
   await page.goto("/design")
