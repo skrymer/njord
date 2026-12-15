@@ -26,7 +26,7 @@ function Alerts() {
     >
       <div className="grid gap-3 lg:grid-cols-3">
         <Alert>
-          <CircleCheckIcon className="text-money-in" />
+          <CircleCheckIcon className="text-success" />
           <AlertTitle>142 transactions imported</AlertTitle>
           <AlertDescription>
             From CSVData_Everyday_2026-12-12.csv.

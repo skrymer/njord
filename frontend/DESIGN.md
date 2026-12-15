@@ -33,6 +33,7 @@ Every colour is a role; components use the role, never a raw value.
 | Money out | `money-out`                  | muted rose                            | lighter muted rose    | Spending, negative net                                         |
 | Transfer  | `muted-foreground`           |                                       |                       | A transfer between the user's own accounts: neither in nor out |
 | Flagged   | `warning`                    | amber                                 | lighter amber         | A flagged import, a reconciliation mismatch                    |
+| Success   | `success`                    | muted green                           | lighter muted green   | An import or action that worked; never an amount               |
 | Error     | `destructive`                | red                                   | lighter red           | Validation errors, destructive actions                         |
 | Charts    | `chart-1`…`chart-5`          | accent first, then distinct calm hues |                       | Series in charts; in and out use the money colours             |
 

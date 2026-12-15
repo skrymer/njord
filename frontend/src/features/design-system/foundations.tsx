@@ -31,6 +31,7 @@ const pairs = [
   ["Money in on canvas", "background", "money-in"],
   ["Money out on canvas", "background", "money-out"],
   ["Flagged on canvas", "background", "warning"],
+  ["Success on canvas", "background", "success"],
   ["Money in on card", "card", "money-in"],
 ] as const
 
@@ -39,7 +40,7 @@ const swatches = [
   ["Lines and focus", ["border", "input", "ring"]],
   ["Text", ["foreground", "muted-foreground"]],
   ["Action", ["primary", "secondary", "accent"]],
-  ["Status", ["money-in", "money-out", "warning", "destructive"]],
+  ["Status", ["money-in", "money-out", "warning", "success", "destructive"]],
   ["Charts", ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"]],
 ] as const
 

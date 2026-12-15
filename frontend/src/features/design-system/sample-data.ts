@@ -112,7 +112,7 @@ export const imports = [
   {
     file: "CSVData_Saver_2026-12-01.csv",
     meta: "38 rows · 1 Dec",
-    status: "in",
+    status: "success",
     label: "Imported",
   },
 ] as const

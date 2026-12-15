@@ -21,6 +21,7 @@ const badgeVariants = cva(
         in: "bg-money-in/12 text-money-in",
         out: "bg-money-out/12 text-money-out",
         warning: "bg-warning/15 text-warning",
+        success: "bg-success/12 text-success",
       },
     },
     defaultVariants: {

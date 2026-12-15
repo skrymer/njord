@@ -155,7 +155,7 @@ function Badges() {
         ))}
       </Example>
       <Example caption="In context: an import's status, a category, a long merchant.">
-        <Badge variant="in">Imported</Badge>
+        <Badge variant="success">Imported</Badge>
         <Badge variant="warning">3 flagged</Badge>
         <Badge variant="destructive">Failed</Badge>
         <Badge variant="secondary">Groceries</Badge>

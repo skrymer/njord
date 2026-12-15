@@ -46,7 +46,7 @@ function Verdict({
         <span
           className={cn(
             "text-label",
-            bad ? "text-destructive" : "text-money-in"
+            bad ? "text-destructive" : "text-success"
           )}
         >
           {label}
