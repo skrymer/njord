@@ -87,13 +87,13 @@ export const stats = [
     title: "Money in",
     cents: 646_430,
     direction: "in",
-    comparison: "+$240.00 vs November",
+    comparison: "−$545.70 vs November",
   },
   {
     title: "Money out",
     cents: 389_015,
     direction: "out",
-    comparison: "−$1,350.20 vs November",
+    comparison: "−$1,349.85 vs November",
   },
 ] as const satisfies readonly {
   title: string
