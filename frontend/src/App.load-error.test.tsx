@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 
 import { App } from "./App"
 import { renderWithProviders } from "../test/render"
@@ -10,6 +11,8 @@ vi.mock("@/pages/design-page", () => {
 })
 
 describe("a screen that fails to load", () => {
+  afterEach(() => vi.unstubAllGlobals())
+
   it("says so and offers a reload instead of a blank window", async () => {
     // Given the screen at / whose file won't load
     vi.spyOn(console, "error").mockImplementation(() => {})
@@ -24,5 +27,20 @@ describe("a screen that fails to load", () => {
       })
     ).toBeVisible()
     expect(screen.getByRole("button", { name: "Reload" })).toBeVisible()
+  })
+
+  it("reloads the window when the user asks", async () => {
+    // Given the load-error screen, with the window's reload stubbed (jsdom implements none)
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const reload = vi.fn()
+    vi.stubGlobal("location", { ...window.location, reload })
+    const user = userEvent.setup()
+    renderWithProviders(<App />)
+
+    // When the user clicks Reload
+    await user.click(await screen.findByRole("button", { name: "Reload" }))
+
+    // Then the window reloads once
+    expect(reload).toHaveBeenCalledTimes(1)
   })
 })
