@@ -23,10 +23,10 @@ export function Section({
     >
       <div className="mx-auto flex max-w-6xl flex-col gap-8 px-8">
         <header className="flex flex-col gap-1">
-          <h2 id={`${id}-title`} className="type-page-title">
+          <h2 id={`${id}-title`} className="text-page-title">
             {title}
           </h2>
-          <p className="max-w-2xl type-body text-muted-foreground">{lead}</p>
+          <p className="max-w-2xl text-body text-muted-foreground">{lead}</p>
         </header>
         {children}
       </div>
@@ -49,8 +49,8 @@ export function Block({
   return (
     <div className={cn("flex min-w-0 flex-col gap-3", wide && "col-span-full")}>
       <div className="flex flex-col gap-0.5">
-        <h3 className="type-section-title">{title}</h3>
-        <p className="type-caption text-muted-foreground">{use}</p>
+        <h3 className="text-section-title">{title}</h3>
+        <p className="text-caption text-muted-foreground">{use}</p>
       </div>
       {children}
     </div>
@@ -75,7 +75,7 @@ export function Example({
         {children}
       </Card>
       {caption && (
-        <figcaption className="type-caption text-muted-foreground">
+        <figcaption className="text-caption text-muted-foreground">
           {caption}
         </figcaption>
       )}

@@ -102,8 +102,8 @@ function Progressing() {
     >
       <Example className="flex-col items-stretch">
         <div className="flex items-center justify-between">
-          <span className="type-label">Importing rows</span>
-          <span className="type-figure text-muted-foreground">{value}%</span>
+          <span className="text-label">Importing rows</span>
+          <span className="text-figure text-muted-foreground">{value}%</span>
         </div>
         <Progress value={value} />
         <div className="flex items-center gap-3">
@@ -114,7 +114,7 @@ function Progressing() {
           >
             Advance
           </Button>
-          <span className="flex items-center gap-2 type-caption text-muted-foreground">
+          <span className="flex items-center gap-2 text-caption text-muted-foreground">
             <Spinner /> Matching categories
           </span>
         </div>

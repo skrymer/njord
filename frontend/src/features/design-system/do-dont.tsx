@@ -19,7 +19,7 @@ function Pair({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="type-section-title">{rule}</h3>
+      <h3 className="text-section-title">{rule}</h3>
       <div className="grid grid-cols-2 gap-3">
         <Verdict label="Do">{good}</Verdict>
         <Verdict label="Don't" bad>
@@ -45,7 +45,7 @@ function Verdict({
       caption={
         <span
           className={cn(
-            "type-label",
+            "text-label",
             bad ? "text-destructive" : "text-money-in"
           )}
         >
@@ -105,13 +105,13 @@ export function DoDont() {
         <Pair
           rule="Colour the amount, never the row."
           good={
-            <div className="flex w-full justify-between type-body">
+            <div className="flex w-full justify-between text-body">
               Woolworths <Amount cents={18_745} direction="out" />
             </div>
           }
           bad={
-            <div className="flex w-full justify-between rounded-md bg-money-out/15 px-2 py-1 type-body text-money-out">
-              Woolworths <span className="type-figure">−187.45</span>
+            <div className="flex w-full justify-between rounded-md bg-money-out/15 px-2 py-1 text-body text-money-out">
+              Woolworths <span className="text-figure">−187.45</span>
             </div>
           }
         />
@@ -122,9 +122,9 @@ export function DoDont() {
         />
         <Pair
           rule="Separate with hairlines, not shadows."
-          good={<Card className="w-full p-3 type-caption">Money in</Card>}
+          good={<Card className="w-full p-3 text-caption">Money in</Card>}
           bad={
-            <Card className="w-full p-3 type-caption shadow-lg ring-0">
+            <Card className="w-full p-3 text-caption shadow-lg ring-0">
               Money in
             </Card>
           }

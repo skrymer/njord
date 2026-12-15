@@ -44,33 +44,33 @@ const swatches = [
 ] as const
 
 const typeScale = [
-  ["type-page-title", "20 / 28 / 600", "The page heading", "December overview"],
+  ["text-page-title", "20 / 28 / 600", "The page heading", "December overview"],
   [
-    "type-section-title",
+    "text-section-title",
     "15 / 22 / 600",
     "Card and section headings",
     "Spending by category",
   ],
   [
-    "type-body",
+    "text-body",
     "14 / 20 / 400",
     "Body text, table cells",
     "Woolworths 1234 Newtown, groceries for the week",
   ],
-  ["type-label", "13 / 18 / 500", "Field labels, column headers", "Account"],
+  ["text-label", "13 / 18 / 500", "Field labels, column headers", "Account"],
   [
-    "type-caption",
+    "text-caption",
     "12 / 16 / 400",
     "Hints, timestamps, footnotes",
     "Imported 12 Dec at 09:41 from CommBank CSV",
   ],
   [
-    "type-figure-lg",
+    "text-figure-lg",
     "28 / 32 / 600 / tabular",
     "A card's headline figure",
     "$2,570.18",
   ],
-  ["type-figure", "14 / 20 / 500 / tabular", "An amount in a table", "−187.45"],
+  ["text-figure", "14 / 20 / 500 / tabular", "An amount in a table", "−187.45"],
 ] as const
 
 const radii = [
@@ -124,7 +124,7 @@ function Palette() {
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {swatches.map(([group, tokens]) => (
           <div key={group} className="flex flex-col gap-2">
-            <span className="type-label">{group}</span>
+            <span className="text-label">{group}</span>
             <div className="flex flex-col gap-1.5">
               {tokens.map((token) => (
                 <div key={token} className="flex items-center gap-3">
@@ -132,7 +132,7 @@ function Palette() {
                     className="size-6 shrink-0 rounded-md ring-1 ring-foreground/10"
                     style={{ backgroundColor: `var(--${token})` }}
                   />
-                  <span className="font-mono type-caption text-muted-foreground">
+                  <span className="font-mono text-caption text-muted-foreground">
                     --{token}
                   </span>
                 </div>
@@ -165,13 +165,13 @@ function Typography() {
           <TableBody>
             {typeScale.map(([token, spec, use, specimen]) => (
               <TableRow key={token}>
-                <TableCell className="px-4 font-mono type-caption">
+                <TableCell className="px-4 font-mono text-caption">
                   {token}
                 </TableCell>
-                <TableCell className="px-4 type-caption text-muted-foreground">
+                <TableCell className="px-4 text-caption text-muted-foreground">
                   {spec}
                 </TableCell>
-                <TableCell className="px-4 type-caption text-muted-foreground">
+                <TableCell className="px-4 text-caption text-muted-foreground">
                   {use}
                 </TableCell>
                 <TableCell className="max-w-80 truncate px-4">
@@ -182,7 +182,7 @@ function Typography() {
           </TableBody>
         </Table>
       </Frame>
-      <p className="max-w-2xl type-body">
+      <p className="max-w-2xl text-body">
         Imported transactions are matched against the rules in{" "}
         <a
           href="#example"
@@ -208,10 +208,10 @@ function Radius() {
             <div
               className={`h-12 border-2 border-primary/60 bg-primary/10 ${className}`}
             />
-            <span className="type-label">
+            <span className="text-label">
               {step} · {value}
             </span>
-            <span className="type-caption text-muted-foreground">{use}</span>
+            <span className="text-caption text-muted-foreground">{use}</span>
           </div>
         ))}
       </Example>
@@ -231,8 +231,8 @@ function Elevation() {
             key={name}
             className={`flex flex-col gap-0.5 rounded-xl bg-card p-4 ${className}`}
           >
-            <span className="type-label">{name}</span>
-            <span className="type-caption text-muted-foreground">{use}</span>
+            <span className="text-label">{name}</span>
+            <span className="text-caption text-muted-foreground">{use}</span>
           </div>
         ))}
       </div>

@@ -110,7 +110,7 @@ export function ColorPair({
         }}
         className="flex h-24 items-end justify-between p-4"
       >
-        <span className="type-figure-lg">Aa</span>
+        <span className="text-figure-lg">Aa</span>
         {info && (
           <Badge
             variant="outline"
@@ -121,12 +121,12 @@ export function ColorPair({
         )}
       </div>
       <div className="flex flex-col gap-0.5 bg-background p-3">
-        <span className="type-label">{name}</span>
-        <span className="font-mono type-caption text-muted-foreground">
+        <span className="text-label">{name}</span>
+        <span className="font-mono text-caption text-muted-foreground">
           --{background} / --{foreground}
         </span>
         {info && (
-          <span className="font-mono type-caption text-muted-foreground">
+          <span className="font-mono text-caption text-muted-foreground">
             {info.bg}
           </span>
         )}

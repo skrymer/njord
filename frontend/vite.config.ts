@@ -17,9 +17,15 @@ export default defineConfig({
     },
   },
   resolve: {
-    alias: {
-      "@": resolve(import.meta.dirname, "./src"),
-    },
+    alias: [
+      { find: "@", replacement: resolve(import.meta.dirname, "./src") },
+      // shadcn's components import cn from the package; this hands them the one that knows the
+      // theme's type steps. Exact match only, so cn/config still reaches the package.
+      {
+        find: /^cn$/,
+        replacement: resolve(import.meta.dirname, "./src/lib/utils.ts"),
+      },
+    ],
   },
   test: {
     environment: "jsdom",

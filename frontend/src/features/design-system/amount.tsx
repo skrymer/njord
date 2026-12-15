@@ -34,7 +34,7 @@ export function Amount({
   return (
     <span
       className={cn(
-        large ? "type-figure-lg" : "type-figure",
+        large ? "text-figure-lg" : "text-figure",
         zero ? "text-muted-foreground" : tone[direction],
         className
       )}

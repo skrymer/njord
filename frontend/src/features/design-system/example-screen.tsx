@@ -28,8 +28,8 @@ function MonthScreen() {
       <SidebarInset className="flex flex-col gap-6 p-6">
         <header className="flex items-center justify-between gap-4">
           <div className="flex flex-col">
-            <h3 className="type-page-title">December 2026</h3>
-            <span className="type-caption text-muted-foreground">
+            <h3 className="text-page-title">December 2026</h3>
+            <span className="text-caption text-muted-foreground">
               All accounts · last import 12 Dec
             </span>
           </div>

@@ -56,7 +56,7 @@ export function AppSidebar({ active }: { active: string }) {
   return (
     <Sidebar collapsible="none" className="border-r">
       <SidebarHeader>
-        <span className="px-2 type-section-title">njord</span>
+        <span className="px-2 text-section-title">njord</span>
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
@@ -102,7 +102,7 @@ function Shell() {
         <SidebarProvider className="min-h-0">
           <AppSidebar active="Transactions" />
           <SidebarInset className="p-4">
-            <span className="type-caption text-muted-foreground">
+            <span className="text-caption text-muted-foreground">
               The page sits here.
             </span>
           </SidebarInset>
@@ -138,7 +138,7 @@ function TabsBlock() {
             <TabsContent
               key={value}
               value={value}
-              className="pt-3 type-body text-muted-foreground"
+              className="pt-3 text-body text-muted-foreground"
             >
               {text}
             </TabsContent>

@@ -79,7 +79,7 @@ export function StatCard({
           <Amount cents={cents} direction={direction} large />
         </CardTitle>
       </CardHeader>
-      <CardContent className="type-caption text-muted-foreground">
+      <CardContent className="text-caption text-muted-foreground">
         {comparison}
       </CardContent>
     </Card>
@@ -101,7 +101,7 @@ export function TransactionsTable({ rows }: { rows: SampleTransaction[] }) {
       <TableBody>
         {rows.map((row) => (
           <TableRow key={row.id}>
-            <TableCell className="type-figure text-muted-foreground">
+            <TableCell className="text-figure text-muted-foreground">
               {row.date}
             </TableCell>
             <TableCell className="max-w-0 truncate">
@@ -284,7 +284,7 @@ function Scrolling() {
               <div key={`${row.id}-${index}`}>
                 {index > 0 && <Separator className="my-2" />}
                 <div className="flex items-center justify-between gap-4">
-                  <span className="truncate type-body">{row.description}</span>
+                  <span className="truncate text-body">{row.description}</span>
                   <Amount cents={row.cents} direction={row.direction} />
                 </div>
               </div>

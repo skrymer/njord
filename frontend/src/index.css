@@ -149,48 +149,38 @@
     --shadow-lg: 0 1px 3px oklch(0.2 0.01 255 / 0.08), 0 12px 32px oklch(0.2 0.01 255 / 0.14);
 }
 
-/* DESIGN.md's type scale. Utilities, not --text-* keys, so cn() never mistakes one for a colour. */
-@utility type-page-title {
-    font-size: 20px;
-    line-height: 28px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-}
-@utility type-section-title {
-    font-size: 15px;
-    line-height: 22px;
-    font-weight: 600;
-}
-@utility type-body {
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 400;
-}
-@utility type-label {
-    font-size: 13px;
-    line-height: 18px;
-    font-weight: 500;
-}
-@utility type-caption {
-    font-size: 12px;
-    line-height: 16px;
-    font-weight: 400;
-}
-@utility type-figure-lg {
-    font-size: 28px;
-    line-height: 32px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    font-variant-numeric: tabular-nums;
-}
-@utility type-figure {
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
+/* DESIGN.md's type scale, as text-* steps. cn() knows them as font sizes (src/lib/utils.ts). */
+@theme {
+    --text-page-title: 20px;
+    --text-page-title--line-height: 28px;
+    --text-page-title--font-weight: 600;
+    --text-page-title--letter-spacing: -0.01em;
+    --text-section-title: 15px;
+    --text-section-title--line-height: 22px;
+    --text-section-title--font-weight: 600;
+    --text-body: 14px;
+    --text-body--line-height: 20px;
+    --text-body--font-weight: 400;
+    --text-label: 13px;
+    --text-label--line-height: 18px;
+    --text-label--font-weight: 500;
+    --text-caption: 12px;
+    --text-caption--line-height: 16px;
+    --text-caption--font-weight: 400;
+    --text-figure-lg: 28px;
+    --text-figure-lg--line-height: 32px;
+    --text-figure-lg--font-weight: 600;
+    --text-figure-lg--letter-spacing: -0.01em;
+    --text-figure: 14px;
+    --text-figure--line-height: 20px;
+    --text-figure--font-weight: 500;
 }
 
 @layer base {
+  .text-figure,
+  .text-figure-lg {
+    font-variant-numeric: tabular-nums;
+  }
   * {
     @apply border-border outline-ring/50;
     }

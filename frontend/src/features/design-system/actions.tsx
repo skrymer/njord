@@ -171,10 +171,10 @@ function Kbds() {
   return (
     <Block title="Kbd" use="A keyboard shortcut, named where the action is.">
       <Example>
-        <span className="type-body text-muted-foreground">
+        <span className="text-body text-muted-foreground">
           Toggle dark mode <Kbd>D</Kbd>
         </span>
-        <span className="type-body text-muted-foreground">
+        <span className="text-body text-muted-foreground">
           Search{" "}
           <KbdGroup>
             <Kbd>Ctrl</Kbd>

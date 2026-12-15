@@ -89,7 +89,7 @@ function SheetExample() {
           <SheetDescription>11 Dec 2026 · Everyday</SheetDescription>
         </SheetHeader>
         <div className="flex flex-col gap-1 px-4">
-          <span className="type-caption text-muted-foreground">
+          <span className="text-caption text-muted-foreground">
             Amount (AUD)
           </span>
           <Amount cents={18_745} direction="out" large />

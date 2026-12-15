@@ -27,7 +27,7 @@ function Header() {
   return (
     <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur">
       <div className="mx-auto flex h-12 max-w-6xl items-center gap-6 px-8">
-        <span className="type-section-title">njord</span>
+        <span className="text-section-title">njord</span>
         <nav
           aria-label="Sections"
           className="flex flex-1 items-center gap-4 overflow-x-auto"
@@ -36,13 +36,13 @@ function Header() {
             <a
               key={id}
               href={`#${id}`}
-              className="type-label whitespace-nowrap text-muted-foreground hover:text-foreground"
+              className="text-label whitespace-nowrap text-muted-foreground hover:text-foreground"
             >
               {label}
             </a>
           ))}
         </nav>
-        <span className="type-caption whitespace-nowrap text-muted-foreground">
+        <span className="text-caption whitespace-nowrap text-muted-foreground">
           Dark mode <Kbd>D</Kbd>
         </span>
       </div>
@@ -53,11 +53,11 @@ function Header() {
 function Overview() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-2 px-8 py-12">
-      <span className="type-caption text-muted-foreground">
+      <span className="text-caption text-muted-foreground">
         Themed from frontend/DESIGN.md
       </span>
-      <h1 className="type-figure-lg">njord design system</h1>
-      <p className="max-w-2xl type-body text-muted-foreground">
+      <h1 className="text-figure-lg">njord design system</h1>
+      <p className="max-w-2xl text-body text-muted-foreground">
         A calm, data-dense finance tool for one person. Neutral surfaces, one
         accent, hairlines instead of shadows, and amounts that line up, coloured
         only by the way the money moved.

@@ -43,13 +43,13 @@ everywhere a number can sit above another.
 
 | Token                | Spec                        | Use                                              |
 | -------------------- | --------------------------- | ------------------------------------------------ |
-| `type-page-title`    | 20px / 28px / 600 / -0.01em | The page heading                                 |
-| `type-section-title` | 15px / 22px / 600           | Card and section headings                        |
-| `type-body`          | 14px / 20px / 400           | Body text, table cells                           |
-| `type-label`         | 13px / 18px / 500           | Field labels, column headers                     |
-| `type-caption`       | 12px / 16px / 400           | Hints, timestamps, footnotes                     |
-| `type-figure-lg`     | 28px / 32px / 600 / tabular | The headline figure of a card (this month's net) |
-| `type-figure`        | 14px / 20px / 500 / tabular | An amount in a table or list                     |
+| `text-page-title`    | 20px / 28px / 600 / -0.01em | The page heading                                 |
+| `text-section-title` | 15px / 22px / 600           | Card and section headings                        |
+| `text-body`          | 14px / 20px / 400           | Body text, table cells                           |
+| `text-label`         | 13px / 18px / 500           | Field labels, column headers                     |
+| `text-caption`       | 12px / 16px / 400           | Hints, timestamps, footnotes                     |
+| `text-figure-lg`     | 28px / 32px / 600 / tabular | The headline figure of a card (this month's net) |
+| `text-figure`        | 14px / 20px / 500 / tabular | An amount in a table or list                     |
 
 ## Shapes and elevation
 
@@ -64,7 +64,7 @@ everywhere a number can sit above another.
   column header or card, not on every row.
 - **Table:** 36px rows, hairline rules between rows, no zebra stripes, sticky header, amounts in
   the last column.
-- **Stat card:** a caption, one `type-figure-lg` figure, and one muted comparison line
+- **Stat card:** a caption, one `text-figure-lg` figure, and one muted comparison line
   ("+$240 vs last month").
 - **Badge:** small and quiet: secondary by default; the import status badges use the semantic
   colours as a tint, never a solid fill.
