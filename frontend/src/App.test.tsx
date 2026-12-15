@@ -3,12 +3,24 @@ import { screen } from "@testing-library/react"
 import { renderWithProviders } from "../test/render"
 import { App } from "./App"
 
-it("greets the user", () => {
-  // Given the app, When it renders
+it("opens on the design page at /, its only screen so far", async () => {
+  // Given the app opened at /, as the shell loads it
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null)
+  window.history.pushState({}, "", "/")
+  // When it renders
   renderWithProviders(<App />)
-  // Then the heading is shown
-  expect(screen.getByRole("heading", { name: "Project ready!" })).toBeVisible()
-})
+  // Then the scaffold's greeting is gone, and the design page is shown
+  expect(
+    screen.queryByRole("heading", { name: "Project ready!" })
+  ).not.toBeInTheDocument()
+  expect(
+    await screen.findByRole(
+      "heading",
+      { level: 1, name: "njord design system" },
+      { timeout: 10_000 }
+    )
+  ).toBeVisible()
+}, 15_000)
 
 it("shows the design system at /design, section by section", async () => {
   // Given the app opened at /design, and jsdom's missing 2D canvas quietened for the contrast

@@ -1,10 +1,10 @@
 import { expect, test } from "./support/network"
 
-test("the home page greets the user", async ({ page }) => {
+test("the app opens on the design page", async ({ page }) => {
   // Given the app, When the user opens it
   await page.goto("/")
-  // Then the heading is shown
+  // Then the design page, its only screen so far, is shown
   await expect(
-    page.getByRole("heading", { name: "Project ready!" })
+    page.getByRole("heading", { level: 1, name: "njord design system" })
   ).toBeVisible()
 })

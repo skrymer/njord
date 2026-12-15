@@ -13,8 +13,8 @@ that line up.
 - **Signature:** money in a tabular figure, coloured by its direction, never shouted.
 - **Platform:** desktop only, in the Electron shell. Layouts target windows 1024px wide and up;
   nothing is designed for phones.
-- **Live reference:** the design page at `/design` (`just frontend`, then
-  `http://localhost:5173/design`) renders every token and component below.
+- **Live reference:** the design page renders every token and component below. `just up` opens
+  it in the shell, and `just frontend` serves it at `http://localhost:5173/design`.
 
 ## Colors
 

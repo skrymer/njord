@@ -209,7 +209,7 @@ test("the app starts its backend behind a splash, talks to it through app://, an
     // Then the splash came first, and the SPA renders from app://
     expect(firstUrl).toMatch(/^data:text\/html/)
     await expect(
-      page.getByRole("heading", { name: "Project ready!" })
+      page.getByRole("heading", { level: 1, name: "njord design system" })
     ).toBeVisible()
 
     // When the renderer calls the backend's health check through /api, and reads window.desktop
