@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { FileUpIcon, WalletIcon } from "lucide-react"
+import { CircleAlertIcon, FileUpIcon, WalletIcon } from "lucide-react"
 import { NavLink, Outlet } from "react-router"
 
 import { listAccountsOptions } from "@/api/generated/@tanstack/react-query.gen"
@@ -18,10 +18,21 @@ import {
 } from "@/components/ui/sidebar"
 
 function Accounts() {
-  const { data: accounts = [] } = useQuery(listAccountsOptions())
+  const { data: accounts = [], isError } = useQuery(listAccountsOptions())
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>Accounts</SidebarGroupLabel>
+      <SidebarGroupLabel className="gap-2">
+        Accounts
+        {/* Only a mark: the screen's banner says what failed and offers the retry. */}
+        {isError && (
+          <CircleAlertIcon
+            role="img"
+            aria-hidden={false}
+            aria-label="The Accounts couldn't load"
+            className="text-destructive"
+          />
+        )}
+      </SidebarGroupLabel>
       <SidebarGroupContent>
         <SidebarMenu>
           {accounts.map((account) => (

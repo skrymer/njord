@@ -1,3 +1,7 @@
+import { HttpResponse } from "msw"
+
+import { handleImportFile } from "@/api/generated/msw.gen"
+
 import { importsThatGrow } from "../test/mocks/handlers/imports"
 import { expect, test } from "./support/network"
 
@@ -31,4 +35,48 @@ test("the user imports a CommBank file and sees it on the Imports screen", async
   const rows = page.getByRole("table", { name: "Imports" }).getByRole("row")
   await expect(rows.nth(1)).toContainText("statement.csv")
   await expect(rows.nth(2)).toContainText("everyday-december.csv")
+})
+
+test("a failed import says so in a banner above the form, and imports on retry", async ({
+  page,
+  network,
+}) => {
+  // Given a backend that fails the first import and takes the next
+  let attempts = 0
+  network.use(
+    handleImportFile(() =>
+      attempts++ === 0
+        ? HttpResponse.json({ message: "unavailable" }, { status: 503 })
+        : undefined
+    )
+  )
+  await page.goto("/imports")
+
+  // When the user imports statement.csv into Everyday
+  await page.getByRole("button", { name: "Import CSV" }).click()
+  const dialog = page.getByRole("dialog", { name: "Import CSV" })
+  const file = dialog.getByLabel("CommBank CSV file")
+  await file.setInputFiles({
+    name: "statement.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from('"Transaction Date","Description","Amount","Balance"\n'),
+  })
+  await dialog.getByRole("combobox", { name: "Account" }).click()
+  await page.getByRole("option", { name: "Everyday" }).click()
+  await dialog.getByRole("button", { name: "Import" }).click()
+
+  // Then a banner at the top of the dialog says it wasn't imported, above the form it keeps
+  const banner = dialog.getByRole("alert", {
+    name: "statement.csv wasn't imported",
+  })
+  await expect(banner).toBeVisible()
+  const bannerBox = await banner.boundingBox()
+  const fileBox = await file.boundingBox()
+  expect(bannerBox!.y + bannerBox!.height).toBeLessThanOrEqual(fileBox!.y)
+
+  // And a retry imports it
+  await banner.getByRole("button", { name: "Retry" }).click()
+  await expect(dialog.getByRole("status", { name: "Imported" })).toContainText(
+    "statement.csv: 3 rows added to Everyday"
+  )
 })

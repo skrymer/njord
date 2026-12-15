@@ -1,4 +1,5 @@
-import { screen, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 
 import { HttpResponse } from "msw"
 
@@ -42,6 +43,58 @@ it("lists no Account in the sidebar while the Accounts can't load", async () => 
       .getAllByRole("button")
       .map((button) => button.textContent)
   ).toEqual(["Money in & out"])
+})
+
+it("says on the Imports screen that the Accounts couldn't load, and lists them once a retry succeeds", async () => {
+  // Given a backend that fails the first read of the Accounts and answers the next
+  let reads = 0
+  server.use(
+    handleListAccounts(() =>
+      reads++ === 0
+        ? HttpResponse.json({ message: "unavailable" }, { status: 503 })
+        : undefined
+    )
+  )
+  window.history.pushState({}, "", "/imports")
+  const user = userEvent.setup()
+
+  // When the app opens
+  renderWithProviders(<App />)
+
+  // Then the screen says the Accounts couldn't load
+  await waitFor(() =>
+    expect(
+      screen.queryAllByRole("alert").map((alert) => alert.textContent)
+    ).toEqual([expect.stringContaining("The Accounts couldn't load")])
+  )
+
+  // And a retry lists them in the sidebar
+  await user.click(screen.getByRole("button", { name: "Retry" }))
+  const sidebar = screen.getByRole("navigation", { name: "Workspace" })
+  expect(await within(sidebar).findByText("Everyday")).toBeVisible()
+})
+
+it("marks the sidebar's Accounts heading while the Accounts can't load", async () => {
+  // Given the Accounts won't load
+  server.use(
+    handleListAccounts(() =>
+      HttpResponse.json({ message: "unavailable" }, { status: 503 })
+    )
+  )
+  window.history.pushState({}, "", "/imports")
+
+  // When the app opens
+  renderWithProviders(<App />)
+
+  // Then the sidebar's Accounts heading carries a mark saying they couldn't load
+  const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
+  await waitFor(() =>
+    expect(
+      within(sidebar)
+        .queryAllByRole("img")
+        .map((mark) => mark.getAttribute("aria-label"))
+    ).toEqual(["The Accounts couldn't load"])
+  )
 })
 
 it("opens on the Imports screen until Money in & out is built", async () => {

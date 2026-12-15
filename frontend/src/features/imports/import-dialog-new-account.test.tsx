@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 
 import { HttpResponse } from "msw"
 
-import { handleListImports } from "@/api/generated/msw.gen"
+import { handleCreateAccount, handleListImports } from "@/api/generated/msw.gen"
 
 import { accountsThatGrow } from "../../../test/mocks/handlers/accounts"
 import { firstImport } from "../../../test/mocks/handlers/imports"
@@ -161,6 +161,47 @@ describe("the import dialog's New account", () => {
         hidden: true,
       })
     ).toBeInTheDocument()
+  })
+
+  it("says a failed Create account wasn't created, and creates it on retry", async () => {
+    // Given a backend that fails the first create and takes the next
+    let attempts = 0
+    server.use(
+      handleCreateAccount(
+        () =>
+          attempts++ === 0
+            ? HttpResponse.json({ message: "unavailable" }, { status: 503 })
+            : undefined // on to the Accounts that grow
+      ),
+      ...accountsThatGrow()
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+    await user.click(screen.getByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+    await user.click(
+      await screen.findByRole("option", { name: "New account…" })
+    )
+
+    // When the user creates Savings
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Name" }),
+      "Savings"
+    )
+    await user.click(
+      within(dialog).getByRole("button", { name: "Create account" })
+    )
+
+    // Then the dialog says it wasn't created, and a retry creates it
+    const banner = await within(dialog).findByRole("alert")
+    expect(banner).toHaveAccessibleName("Savings wasn't created")
+    await user.click(within(banner).getByRole("button", { name: "Retry" }))
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole("combobox", { name: "Account" })
+      ).toHaveTextContent("Savings")
+    )
   })
 
   it("keeps Import unavailable until the new Account is created", async () => {

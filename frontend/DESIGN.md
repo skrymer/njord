@@ -70,6 +70,10 @@ everywhere a number can sit above another.
   ("+$240 vs last month").
 - **Badge:** small and quiet: secondary by default; the import status badges use the semantic
   colours as a tint, never a solid fill.
+- **Error banner:** a request that failed shows one `destructive` banner at the top of its dialog
+  or screen, saying what failed, with Retry; the form stays below it, so a retry needs nothing
+  re-entered. Anywhere else the failure shows (a sidebar heading), it is only a mark, never a
+  second banner. Chosen by UI prototype, 2026-12-16: at the top it stands out more.
 - **Navigation:** a left sidebar with the bounded contexts (Transactions, Budgets, Investments,
   Imports, Settings).
 
@@ -78,5 +82,7 @@ everywhere a number can sit above another.
 - Do keep one primary button per view. Don't put two accent buttons side by side.
 - Do colour an amount by its direction. Don't colour a whole row or cell background.
 - Do align amounts on tabular figures. Don't use proportional figures in a column of numbers.
+- Do put a failure in one banner at the top, with Retry. Don't leave a failed request silent, or
+  report it in a toast or beside the field.
 - Do use hairlines to separate. Don't add shadows to cards.
 - Don't use pure black or pure white surfaces in dark mode.

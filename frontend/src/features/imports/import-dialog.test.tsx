@@ -45,6 +45,65 @@ describe("the import dialog", () => {
     ).toHaveTextContent("statement.csv: 3 rows added to Everyday")
   })
 
+  it("says a failed import wasn't imported, keeps the form, and imports on retry", async () => {
+    // Given a backend that fails the first import and takes the next
+    let attempts = 0
+    server.use(
+      handleImportFile(() =>
+        attempts++ === 0
+          ? HttpResponse.json({ message: "unavailable" }, { status: 503 })
+          : undefined
+      )
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+
+    // When the user imports a file into Everyday
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+
+    // Then the dialog says it wasn't imported, above the form it keeps
+    const banner = await within(dialog).findByRole("alert")
+    expect(banner).toHaveAccessibleName("statement.csv wasn't imported")
+    expect(within(dialog).getByLabelText("CommBank CSV file")).toBeVisible()
+
+    // And a retry imports it
+    await user.click(within(banner).getByRole("button", { name: "Retry" }))
+    expect(
+      await within(dialog).findByRole("status", { name: "Imported" })
+    ).toHaveTextContent("statement.csv: 3 rows added to Everyday")
+  })
+
+  it("says the Accounts couldn't load, and lists them once a retry succeeds", async () => {
+    // Given a backend whose Accounts fail to load until it recovers
+    let recovered = false
+    server.use(
+      handleListAccounts(() =>
+        recovered
+          ? undefined
+          : HttpResponse.json({ message: "unavailable" }, { status: 503 })
+      )
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+
+    // When the user opens the dialog
+    await user.click(screen.getByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+
+    // Then it says the Accounts couldn't load, and once the backend recovers a retry lists them
+    const banner = await within(dialog).findByRole("alert")
+    expect(banner).toHaveAccessibleName("The Accounts couldn't load")
+    recovered = true
+    await user.click(within(banner).getByRole("button", { name: "Retry" }))
+    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+    expect(
+      await screen.findByRole("option", { name: "Everyday" })
+    ).toBeVisible()
+  })
+
   it("asks for an Account until one is chosen", async () => {
     // Given the Imports screen
     const user = userEvent.setup()

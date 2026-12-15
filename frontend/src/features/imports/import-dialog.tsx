@@ -2,7 +2,7 @@ import { useId, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { CircleCheckIcon, FileUpIcon } from "lucide-react"
 
-import type { Account, Import } from "@/api/generated"
+import type { Import } from "@/api/generated"
 import {
   createAccountMutation,
   importFileMutation,
@@ -10,6 +10,7 @@ import {
   listAccountsQueryKey,
   listImportsQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen"
+import { LoadError } from "@/components/load-error"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -47,19 +48,13 @@ function Outcome({ outcome }: { outcome: Import }) {
 const NEW_ACCOUNT = "new"
 
 function NewAccountFields({
-  onCreated,
+  onCreate,
+  creating,
 }: {
-  onCreated: (account: Account) => void
+  onCreate: (name: string) => void
+  creating: boolean
 }) {
   const [name, setName] = useState("")
-  const queryClient = useQueryClient()
-  const createAccount = useMutation({
-    ...createAccountMutation(),
-    onSuccess: async (account) => {
-      await queryClient.invalidateQueries({ queryKey: listAccountsQueryKey() })
-      onCreated(account)
-    },
-  })
   return (
     <FieldGroup>
       <Field>
@@ -84,12 +79,8 @@ function NewAccountFields({
       <Button
         type="button"
         variant="outline"
-        disabled={!name.trim() || createAccount.isPending}
-        onClick={() =>
-          createAccount.mutate({
-            body: { name: name.trim(), institution: "COMMBANK" },
-          })
-        }
+        disabled={!name.trim() || creating}
+        onClick={() => onCreate(name.trim())}
       >
         Create account
       </Button>
@@ -100,7 +91,8 @@ function NewAccountFields({
 function ImportForm() {
   const [file, setFile] = useState<File>()
   const [accountId, setAccountId] = useState("")
-  const { data: accounts = [] } = useQuery(listAccountsOptions())
+  const accountsQuery = useQuery(listAccountsOptions())
+  const { data: accounts = [] } = accountsQuery
   // The chosen Account, if the select names one: "New account…" names none until it is created.
   const account = accounts.find(({ id }) => String(id) === accountId)
   const queryClient = useQueryClient()
@@ -108,6 +100,14 @@ function ImportForm() {
     ...importFileMutation(),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: listImportsQueryKey() }),
+  })
+  // Here, not in the New account fields, so its failure shows in the dialog's one banner.
+  const createAccount = useMutation({
+    ...createAccountMutation(),
+    onSuccess: async (created) => {
+      await queryClient.invalidateQueries({ queryKey: listAccountsQueryKey() })
+      setAccountId(String(created.id))
+    },
   })
 
   if (importFile.data) {
@@ -126,6 +126,24 @@ function ImportForm() {
         }
       }}
     >
+      {importFile.isError && (
+        <LoadError
+          title={`${file?.name} wasn't imported`}
+          onRetry={() => importFile.mutate(importFile.variables)}
+        />
+      )}
+      {accountsQuery.isError && (
+        <LoadError
+          title="The Accounts couldn't load"
+          onRetry={() => void accountsQuery.refetch()}
+        />
+      )}
+      {createAccount.isError && (
+        <LoadError
+          title={`${createAccount.variables.body.name} wasn't created`}
+          onRetry={() => createAccount.mutate(createAccount.variables)}
+        />
+      )}
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="import-file">CommBank CSV file</FieldLabel>
@@ -154,7 +172,12 @@ function ImportForm() {
         </Field>
         {accountId === NEW_ACCOUNT && (
           <NewAccountFields
-            onCreated={(account) => setAccountId(String(account.id))}
+            onCreate={(name) =>
+              createAccount.mutate({
+                body: { name, institution: "COMMBANK" },
+              })
+            }
+            creating={createAccount.isPending}
           />
         )}
       </FieldGroup>

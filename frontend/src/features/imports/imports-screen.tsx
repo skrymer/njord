@@ -2,7 +2,10 @@ import { useQuery } from "@tanstack/react-query"
 import { format } from "date-fns"
 
 import type { Import } from "@/api/generated"
-import { listImportsOptions } from "@/api/generated/@tanstack/react-query.gen"
+import {
+  listAccountsOptions,
+  listImportsOptions,
+} from "@/api/generated/@tanstack/react-query.gen"
 import { LoadError } from "@/components/load-error"
 import { ImportDialog } from "./import-dialog"
 import { Badge } from "@/components/ui/badge"
@@ -58,8 +61,15 @@ export function ImportsScreen() {
     isError,
     refetch,
   } = useQuery(listImportsOptions())
+  const accounts = useQuery(listAccountsOptions())
   return (
     <div className="flex flex-col gap-6 p-6">
+      {accounts.isError && (
+        <LoadError
+          title="The Accounts couldn't load"
+          onRetry={() => void accounts.refetch()}
+        />
+      )}
       <header className="flex items-center justify-between gap-4">
         <h1 className="text-page-title">Imports</h1>
         <ImportDialog />
