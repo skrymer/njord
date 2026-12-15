@@ -57,7 +57,8 @@ function disableTransitionsTemporarily() {
   }
 }
 
-function isEditableTarget(target: EventTarget | null) {
+/** A field, an open menu or list (where a letter jumps to an item), or a dialog: d is theirs, not the shortcut's. */
+function takesTypedKeys(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) {
     return false
   }
@@ -66,10 +67,10 @@ function isEditableTarget(target: EventTarget | null) {
     return true
   }
 
-  const editableParent = target.closest(
-    "input, textarea, select, [contenteditable='true']"
+  const owner = target.closest(
+    "input, textarea, select, [contenteditable='true'], [role='menu'], [role='listbox'], [role='dialog']"
   )
-  if (editableParent) {
+  if (owner) {
     return true
   }
 
@@ -148,7 +149,7 @@ export function ThemeProvider({
         return
       }
 
-      if (isEditableTarget(event.target)) {
+      if (takesTypedKeys(event.target)) {
         return
       }
 

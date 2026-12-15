@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest"
 import { cleanup } from "@testing-library/react"
 import { server } from "./mocks/node"
 
-// Browser APIs jsdom lacks, which the sidebar (matchMedia) and Radix and Recharts (ResizeObserver) read.
+// Browser APIs jsdom lacks, which the sidebar (matchMedia), Radix and Recharts (ResizeObserver) and Radix Select (scrollIntoView) read.
 // A desktop window that matches no media query, and an observer that never reports.
 window.matchMedia ??= (query: string) =>
   ({
@@ -20,6 +20,8 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 }
+// Radix Select scrolls its highlighted option into view; jsdom lays nothing out.
+Element.prototype.scrollIntoView ??= () => {}
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }))
 afterEach(() => {
