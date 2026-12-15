@@ -36,12 +36,25 @@ const pairs = [
 ] as const
 
 const swatches = [
-  ["Surfaces", ["background", "card", "popover", "muted", "sidebar"]],
+  ["Surfaces", ["background", "card", "popover", "muted"]],
   ["Lines and focus", ["border", "input", "ring"]],
   ["Text", ["foreground", "muted-foreground"]],
   ["Action", ["primary", "secondary", "accent"]],
   ["Status", ["money-in", "money-out", "warning", "success", "destructive"]],
   ["Charts", ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"]],
+  [
+    "Sidebar",
+    [
+      "sidebar",
+      "sidebar-foreground",
+      "sidebar-primary",
+      "sidebar-primary-foreground",
+      "sidebar-accent",
+      "sidebar-accent-foreground",
+      "sidebar-border",
+      "sidebar-ring",
+    ],
+  ],
 ] as const
 
 const typeScale = [
@@ -79,6 +92,7 @@ const radii = [
   ["md", "6px", "menu and select items", "rounded-md"],
   ["lg", "8px", "buttons, inputs, tabs, popovers", "rounded-lg"],
   ["xl", "10px", "cards, dialogs", "rounded-xl"],
+  ["2xl", "12px", "toasts", "rounded-2xl"],
   ["full", "pill", "badges", "rounded-full"],
 ] as const
 

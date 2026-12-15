@@ -201,6 +201,38 @@ function Choices() {
   )
 }
 
+function ChoiceMatrix() {
+  return (
+    <Block
+      title="Checkbox and switch states"
+      use="Off and on, each in every state a field takes."
+      wide
+    >
+      <StateMatrix
+        rows={["checkbox off", "checkbox on", "switch off", "switch on"] as const}
+        states={fieldStates}
+        render={(row, state) => {
+          const on = row.endsWith(" on")
+          const label = `${row}, ${state}`
+          return row.startsWith("checkbox") ? (
+            <Checkbox
+              aria-label={label}
+              defaultChecked={on}
+              {...previewState(state)}
+            />
+          ) : (
+            <Switch
+              aria-label={label}
+              defaultChecked={on}
+              {...previewState(state)}
+            />
+          )
+        }}
+      />
+    </Block>
+  )
+}
+
 function DatePicker() {
   const [date, setDate] = React.useState<Date | undefined>(
     new Date(2026, 11, 12)
@@ -235,6 +267,7 @@ export function Inputs() {
         <FieldMatrix />
         <RuleForm />
         <Choices />
+        <ChoiceMatrix />
         <DatePicker />
       </BlockGrid>
     </Section>
