@@ -1,0 +1,39 @@
+package io.github.skrymer.njord.accounts.api
+
+import io.github.skrymer.njord.localapi.localCaller
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.assertj.MockMvcTester
+import java.util.UUID
+
+/** The Accounts endpoints, `/api/accounts`, which the import dialog and the sidebar call. */
+@SpringBootTest
+@AutoConfigureMockMvc
+class AccountControllerTest {
+    @Autowired
+    lateinit var mvc: MockMvcTester
+
+    @Test
+    fun `an Account the user creates is listed with its Institution`() {
+        // Given a name no other Account has
+        val name = "Everyday ${UUID.randomUUID()}"
+
+        // When the user creates an Account at CommBank with it
+        val created = mvc.post().uri("/api/accounts").with(localCaller())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""{"name":"$name","institution":"COMMBANK"}""")
+            .exchange()
+
+        // Then it is created, and the Accounts list holds it
+        assertThat(created).hasStatus(201)
+        assertThat(created).bodyJson().isLenientlyEqualTo("""{"name":"$name","institution":"COMMBANK"}""")
+        val listed = mvc.get().uri("/api/accounts").with(localCaller()).exchange()
+        assertThat(listed).hasStatusOk()
+        assertThat(listed).bodyJson().extractingPath("$[?(@.name == '$name')].institution")
+            .isEqualTo(listOf("COMMBANK"))
+    }
+}

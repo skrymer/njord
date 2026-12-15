@@ -1,0 +1,65 @@
+package io.github.skrymer.njord.accounts.service
+
+import io.github.skrymer.njord.accounts.domain.Account
+import io.github.skrymer.njord.accounts.domain.Import
+import io.github.skrymer.njord.accounts.domain.ImportStatus
+import io.github.skrymer.njord.accounts.domain.ImportedTransaction
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
+import java.time.Instant
+
+/** A file to import, as the user picked it. */
+class ImportFile(val name: String, val bytes: ByteArray)
+
+/** Where Imports and the Imported transactions they add are kept. */
+interface ImportRepository {
+    /** Stores [file] as an Import into [account], with its [transactions], and returns it. */
+    fun record(
+        account: Account,
+        file: ImportFile,
+        at: Instant,
+        status: ImportStatus,
+        transactions: List<ImportedTransaction>,
+    ): Import
+
+    fun newestFirst(): List<Import>
+
+    /** Every Imported transaction [accountId] holds. */
+    fun transactionsOf(accountId: Long): List<ImportedTransaction>
+}
+
+/** Imports a file into an Account through its Institution's Importer, whole or not at all. */
+@Service
+class Imports(
+    private val accounts: AccountRepository,
+    private val imports: ImportRepository,
+    importers: List<Importer>,
+    private val clock: Clock,
+) {
+    private val importers = importers.associateBy { it.institution }
+
+    /** Logs the Institution, row counts and duration of each Import; never a description or an amount (ADR 0001). */
+    @Transactional
+    fun import(accountId: Long, file: ImportFile): Import {
+        val started = clock.millis()
+        val account = accounts.find(accountId) ?: throw NoSuchElementException("No Account $accountId")
+        val importer = checkNotNull(importers[account.institution]) { "No Importer for ${account.institution}" }
+        val transactions = importer.read(file.bytes)
+        val import = imports.record(account, file, clock.instant(), ImportStatus.IMPORTED, transactions)
+        log.info(
+            "Import into account {}: institution={} rows={} added={} status={} durationMs={}",
+            account.id, account.institution, transactions.size, import.added, import.status, clock.millis() - started,
+        )
+        return import
+    }
+
+    /** Every Import, newest first. */
+    fun list(): List<Import> = imports.newestFirst()
+
+    private companion object {
+        val log: Logger = LoggerFactory.getLogger(Imports::class.java)
+    }
+}

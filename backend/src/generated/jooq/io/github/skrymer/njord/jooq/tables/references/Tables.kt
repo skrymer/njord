@@ -5,11 +5,29 @@
 package io.github.skrymer.njord.jooq.tables.references
 
 
+import io.github.skrymer.njord.jooq.tables.Account
 import io.github.skrymer.njord.jooq.tables.ApiKey
+import io.github.skrymer.njord.jooq.tables.Import
+import io.github.skrymer.njord.jooq.tables.ImportedTransaction
 
 
+
+/**
+ * The table <code>account</code>.
+ */
+val ACCOUNT: Account = Account.ACCOUNT
 
 /**
  * The table <code>api_key</code>.
  */
 val API_KEY: ApiKey = ApiKey.API_KEY
+
+/**
+ * The table <code>import</code>.
+ */
+val IMPORT: Import = Import.IMPORT
+
+/**
+ * The table <code>imported_transaction</code>.
+ */
+val IMPORTED_TRANSACTION: ImportedTransaction = ImportedTransaction.IMPORTED_TRANSACTION

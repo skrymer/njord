@@ -4,7 +4,10 @@
 package io.github.skrymer.njord.jooq
 
 
+import io.github.skrymer.njord.jooq.tables.Account
 import io.github.skrymer.njord.jooq.tables.ApiKey
+import io.github.skrymer.njord.jooq.tables.Import
+import io.github.skrymer.njord.jooq.tables.ImportedTransaction
 
 import javax.annotation.processing.Generated
 
@@ -37,13 +40,31 @@ open class DefaultSchema : SchemaImpl(DSL.name(""), DefaultCatalog.DEFAULT_CATAL
     }
 
     /**
+     * The table <code>account</code>.
+     */
+    val ACCOUNT: Account get() = Account.ACCOUNT
+
+    /**
      * The table <code>api_key</code>.
      */
     val API_KEY: ApiKey get() = ApiKey.API_KEY
 
+    /**
+     * The table <code>import</code>.
+     */
+    val IMPORT: Import get() = Import.IMPORT
+
+    /**
+     * The table <code>imported_transaction</code>.
+     */
+    val IMPORTED_TRANSACTION: ImportedTransaction get() = ImportedTransaction.IMPORTED_TRANSACTION
+
     override fun getCatalog(): Catalog = DefaultCatalog.DEFAULT_CATALOG
 
     override fun getTables(): List<Table<*>> = listOf(
-        ApiKey.API_KEY
+        Account.ACCOUNT,
+        ApiKey.API_KEY,
+        Import.IMPORT,
+        ImportedTransaction.IMPORTED_TRANSACTION
     )
 }

@@ -33,6 +33,13 @@ repositories {
 	mavenCentral()
 }
 
+// springdoc's swagger-annotations 3.0.0 and Spring AI's swagger-annotations-jakarta 2.2.38 are one module,
+// io.swagger.v3.oas.annotations, which the desktop bundle's jdeps refuses twice. 3.0.0 holds every class and
+// annotation member 2.2.38 does, so it serves both.
+configurations.all {
+	exclude(group = "io.swagger.core.v3", module = "swagger-annotations-jakarta")
+}
+
 dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
 	implementation("org.springframework.boot:spring-boot-starter-flyway")
@@ -42,6 +49,8 @@ dependencies {
 	implementation("org.flywaydb:flyway-database-postgresql")
 	implementation("org.jetbrains.kotlin:kotlin-reflect")
 	implementation("tools.jackson.module:jackson-module-kotlin")
+	// The API's OpenAPI description, at /api/openapi, which openapi.json commits for the frontend's generated client.
+	implementation("org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.1")
 	developmentOnly("org.springframework.boot:spring-boot-devtools")
 	runtimeOnly("io.micrometer:micrometer-registry-prometheus")
 	runtimeOnly("org.postgresql:postgresql")
@@ -68,6 +77,24 @@ kotlin {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+}
+
+// The committed OpenAPI description, which OpenApiContractTest compares with what the backend serves. An input of
+// the tests, so editing it alone reruns them.
+tasks.test {
+	inputs.file("openapi.json").withPropertyName("openapi")
+}
+
+// Rewrites openapi.json from the backend: run it after an API change, and commit the file with the change.
+tasks.register<Test>("updateOpenApi") {
+	description = "Rewrites openapi.json from the OpenAPI description the backend serves."
+	group = "verification"
+	testClassesDirs = sourceSets.test.get().output.classesDirs
+	classpath = sourceSets.test.get().runtimeClasspath
+	filter.includeTestsMatching("*OpenApiContractTest")
+	systemProperty("openapi.update", "true")
+	outputs.file("openapi.json")
+	outputs.upToDateWhen { false }
 }
 
 // Without the time, build-info.properties changes only with the version, so an unchanged build stays up to date.
@@ -367,7 +394,8 @@ tasks.bootRun {
 // each run on clusters in a folder of its own under build/test-data, named in app.data-dir. A folder an earlier run
 // left is deleted, once any server a killed run left there is stopped, unless a live run uses it: one whose server's
 // parent is a running Java, such as the IDE's, or one younger than a minute, whose server may not have started yet.
-tasks.test {
+// Every test task does so, updateOpenApi's included.
+tasks.withType<Test>().configureEach {
 	dependsOn(postgresqlBinaries, previousPostgresqlBinaries)
 	environment("APP_POSTGRES_BINARIES", postgresql.get().asFile.absolutePath)
 	environment("APP_POSTGRES_PREVIOUS_BINARIES", postgresqlPrevious.get().asFile.absolutePath)
