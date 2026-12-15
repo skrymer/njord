@@ -45,8 +45,8 @@ not match.
 ### Budgeting
 
 **Category**:
-What an **Imported transaction** was for, such as groceries or rent; each outside a **Transfer**
-has exactly one, a changeable assignment Budgeting owns.
+What an **Imported transaction** was for, such as groceries or rent; each has exactly one, a
+changeable assignment Budgeting owns.
 _Avoid_: Tag, label
 
 **Categorisation rule**:
@@ -76,7 +76,7 @@ What the user paid for a **Holding**, derived from its **Trades**.
 
 - An **Institution** has one or more **Accounts**; an **Account** has many **Imported transactions**
 - An **Import** comes from one **Importer** and adds **Imported transactions** to one or more **Accounts**
-- An **Imported transaction** outside a **Transfer** has exactly one **Category**, which the user can change; one inside a **Transfer** has none, since a **Transfer** counts as neither income nor spending
+- An **Imported transaction** has exactly one **Category**, which the user can change; a **Transfer** counts as neither income nor spending
 - A **Holding**'s quantity and **Cost basis** derive from its **Trades**
 
 ## Example dialogue
