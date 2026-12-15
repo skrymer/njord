@@ -8,7 +8,11 @@ export default defineConfig({
     'web-e2e': {
       roots: ['frontend'],
       // The SPA's own dev server, which the walk-through drives; no screen calls the backend yet.
-      verify: { dev: { run: ['pnpm', 'dev'], ready: /Local:\s+(http\S+)/, port: 5173 } },
+      // Desktop only, in the Electron shell (DESIGN.md): no phone target.
+      verify: {
+        targets: { desktop: [1440, 900] },
+        dev: { run: ['pnpm', 'dev'], ready: /Local:\s+(http\S+)/, port: 5173 },
+      },
     },
   },
   tdd: {
