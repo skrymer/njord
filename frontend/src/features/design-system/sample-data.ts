@@ -6,7 +6,10 @@ export type SampleTransaction = {
   id: string
   date: string
   description: string
-  /** None for a transfer, which is neither income nor spending. */
+  /**
+   * None on the sample transfer, so the table shows its muted "Transfer" label. Whether a
+   * transfer's transactions carry a Category is the CommBank import's to settle.
+   */
   category: string | null
   account: string
   direction: Direction
