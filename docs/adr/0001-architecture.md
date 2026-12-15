@@ -15,7 +15,7 @@ attributes below on 2026-12-14.
 - **Domain complexity:** moderate, and growing. Three bounded contexts today, more expected:
   accounts and transactions (imported, deduplicated), budgeting (categories, rules, budgets, in/out
   per period), investments (holdings, trades, cost basis, performance). Invariants mostly sit
-  within one entity (an imported transaction's imported facts never change, and it has exactly one category, a
+  within one entity (an imported transaction's imported facts never change, and outside a transfer it has exactly one category, a
   changeable assignment the budgeting context owns); two span
   entities: a transfer between the user's own accounts counts as neither income nor spending, and
   a holding's quantity and cost basis derive from its trades. Categorisation rules and budgets
