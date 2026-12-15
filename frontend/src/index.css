@@ -178,6 +178,14 @@
     --text-figure--font-weight: 500;
 }
 
+/* shadcn's components size text with text-xs and text-sm: they follow the caption and body steps. */
+@theme inline {
+    --text-xs: var(--text-caption);
+    --text-xs--line-height: var(--text-caption--line-height);
+    --text-sm: var(--text-body);
+    --text-sm--line-height: var(--text-body--line-height);
+}
+
 @layer base {
   .text-figure,
   .text-figure-lg {
