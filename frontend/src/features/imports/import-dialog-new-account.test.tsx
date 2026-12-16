@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { onTestFinished } from "vitest"
 
@@ -57,6 +57,39 @@ describe("the import dialog's New account", () => {
     })
     expect(await within(sidebar).findByText("Savings")).toBeInTheDocument()
     expect(within(sidebar).getByText("Everyday")).toBeInTheDocument()
+  })
+
+  it("creates one Account when Create account is clicked twice back to back", async () => {
+    // Given the dialog's New account fields, named Savings, on a backend whose Accounts grow
+    server.use(...accountsThatGrow())
+    window.history.pushState({}, "", "/imports")
+    const user = userEvent.setup()
+    renderWithProviders(<App />)
+    await user.click(await screen.findByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+    await user.click(
+      await screen.findByRole("option", { name: "New account…" })
+    )
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Name" }),
+      "Savings"
+    )
+
+    // When the second click lands before React renders the first: a browser's double-click does,
+    // and user-event re-renders between its clicks, so fireEvent stands in for it
+    const create = within(dialog).getByRole("button", {
+      name: "Create account",
+    })
+    fireEvent.click(create)
+    fireEvent.click(create)
+
+    // Then the sidebar lists Savings once
+    const sidebar = screen.getByRole("navigation", {
+      name: "Workspace",
+      hidden: true,
+    })
+    expect(await within(sidebar).findAllByText("Savings")).toHaveLength(1)
   })
 
   it("asks for the new Account's details only once New account… is picked", async () => {
