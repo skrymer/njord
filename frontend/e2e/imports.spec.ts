@@ -4,9 +4,35 @@ import {
   handleListImports,
 } from "@/api/generated/msw.gen"
 
+import { accountsThatGrow } from "../test/mocks/handlers/accounts"
 import { firstImport, importsThatGrow } from "../test/mocks/handlers/imports"
 import { backendUnavailable } from "../test/mocks/responses"
 import { expect, test } from "./support/network"
+
+test("a double-click on Create account creates one Account", async ({
+  page,
+  network,
+}) => {
+  // Given a backend whose Accounts grow with each create
+  network.use(...accountsThatGrow())
+  await page.goto("/imports")
+
+  // When the user names a new Account Savings and double-clicks Create account
+  await page.getByRole("button", { name: "Import CSV" }).click()
+  const dialog = page.getByRole("dialog", { name: "Import CSV" })
+  await dialog.getByRole("combobox", { name: "Account" }).click()
+  await page.getByRole("option", { name: "New account…" }).click()
+  await dialog.getByLabel("Name").fill("Savings")
+  await dialog.getByRole("button", { name: "Create account" }).dblclick()
+
+  // Then Savings is chosen, and once the dialog is closed the sidebar lists it once
+  await expect(dialog.getByRole("combobox", { name: "Account" })).toHaveText(
+    "Savings"
+  )
+  await page.keyboard.press("Escape")
+  const sidebar = page.getByRole("navigation", { name: "Workspace" })
+  await expect(sidebar.getByRole("button", { name: "Savings" })).toHaveCount(1)
+})
 
 test("the user imports a CommBank file and sees it on the Imports screen", async ({
   page,
@@ -82,6 +108,36 @@ test("a failed import says so in a banner above the form, and imports on retry",
   await expect(dialog.getByRole("status", { name: "Imported" })).toContainText(
     "statement.csv: 3 rows added to Everyday"
   )
+})
+
+test("a double-click on Import imports the file once", async ({
+  page,
+  network,
+}) => {
+  // Given the Imports screen, with the user's one earlier Import
+  network.use(...importsThatGrow())
+  await page.goto("/imports")
+
+  // When the user picks statement.csv and Everyday, and double-clicks Import
+  await page.getByRole("button", { name: "Import CSV" }).click()
+  const dialog = page.getByRole("dialog", { name: "Import CSV" })
+  await dialog.getByLabel("CommBank CSV file").setInputFiles({
+    name: "statement.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      '"Transaction Date","Description","Amount","Balance"\n'
+    ),
+  })
+  await dialog.getByRole("combobox", { name: "Account" }).click()
+  await page.getByRole("option", { name: "Everyday" }).click()
+  await dialog.getByRole("button", { name: "Import" }).dblclick()
+
+  // Then once the dialog is closed, the Imports list statement.csv once, above the earlier one
+  await expect(dialog.getByRole("status", { name: "Imported" })).toBeVisible()
+  await page.keyboard.press("Escape")
+  const rows = page.getByRole("table", { name: "Imports" }).getByRole("row")
+  await expect(rows.nth(2)).toContainText("everyday-december.csv")
+  await expect(rows.filter({ hasText: "statement.csv" })).toHaveCount(1)
 })
 
 test("long Account and file names are cut short on the Imports screen, which stays within the window", async ({

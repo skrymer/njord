@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { useId, useRef, useState } from "react"
 import {
   type UseMutationOptions,
   type UseMutationResult,
@@ -83,16 +83,31 @@ type StampedMutation<TData, TVariables> = UseMutationResult<
   TVariables
 > & { failedAt: number }
 
-// Takes no onError: the hook's own stamp is the mutation's onError.
-function useMutationFailedAt<TData, TVariables>(
-  options: Omit<UseMutationOptions<TData, Error, TVariables>, "onError">
+/**
+ * A dialog's mutation: it sends one request at a time, ignoring a send while one is in flight, and
+ * records when it last failed. It takes no onError or onSettled, since those are its own.
+ */
+function useDialogMutation<TData, TVariables>(
+  options: Omit<
+    UseMutationOptions<TData, Error, TVariables>,
+    "onError" | "onSettled"
+  >
 ): StampedMutation<TData, TVariables> {
   const [failedAt, setFailedAt] = useState(0)
+  // Read at the send, not from the render: a double-click's second press lands before isPending
+  // disables the button.
+  const sending = useRef(false)
   const mutation = useMutation({
     ...options,
     onError: () => setFailedAt(Date.now()),
+    onSettled: () => (sending.current = false),
   })
-  return { ...mutation, failedAt }
+  const mutate: typeof mutation.mutate = (...args) => {
+    if (sending.current) return
+    sending.current = true
+    mutation.mutate(...args)
+  }
+  return { ...mutation, mutate, failedAt }
 }
 
 /**
@@ -194,14 +209,14 @@ function ImportForm() {
   const [accountId, setAccountId] = useState("")
   const accountsQuery = useQuery(listAccountsOptions())
   const queryClient = useQueryClient()
-  const importFile = useMutationFailedAt({
+  const importFile = useDialogMutation({
     ...importFileMutation(),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: listImportsQueryKey() }),
   })
   const [created, setCreated] = useState<Account[]>([])
   // Here, not in the New account fields, so its failure shows in the dialog's one banner.
-  const createAccount = useMutationFailedAt({
+  const createAccount = useDialogMutation({
     ...createAccountMutation(),
     // Not awaited: the create has succeeded whether or not the Accounts can be read again.
     onSuccess: (account) => {
