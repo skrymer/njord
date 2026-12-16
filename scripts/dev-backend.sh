@@ -46,7 +46,8 @@ down)
   done
   kill -TERM $pids 2>/dev/null || true
   i=0
-  while kill -0 $pids 2>/dev/null && [ "$i" -lt 30 ]; do
+  # Until every one has gone: `kill -0` on several pids fails as soon as any one has.
+  while [ -n "$(for p in $pids; do kill -0 "$p" 2>/dev/null && echo "$p"; done)" ] && [ "$i" -lt 30 ]; do
     i=$((i + 1))
     sleep 1
   done
