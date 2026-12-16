@@ -154,6 +154,22 @@ class ImportControllerTest {
         assertThat(logged).contains("row 3").doesNotContain("32/12/2026", "Coffee Corner", "-4.50")
     }
 
+    @Test
+    fun `a row whose amount the Importer can't read fails by its row number`() {
+        // Given a CommBank Account, and a made-up export whose second row has an amount that isn't a number
+        val account = createAccount("Everyday ${UUID.randomUUID()}")
+        val file = COMMBANK_FILE.replace("\"-4.50\"", "\"-4.5O\"")
+
+        // When the user imports it
+        val result = mvc.post().uri("/api/accounts/$account/imports").with(localCaller())
+            .multipart().file(MockMultipartFile("file", "everyday.csv", "text/csv", file.toByteArray()))
+            .exchange()
+
+        // Then the failure, as the server logs it with every cause, names the row and holds nothing the row held
+        val logged = checkNotNull(result.unresolvedException).stackTraceToString()
+        assertThat(logged).contains("row 3").doesNotContain("-4.5O", "Coffee Corner")
+    }
+
     private fun createAccount(name: String): Long {
         val created = mvc.post().uri("/api/accounts").with(localCaller())
             .contentType(MediaType.APPLICATION_JSON)
