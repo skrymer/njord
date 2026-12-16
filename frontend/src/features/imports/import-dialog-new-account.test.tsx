@@ -16,6 +16,7 @@ import {
 } from "../../../test/mocks/handlers/accounts"
 import { firstImport } from "../../../test/mocks/handlers/imports"
 import { server } from "../../../test/mocks/node"
+import { backendUnavailable } from "../../../test/mocks/responses"
 import { renderWithProviders } from "../../../test/render"
 import App from "../../App"
 import { ImportsScreen } from "./imports-screen"
@@ -137,9 +138,7 @@ describe("the import dialog's New account", () => {
     server.use(
       ...accountsThatGrow(),
       handleListImports(() =>
-        reads++ === 0
-          ? HttpResponse.json({ message: "unavailable" }, { status: 503 })
-          : HttpResponse.json([firstImport])
+        reads++ === 0 ? backendUnavailable() : HttpResponse.json([firstImport])
       )
     )
     const user = userEvent.setup()
@@ -176,10 +175,7 @@ describe("the import dialog's New account", () => {
     let attempts = 0
     server.use(
       handleCreateAccount(
-        () =>
-          attempts++ === 0
-            ? HttpResponse.json({ message: "unavailable" }, { status: 503 })
-            : undefined // on to the Accounts that grow
+        () => (attempts++ === 0 ? backendUnavailable() : undefined) // on to the Accounts that grow
       ),
       ...accountsThatGrow()
     )
@@ -217,9 +213,7 @@ describe("the import dialog's New account", () => {
     let loads = 0
     server.use(
       handleListAccounts(() =>
-        loads++ === 0
-          ? HttpResponse.json([everyday])
-          : HttpResponse.json({ message: "unavailable" }, { status: 503 })
+        loads++ === 0 ? HttpResponse.json([everyday]) : backendUnavailable()
       )
     )
     const user = userEvent.setup()
@@ -251,12 +245,8 @@ describe("the import dialog's New account", () => {
   it("shows only the latest failure's banner when Create account fails while the Accounts can't load", async () => {
     // Given the Accounts won't load, and neither will a create
     server.use(
-      handleListAccounts(() =>
-        HttpResponse.json({ message: "unavailable" }, { status: 503 })
-      ),
-      handleCreateAccount(() =>
-        HttpResponse.json({ message: "unavailable" }, { status: 503 })
-      )
+      handleListAccounts(() => backendUnavailable()),
+      handleCreateAccount(() => backendUnavailable())
     )
     const user = userEvent.setup()
     renderWithProviders(<ImportsScreen />)
@@ -289,12 +279,8 @@ describe("the import dialog's New account", () => {
     const now = vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 11, 16))
     onTestFinished(() => now.mockRestore())
     server.use(
-      handleListAccounts(() =>
-        HttpResponse.json({ message: "unavailable" }, { status: 503 })
-      ),
-      handleCreateAccount(() =>
-        HttpResponse.json({ message: "unavailable" }, { status: 503 })
-      )
+      handleListAccounts(() => backendUnavailable()),
+      handleCreateAccount(() => backendUnavailable())
     )
     const user = userEvent.setup()
     renderWithProviders(<ImportsScreen />)
@@ -364,7 +350,7 @@ describe("the import dialog's New account", () => {
     server.use(
       handleListAccounts(async () => {
         if (slow) await new Promise(() => {})
-        return HttpResponse.json({ message: "unavailable" }, { status: 503 })
+        return backendUnavailable()
       })
     )
     window.history.pushState({}, "", "/imports")
@@ -402,11 +388,7 @@ describe("the import dialog's New account", () => {
 
   it("lists just the created Account when the Accounts never loaded", async () => {
     // Given the Accounts never load, and a create succeeds
-    server.use(
-      handleListAccounts(() =>
-        HttpResponse.json({ message: "unavailable" }, { status: 503 })
-      )
-    )
+    server.use(handleListAccounts(() => backendUnavailable()))
     const user = userEvent.setup()
     renderWithProviders(<ImportsScreen />)
     await user.click(screen.getByRole("button", { name: "Import CSV" }))
@@ -440,9 +422,7 @@ describe("the import dialog's New account", () => {
   it("keeps offering every Account it created while the Accounts never loaded", async () => {
     // Given the Accounts never load, and each create succeeds with the next id
     server.use(
-      handleListAccounts(() =>
-        HttpResponse.json({ message: "unavailable" }, { status: 503 })
-      ),
+      handleListAccounts(() => backendUnavailable()),
       ...accountsThatGrow()
     )
     const user = userEvent.setup()

@@ -1,9 +1,9 @@
 import { screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { HttpResponse } from "msw"
 
 import { handleListImports } from "@/api/generated/msw.gen"
 import { server } from "../../../test/mocks/node"
+import { backendUnavailable } from "../../../test/mocks/responses"
 import { renderWithProviders } from "../../../test/render"
 import { ImportsScreen } from "./imports-screen"
 
@@ -38,12 +38,7 @@ describe("the Imports screen", () => {
 
   it("says the Imports couldn't load, and shows them once a retry succeeds", async () => {
     // Given the Imports API fails once, then answers
-    server.use(
-      handleListImports(
-        () => HttpResponse.json({ message: "unavailable" }, { status: 503 }),
-        { once: true }
-      )
-    )
+    server.use(handleListImports(() => backendUnavailable(), { once: true }))
     const user = userEvent.setup()
     renderWithProviders(<ImportsScreen />)
 

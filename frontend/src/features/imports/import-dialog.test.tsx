@@ -17,6 +17,7 @@ import {
   importsThatGrow,
 } from "../../../test/mocks/handlers/imports"
 import { server } from "../../../test/mocks/node"
+import { backendUnavailable } from "../../../test/mocks/responses"
 import { renderWithProviders } from "../../../test/render"
 import App from "../../App"
 import { ImportsScreen } from "./imports-screen"
@@ -80,12 +81,8 @@ describe("the import dialog", () => {
   it("shows the later failure's banner when an import fails after a Create account failed", async () => {
     // Given a backend that fails every create and every import
     server.use(
-      handleCreateAccount(() =>
-        HttpResponse.json({ message: "unavailable" }, { status: 503 })
-      ),
-      handleImportFile(() =>
-        HttpResponse.json({ message: "unavailable" }, { status: 503 })
-      )
+      handleCreateAccount(() => backendUnavailable()),
+      handleImportFile(() => backendUnavailable())
     )
     const user = userEvent.setup()
     renderWithProviders(<ImportsScreen />)
@@ -128,12 +125,10 @@ describe("the import dialog", () => {
     server.use(
       handleImportFile(async () => {
         await importLetGo
-        return HttpResponse.json({ message: "unavailable" }, { status: 503 })
+        return backendUnavailable()
       }),
       handleListAccounts(() =>
-        accountsFail
-          ? HttpResponse.json({ message: "unavailable" }, { status: 503 })
-          : undefined
+        accountsFail ? backendUnavailable() : undefined
       )
     )
     const user = userEvent.setup()
@@ -173,9 +168,7 @@ describe("the import dialog", () => {
     let attempts = 0
     server.use(
       handleImportFile(() =>
-        attempts++ === 0
-          ? HttpResponse.json({ message: "unavailable" }, { status: 503 })
-          : undefined
+        attempts++ === 0 ? backendUnavailable() : undefined
       )
     )
     const user = userEvent.setup()
@@ -220,11 +213,7 @@ describe("the import dialog", () => {
 
   it("keeps naming the file that failed once the file field is cleared", async () => {
     // Given an import of statement.csv that failed
-    server.use(
-      handleImportFile(() =>
-        HttpResponse.json({ message: "unavailable" }, { status: 503 })
-      )
-    )
+    server.use(handleImportFile(() => backendUnavailable()))
     const user = userEvent.setup()
     renderWithProviders(<ImportsScreen />)
     const dialog = await importIntoEveryday(
@@ -247,9 +236,7 @@ describe("the import dialog", () => {
     let attempts = 0
     server.use(
       handleImportFile(() =>
-        attempts++ === 0
-          ? HttpResponse.json({ message: "unavailable" }, { status: 503 })
-          : undefined
+        attempts++ === 0 ? backendUnavailable() : undefined
       ),
       ...importsThatGrow()
     )
@@ -274,11 +261,7 @@ describe("the import dialog", () => {
     // Given a backend whose Accounts fail to load until it recovers
     let recovered = false
     server.use(
-      handleListAccounts(() =>
-        recovered
-          ? undefined
-          : HttpResponse.json({ message: "unavailable" }, { status: 503 })
-      )
+      handleListAccounts(() => (recovered ? undefined : backendUnavailable()))
     )
     const user = userEvent.setup()
     renderWithProviders(<ImportsScreen />)
@@ -315,11 +298,7 @@ describe("the import dialog", () => {
 
   it("offers only New account… while the Accounts can't load", async () => {
     // Given the Accounts won't load
-    server.use(
-      handleListAccounts(() =>
-        HttpResponse.json({ message: "unavailable" }, { status: 503 })
-      )
-    )
+    server.use(handleListAccounts(() => backendUnavailable()))
     const user = userEvent.setup()
     renderWithProviders(<ImportsScreen />)
 

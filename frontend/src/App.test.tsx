@@ -1,11 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
-import { HttpResponse } from "msw"
-
 import { handleListAccounts } from "@/api/generated/msw.gen"
 
 import { server } from "../test/mocks/node"
+import { backendUnavailable } from "../test/mocks/responses"
 import { renderWithProviders } from "../test/render"
 import { App } from "./App"
 
@@ -26,11 +25,7 @@ it("opens on the workspace: a sidebar with the screens and the user's Accounts",
 
 it("lists no Account in the sidebar while the Accounts can't load", async () => {
   // Given the Accounts won't load
-  server.use(
-    handleListAccounts(() =>
-      HttpResponse.json({ message: "unavailable" }, { status: 503 })
-    )
-  )
+  server.use(handleListAccounts(() => backendUnavailable()))
   window.history.pushState({}, "", "/imports")
 
   // When the app opens
@@ -49,11 +44,7 @@ it("says on the Imports screen that the Accounts couldn't load, and lists them o
   // Given a backend that fails the first read of the Accounts and answers the next
   let reads = 0
   server.use(
-    handleListAccounts(() =>
-      reads++ === 0
-        ? HttpResponse.json({ message: "unavailable" }, { status: 503 })
-        : undefined
-    )
+    handleListAccounts(() => (reads++ === 0 ? backendUnavailable() : undefined))
   )
   window.history.pushState({}, "", "/imports")
   const user = userEvent.setup()
@@ -76,11 +67,7 @@ it("says on the Imports screen that the Accounts couldn't load, and lists them o
 
 it("marks the sidebar's Accounts heading while the Accounts can't load", async () => {
   // Given the Accounts won't load
-  server.use(
-    handleListAccounts(() =>
-      HttpResponse.json({ message: "unavailable" }, { status: 503 })
-    )
-  )
+  server.use(handleListAccounts(() => backendUnavailable()))
   window.history.pushState({}, "", "/imports")
 
   // When the app opens

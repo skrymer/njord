@@ -1,5 +1,6 @@
 import { useId, useState } from "react"
 import {
+  type UseMutationOptions,
   type UseMutationResult,
   type UseQueryResult,
   useMutation,
@@ -75,27 +76,40 @@ function MutationError<TVariables>({
   )
 }
 
+/** A mutation, with when it last failed: its own state records when it was sent, not when it failed. */
+type StampedMutation<TData, TVariables> = UseMutationResult<
+  TData,
+  Error,
+  TVariables
+> & { failedAt: number }
+
+function useMutationFailedAt<TData, TVariables>(
+  options: UseMutationOptions<TData, Error, TVariables>
+): StampedMutation<TData, TVariables> {
+  const [failedAt, setFailedAt] = useState(0)
+  const mutation = useMutation({
+    ...options,
+    onError: () => setFailedAt(Date.now()),
+  })
+  return { ...mutation, failedAt }
+}
+
 /**
  * The dialog's one banner: of a failed import, Accounts that can't load and a failed Create account,
- * the one that failed last. A mutation's state records when it was sent, not when it failed, so
- * the caller stamps that.
+ * the one that failed last.
  */
 function LatestFailure({
   importFile,
-  importFailedAt,
   accountsQuery,
   createAccount,
-  createFailedAt,
 }: {
-  importFile: UseMutationResult<Import, Error, Options<ImportFileData>>
-  importFailedAt: number
+  importFile: StampedMutation<Import, Options<ImportFileData>>
   accountsQuery: UseQueryResult<unknown>
-  createAccount: UseMutationResult<Account, Error, Options<CreateAccountData>>
-  createFailedAt: number
+  createAccount: StampedMutation<Account, Options<CreateAccountData>>
 }) {
   const failures = [
     importFile.isError && {
-      at: importFailedAt,
+      at: importFile.failedAt,
       banner: (
         <MutationError
           mutation={importFile}
@@ -115,7 +129,7 @@ function LatestFailure({
       ),
     },
     createAccount.isError && {
-      at: createFailedAt,
+      at: createAccount.failedAt,
       banner: (
         <MutationError
           mutation={createAccount}
@@ -179,19 +193,15 @@ function ImportForm() {
   const [accountId, setAccountId] = useState("")
   const accountsQuery = useQuery(listAccountsOptions())
   const queryClient = useQueryClient()
-  const [importFailedAt, setImportFailedAt] = useState(0)
-  const importFile = useMutation({
+  const importFile = useMutationFailedAt({
     ...importFileMutation(),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: listImportsQueryKey() }),
-    onError: () => setImportFailedAt(Date.now()),
   })
-  const [createFailedAt, setCreateFailedAt] = useState(0)
   const [created, setCreated] = useState<Account[]>([])
   // Here, not in the New account fields, so its failure shows in the dialog's one banner.
-  const createAccount = useMutation({
+  const createAccount = useMutationFailedAt({
     ...createAccountMutation(),
-    onError: () => setCreateFailedAt(Date.now()),
     // Not awaited: the create has succeeded whether or not the Accounts can be read again.
     onSuccess: (account) => {
       setCreated((earlier) => [...earlier, account])
@@ -228,9 +238,7 @@ function ImportForm() {
       <LatestFailure
         importFile={importFile}
         accountsQuery={accountsQuery}
-        importFailedAt={importFailedAt}
         createAccount={createAccount}
-        createFailedAt={createFailedAt}
       />
       <FieldGroup>
         <Field>

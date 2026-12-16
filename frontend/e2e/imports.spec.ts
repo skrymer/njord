@@ -1,5 +1,3 @@
-import { HttpResponse } from "msw"
-
 import {
   handleCreateAccount,
   handleImportFile,
@@ -7,6 +5,7 @@ import {
 } from "@/api/generated/msw.gen"
 
 import { firstImport, importsThatGrow } from "../test/mocks/handlers/imports"
+import { backendUnavailable } from "../test/mocks/responses"
 import { expect, test } from "./support/network"
 
 test("the user imports a CommBank file and sees it on the Imports screen", async ({
@@ -49,9 +48,7 @@ test("a failed import says so in a banner above the form, and imports on retry",
   let attempts = 0
   network.use(
     handleImportFile(() =>
-      attempts++ === 0
-        ? HttpResponse.json({ message: "unavailable" }, { status: 503 })
-        : undefined
+      attempts++ === 0 ? backendUnavailable() : undefined
     )
   )
   await page.goto("/imports")
@@ -158,11 +155,7 @@ test("a failed Create account's banner stays inside the dialog when the name is 
   network,
 }) => {
   // Given a backend that can't create an Account
-  network.use(
-    handleCreateAccount(() =>
-      HttpResponse.json({ message: "unavailable" }, { status: 503 })
-    )
-  )
+  network.use(handleCreateAccount(() => backendUnavailable()))
   await page.goto("/imports")
 
   // When the user tries to create an Account whose name has nowhere to break
