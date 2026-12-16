@@ -437,6 +437,45 @@ describe("the import dialog's New account", () => {
     ).toEqual(["Savings", "New account…"])
   })
 
+  it("keeps offering every Account it created while the Accounts never loaded", async () => {
+    // Given the Accounts never load, and each create succeeds with the next id
+    server.use(
+      handleListAccounts(() =>
+        HttpResponse.json({ message: "unavailable" }, { status: 503 })
+      ),
+      ...accountsThatGrow()
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+    await user.click(screen.getByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    const accountSelect = within(dialog).getByRole("combobox", {
+      name: "Account",
+    })
+
+    // When the user creates Savings, then Bills
+    for (const name of ["Savings", "Bills"]) {
+      await user.click(accountSelect)
+      await user.click(
+        await screen.findByRole("option", { name: "New account…" })
+      )
+      await user.type(
+        within(dialog).getByRole("textbox", { name: "Name" }),
+        name
+      )
+      await user.click(
+        within(dialog).getByRole("button", { name: "Create account" })
+      )
+      await waitFor(() => expect(accountSelect).toHaveTextContent(name))
+    }
+    await user.click(accountSelect)
+
+    // Then both are offered, in the order they were created, before New account…
+    expect(
+      (await screen.findAllByRole("option")).map((option) => option.textContent)
+    ).toEqual(["Savings", "Bills", "New account…"])
+  })
+
   it("keeps Import unavailable until the new Account is created", async () => {
     // Given the dialog with a file picked
     const user = userEvent.setup()

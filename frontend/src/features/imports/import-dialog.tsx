@@ -187,24 +187,25 @@ function ImportForm() {
     onError: () => setImportFailedAt(Date.now()),
   })
   const [createFailedAt, setCreateFailedAt] = useState(0)
+  const [created, setCreated] = useState<Account[]>([])
   // Here, not in the New account fields, so its failure shows in the dialog's one banner.
   const createAccount = useMutation({
     ...createAccountMutation(),
     onError: () => setCreateFailedAt(Date.now()),
     // Not awaited: the create has succeeded whether or not the Accounts can be read again.
-    onSuccess: (created) => {
-      setAccountId(String(created.id))
+    onSuccess: (account) => {
+      setCreated((earlier) => [...earlier, account])
+      setAccountId(String(account.id))
       void queryClient.invalidateQueries({ queryKey: listAccountsQueryKey() })
     },
   })
   const { data: listed = [] } = accountsQuery
-  const created = createAccount.data
-  // The created Account is offered from the create's own answer until the Accounts list it, so a
-  // failed re-read neither drops it nor stands in for a list the backend never sent.
-  const accounts =
-    created && !listed.some(({ id }) => id === created.id)
-      ? [...listed, created]
-      : listed
+  // Each Account created here is offered from the create's own answer until the Accounts list it,
+  // so a failed re-read neither drops it nor stands in for a list the backend never sent.
+  const accounts = [
+    ...listed,
+    ...created.filter((account) => !listed.some(({ id }) => id === account.id)),
+  ]
   // The chosen Account, if the select names one: "New account…" names none until it is created.
   const account = accounts.find(({ id }) => String(id) === accountId)
 
