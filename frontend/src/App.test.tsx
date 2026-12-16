@@ -86,15 +86,28 @@ it("marks the sidebar's Accounts heading while the Accounts can't load", async (
   // When the app opens
   renderWithProviders(<App />)
 
-  // Then the sidebar's Accounts heading carries a mark saying they couldn't load
+  // Then, once the screen says so, the sidebar's Accounts heading carries a mark saying they
+  // couldn't load
+  await screen.findByRole("alert", { name: "The Accounts couldn't load" })
+  const sidebar = screen.getByRole("navigation", { name: "Workspace" })
+  expect(
+    within(sidebar)
+      .queryAllByRole("img")
+      .map((mark) => mark.getAttribute("aria-label"))
+  ).toEqual(["The Accounts couldn't load"])
+})
+
+it("marks nothing on the sidebar's Accounts heading once the Accounts load", async () => {
+  // Given the user's Accounts, which load
+  window.history.pushState({}, "", "/imports")
+
+  // When the app opens and lists them
+  renderWithProviders(<App />)
   const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
-  await waitFor(() =>
-    expect(
-      within(sidebar)
-        .queryAllByRole("img")
-        .map((mark) => mark.getAttribute("aria-label"))
-    ).toEqual(["The Accounts couldn't load"])
-  )
+  await within(sidebar).findByText("Everyday")
+
+  // Then the Accounts heading carries no mark
+  expect(within(sidebar).queryAllByRole("img")).toEqual([])
 })
 
 it("opens on the Imports screen until Money in & out is built", async () => {

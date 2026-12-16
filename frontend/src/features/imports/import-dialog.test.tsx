@@ -76,6 +76,58 @@ describe("the import dialog", () => {
     ).toHaveTextContent("statement.csv: 3 rows added to Everyday")
   })
 
+  it("keeps naming the file that failed once the file field is cleared", async () => {
+    // Given an import of statement.csv that failed
+    server.use(
+      handleImportFile(() =>
+        HttpResponse.json({ message: "unavailable" }, { status: 503 })
+      )
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+    await within(dialog).findByRole("alert")
+
+    // When the user clears the file field
+    await user.upload(within(dialog).getByLabelText("CommBank CSV file"), [])
+
+    // Then the banner still says statement.csv wasn't imported
+    expect(within(dialog).getByRole("alert")).toHaveAccessibleName(
+      "statement.csv wasn't imported"
+    )
+  })
+
+  it("imports the file once for one Retry", async () => {
+    // Given a backend whose Imports grow, which fails the first import and takes the next
+    let attempts = 0
+    server.use(
+      handleImportFile(() =>
+        attempts++ === 0
+          ? HttpResponse.json({ message: "unavailable" }, { status: 503 })
+          : undefined
+      ),
+      ...importsThatGrow()
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "retried.csv", { type: "text/csv" })
+    )
+
+    // When the import fails and the user clicks Retry once
+    const banner = await within(dialog).findByRole("alert")
+    await user.click(within(banner).getByRole("button", { name: "Retry" }))
+    await within(dialog).findByRole("status", { name: "Imported" })
+
+    // Then the Imports list holds the file once
+    await user.keyboard("{Escape}")
+    expect(await screen.findAllByText("retried.csv")).toHaveLength(1)
+  })
+
   it("says the Accounts couldn't load, and lists them once a retry succeeds", async () => {
     // Given a backend whose Accounts fail to load until it recovers
     let recovered = false

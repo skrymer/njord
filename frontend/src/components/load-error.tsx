@@ -26,7 +26,8 @@ export function LoadError({
         njord's backend didn't answer. Retrying usually brings it back.
       </AlertDescription>
       <AlertAction>
-        <Button variant="outline" size="sm" onClick={onRetry}>
+        {/* A plain button: a banner can sit inside a form, which a Retry must not submit. */}
+        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
           Retry
         </Button>
       </AlertAction>

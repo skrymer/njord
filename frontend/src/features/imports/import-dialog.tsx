@@ -128,7 +128,9 @@ function ImportForm() {
     >
       {importFile.isError && (
         <LoadError
-          title={`${file?.name} wasn't imported`}
+          // The file that failed, not the field's: the user may have changed it since. The dialog
+          // only ever sends a File, which the client types as a Blob.
+          title={`${(importFile.variables.body?.file as File).name} wasn't imported`}
           onRetry={() => importFile.mutate(importFile.variables)}
         />
       )}
