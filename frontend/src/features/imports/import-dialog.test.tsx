@@ -5,7 +5,11 @@ import userEvent, { type UserEvent } from "@testing-library/user-event"
 
 import { HttpResponse } from "msw"
 
-import { handleImportFile, handleListAccounts } from "@/api/generated/msw.gen"
+import {
+  handleCreateAccount,
+  handleImportFile,
+  handleListAccounts,
+} from "@/api/generated/msw.gen"
 
 import { everyday } from "../../../test/mocks/handlers/accounts"
 import { importsThatGrow } from "../../../test/mocks/handlers/imports"
@@ -43,6 +47,49 @@ describe("the import dialog", () => {
     expect(
       await within(dialog).findByRole("status", { name: "Imported" })
     ).toHaveTextContent("statement.csv: 3 rows added to Everyday")
+  })
+
+  it("shows the later failure's banner when an import fails after a Create account failed", async () => {
+    // Given a backend that fails every create and every import
+    server.use(
+      handleCreateAccount(() =>
+        HttpResponse.json({ message: "unavailable" }, { status: 503 })
+      ),
+      handleImportFile(() =>
+        HttpResponse.json({ message: "unavailable" }, { status: 503 })
+      )
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+    await user.click(screen.getByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+    await user.click(
+      await screen.findByRole("option", { name: "New account…" })
+    )
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Name" }),
+      "Savings"
+    )
+    await user.click(
+      within(dialog).getByRole("button", { name: "Create account" })
+    )
+    await within(dialog).findByRole("alert", { name: "Savings wasn't created" })
+
+    // When the user then imports a file into Everyday
+    await user.upload(
+      within(dialog).getByLabelText("CommBank CSV file"),
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+    await user.click(await screen.findByRole("option", { name: "Everyday" }))
+    await user.click(within(dialog).getByRole("button", { name: "Import" }))
+
+    // Then the dialog's one banner is the import's
+    await within(dialog).findByRole("alert", {
+      name: "statement.csv wasn't imported",
+    })
+    expect(within(dialog).getAllByRole("alert")).toHaveLength(1)
   })
 
   it("says a failed import wasn't imported, keeps the form, and imports on retry", async () => {
