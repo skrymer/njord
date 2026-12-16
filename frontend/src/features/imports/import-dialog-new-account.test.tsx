@@ -553,4 +553,57 @@ describe("the import dialog's New account", () => {
     expect(await within(sidebar).findByText("Savings")).toBeInTheDocument()
     expect(select).toHaveTextContent("Everyday")
   })
+
+  it("keeps a second new Account's name when the user went back to New account… while the first create was on its way", async () => {
+    // Given a backend that holds the create until the test lets it through
+    let letThrough = () => {}
+    const held = new Promise<void>((resolve) => (letThrough = resolve))
+    server.use(...accountsThatGrow())
+    server.use(
+      handleCreateAccount(async () => {
+        await held
+      })
+    )
+    window.history.pushState({}, "", "/imports")
+    const user = userEvent.setup()
+    renderWithProviders(<App />)
+
+    // When the user creates Savings, picks Everyday, then New account… again and types Holiday
+    await user.click(await screen.findByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    const select = within(dialog).getByRole("combobox", { name: "Account" })
+    await user.click(select)
+    await user.click(
+      await screen.findByRole("option", { name: "New account…" })
+    )
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Name" }),
+      "Savings"
+    )
+    await user.click(
+      within(dialog).getByRole("button", { name: "Create account" })
+    )
+    await user.click(select)
+    await user.click(await screen.findByRole("option", { name: "Everyday" }))
+    await user.click(select)
+    await user.click(
+      await screen.findByRole("option", { name: "New account…" })
+    )
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Name" }),
+      "Holiday"
+    )
+    letThrough()
+
+    // Then once Savings is created and listed, the dialog still holds the Holiday the user typed
+    const sidebar = screen.getByRole("navigation", {
+      name: "Workspace",
+      hidden: true,
+    })
+    expect(await within(sidebar).findByText("Savings")).toBeInTheDocument()
+    expect(select).toHaveTextContent("New account…")
+    expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveValue(
+      "Holiday"
+    )
+  })
 })

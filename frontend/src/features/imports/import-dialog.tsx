@@ -215,16 +215,16 @@ function ImportForm() {
       queryClient.invalidateQueries({ queryKey: listImportsQueryKey() }),
   })
   const [created, setCreated] = useState<Account[]>([])
+  // Whether a create's success may choose its Account: not once the user has used the select since
+  // sending it, even to come back to New account….
+  const choosesCreated = useRef(false)
   // Here, not in the New account fields, so its failure shows in the dialog's one banner.
   const createAccount = useDialogMutation({
     ...createAccountMutation(),
     // Not awaited: the create has succeeded whether or not the Accounts can be read again.
     onSuccess: (account) => {
       setCreated((earlier) => [...earlier, account])
-      // Only while New account… is still chosen: an Account the user picked meanwhile stays.
-      setAccountId((chosen) =>
-        chosen === NEW_ACCOUNT ? String(account.id) : chosen
-      )
+      if (choosesCreated.current) setAccountId(String(account.id))
       void queryClient.invalidateQueries({ queryKey: listAccountsQueryKey() })
     },
   })
@@ -271,7 +271,13 @@ function ImportForm() {
         </Field>
         <Field>
           <FieldLabel htmlFor="import-account">Account</FieldLabel>
-          <Select value={accountId} onValueChange={setAccountId}>
+          <Select
+            value={accountId}
+            onValueChange={(value) => {
+              choosesCreated.current = false
+              setAccountId(value)
+            }}
+          >
             <SelectTrigger id="import-account">
               <SelectValue placeholder="Choose an Account" />
             </SelectTrigger>
@@ -287,11 +293,12 @@ function ImportForm() {
         </Field>
         {accountId === NEW_ACCOUNT && (
           <NewAccountFields
-            onCreate={(name) =>
+            onCreate={(name) => {
+              choosesCreated.current = true
               createAccount.mutate({
                 body: { name, institution: "COMMBANK" },
               })
-            }
+            }}
             creating={createAccount.isPending}
           />
         )}
