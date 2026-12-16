@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { onTestFinished } from "vitest"
 
@@ -63,7 +63,8 @@ describe("the import dialog's New account", () => {
     // Given the dialog's New account fields, named Savings, on a backend whose Accounts grow
     server.use(...accountsThatGrow())
     window.history.pushState({}, "", "/imports")
-    const user = userEvent.setup()
+    // No delay: user-event then sends a double-click's two presses without a render between them
+    const user = userEvent.setup({ delay: null })
     renderWithProviders(<App />)
     await user.click(await screen.findByRole("button", { name: "Import CSV" }))
     const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
@@ -76,13 +77,10 @@ describe("the import dialog's New account", () => {
       "Savings"
     )
 
-    // When the second click lands before React renders the first: a browser's double-click does,
-    // and user-event re-renders between its clicks, so fireEvent stands in for it
-    const create = within(dialog).getByRole("button", {
-      name: "Create account",
-    })
-    fireEvent.click(create)
-    fireEvent.click(create)
+    // When the user double-clicks Create account, the second press landing before React renders
+    await user.dblClick(
+      within(dialog).getByRole("button", { name: "Create account" })
+    )
 
     // Then the sidebar lists Savings once
     const sidebar = screen.getByRole("navigation", {
