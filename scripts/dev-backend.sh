@@ -26,6 +26,8 @@ up)
     i=$((i + 1))
     if [ "$i" -gt 300 ] || ! kill -0 "$(cat "$pid_file")" 2>/dev/null; then
       echo "the backend didn't come up; its log: backend/$log" >&2
+      # A backend still starting after the wait is stopped, so a retry finds the port free.
+      sh "$0" down
       exit 1
     fi
     sleep 1

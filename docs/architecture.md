@@ -12,7 +12,7 @@ C4Context
   Person(user, "User", "Tracks money in and out, spending and investments")
   Person(agent, "Script or AI agent", "Queries njord on the user's machine")
   System(njord, "njord", "Desktop personal finance app")
-  System_Ext(banks, "CommBank and RaboDirect", "Online banking; the user downloads CSV exports (planned)")
+  System_Ext(banks, "CommBank and RaboDirect", "Online banking; the user downloads CSV exports (CommBank's import; RaboDirect's planned)")
   System_Ext(moomoo, "moomoo WebAPI", "Brokerage: funds, positions, orders and fills (planned)")
   System_Ext(keyring, "OS keyring", "Holds the key secrets are encrypted with (planned)")
   Rel(user, njord, "Imports CSVs; budgets and reviews reports (planned)")
@@ -32,7 +32,7 @@ C4Container
   System_Boundary(boundary, "njord") {
     Container(shell, "Desktop shell", "Electron, TypeScript", "Windows, menus, backup and restore, spawns the backend, forwards /api")
     Container(spa, "SPA", "React, TypeScript", "The finance screens: Imports; budgeting and reports (planned). Served over app://")
-    Container(backend, "Backend", "Kotlin, Spring Boot", "Domain modules, importers (planned); REST and MCP")
+    Container(backend, "Backend", "Kotlin, Spring Boot", "Domain modules, the CommBank importer (RaboDirect's planned); REST and MCP")
     ContainerDb(db, "Database", "Embedded PostgreSQL", "The app's data: Accounts, Imports and their transactions")
   }
   System_Ext(moomoo, "moomoo WebAPI", "Brokerage (planned)")
