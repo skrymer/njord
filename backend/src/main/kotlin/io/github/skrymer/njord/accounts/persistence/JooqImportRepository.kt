@@ -1,7 +1,6 @@
 package io.github.skrymer.njord.accounts.persistence
 
 import io.github.skrymer.njord.accounts.domain.Account
-import io.github.skrymer.njord.accounts.domain.Cents
 import io.github.skrymer.njord.accounts.domain.Import
 import io.github.skrymer.njord.accounts.domain.ImportStatus
 import io.github.skrymer.njord.accounts.domain.ImportedTransaction

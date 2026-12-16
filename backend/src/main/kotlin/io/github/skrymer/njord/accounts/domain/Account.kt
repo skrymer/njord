@@ -12,5 +12,12 @@ class NoSuchAccount(id: Long) : RuntimeException("No Account $id")
 /** Refuses a name with nothing but spaces in it: an Account needs a name. */
 class AccountNameMissing : IllegalArgumentException("An Account needs a name")
 
-/** [typed] as an Account's name, without the spaces around it, once it holds more than spaces. */
-fun accountName(typed: String): String = typed.trim().takeIf { it.isNotEmpty() } ?: throw AccountNameMissing()
+/** An Account's name; only [of] makes one, so no write of an Account skips the rule. */
+@JvmInline
+value class AccountName private constructor(val value: String) {
+    companion object {
+        /** [typed] without the spaces around it, once it holds more than spaces. */
+        fun of(typed: String): AccountName =
+            AccountName(typed.trim().takeIf { it.isNotEmpty() } ?: throw AccountNameMissing())
+    }
+}

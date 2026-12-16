@@ -1,6 +1,7 @@
 package io.github.skrymer.njord.accounts.persistence
 
 import io.github.skrymer.njord.accounts.domain.Account
+import io.github.skrymer.njord.accounts.domain.AccountName
 import io.github.skrymer.njord.accounts.domain.Institution
 import io.github.skrymer.njord.accounts.service.AccountRepository
 import io.github.skrymer.njord.jooq.tables.records.AccountRecord
@@ -10,9 +11,9 @@ import org.springframework.stereotype.Repository
 
 @Repository
 class JooqAccountRepository(private val dsl: DSLContext) : AccountRepository {
-    override fun create(name: String, institution: Institution): Account =
+    override fun create(name: AccountName, institution: Institution): Account =
         dsl.insertInto(ACCOUNT)
-            .set(ACCOUNT.NAME, name)
+            .set(ACCOUNT.NAME, name.value)
             .set(ACCOUNT.INSTITUTION, institution.name)
             .returning()
             .fetchSingle()

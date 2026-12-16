@@ -23,7 +23,10 @@ class ImportsTest {
 
     private companion object {
         val NO_ACCOUNTS = object : AccountRepository {
-            override fun create(name: String, institution: io.github.skrymer.njord.accounts.domain.Institution) =
+            override fun create(
+                name: io.github.skrymer.njord.accounts.domain.AccountName,
+                institution: io.github.skrymer.njord.accounts.domain.Institution,
+            ) =
                 error("not used")
 
             override fun all() = error("not used")
