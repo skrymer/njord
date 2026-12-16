@@ -120,6 +120,54 @@ describe("the import dialog", () => {
     expect(within(dialog).getAllByRole("alert")).toHaveLength(1)
   })
 
+  it("shows a failed import's banner when the Accounts failed while it was still on its way", async () => {
+    // Given an import the backend answers only once let go, and Accounts that fail once told to
+    let letImportGo: () => void = () => {}
+    const importLetGo = new Promise<void>((resolve) => (letImportGo = resolve))
+    let accountsFail = false
+    server.use(
+      handleImportFile(async () => {
+        await importLetGo
+        return HttpResponse.json({ message: "unavailable" }, { status: 503 })
+      }),
+      handleListAccounts(() =>
+        accountsFail
+          ? HttpResponse.json({ message: "unavailable" }, { status: 503 })
+          : undefined
+      )
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+
+    // When the Accounts fail to load again while the import is on its way, and the import then fails
+    accountsFail = true
+    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+    await user.click(
+      await screen.findByRole("option", { name: "New account…" })
+    )
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Name" }),
+      "Savings"
+    )
+    await user.click(
+      within(dialog).getByRole("button", { name: "Create account" })
+    )
+    await within(dialog).findByRole("alert", {
+      name: "The Accounts couldn't load",
+    })
+    letImportGo()
+
+    // Then the dialog's one banner is the import's, which failed last
+    await within(dialog).findByRole("alert", {
+      name: "statement.csv wasn't imported",
+    })
+    expect(within(dialog).getAllByRole("alert")).toHaveLength(1)
+  })
+
   it("says a failed import wasn't imported, keeps the form, and imports on retry", async () => {
     // Given a backend that fails the first import and takes the next
     let attempts = 0

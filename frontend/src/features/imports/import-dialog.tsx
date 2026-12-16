@@ -76,20 +76,25 @@ function MutationError<TVariables>({
 
 /**
  * The dialog's one banner: of a failed import, Accounts that can't load and a failed Create account,
- * the one that failed last.
+ * the one that failed last. A mutation's state records when it was sent, not when it failed, so
+ * the caller stamps that.
  */
 function LatestFailure({
   importFile,
+  importFailedAt,
   accountsQuery,
   createAccount,
+  createFailedAt,
 }: {
   importFile: UseMutationResult<Import, Error, Options<ImportFileData>>
+  importFailedAt: number
   accountsQuery: UseQueryResult<unknown>
   createAccount: UseMutationResult<Account, Error, Options<CreateAccountData>>
+  createFailedAt: number
 }) {
   const failures = [
     importFile.isError && {
-      at: importFile.submittedAt,
+      at: importFailedAt,
       banner: (
         <MutationError
           mutation={importFile}
@@ -109,7 +114,7 @@ function LatestFailure({
       ),
     },
     createAccount.isError && {
-      at: createAccount.submittedAt,
+      at: createFailedAt,
       banner: (
         <MutationError
           mutation={createAccount}
@@ -176,14 +181,18 @@ function ImportForm() {
   // The chosen Account, if the select names one: "New account…" names none until it is created.
   const account = accounts.find(({ id }) => String(id) === accountId)
   const queryClient = useQueryClient()
+  const [importFailedAt, setImportFailedAt] = useState(0)
   const importFile = useMutation({
     ...importFileMutation(),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: listImportsQueryKey() }),
+    onError: () => setImportFailedAt(Date.now()),
   })
+  const [createFailedAt, setCreateFailedAt] = useState(0)
   // Here, not in the New account fields, so its failure shows in the dialog's one banner.
   const createAccount = useMutation({
     ...createAccountMutation(),
+    onError: () => setCreateFailedAt(Date.now()),
     // Listed at once, so the select holds it even if the re-read of the Accounts fails.
     onSuccess: async (created) => {
       queryClient.setQueryData<Account[]>(
@@ -214,7 +223,9 @@ function ImportForm() {
       <LatestFailure
         importFile={importFile}
         accountsQuery={accountsQuery}
+        importFailedAt={importFailedAt}
         createAccount={createAccount}
+        createFailedAt={createFailedAt}
       />
       <FieldGroup>
         <Field>
