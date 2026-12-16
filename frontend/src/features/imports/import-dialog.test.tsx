@@ -12,7 +12,10 @@ import {
 } from "@/api/generated/msw.gen"
 
 import { everyday } from "../../../test/mocks/handlers/accounts"
-import { importsThatGrow } from "../../../test/mocks/handlers/imports"
+import {
+  firstImport,
+  importsThatGrow,
+} from "../../../test/mocks/handlers/imports"
 import { server } from "../../../test/mocks/node"
 import { renderWithProviders } from "../../../test/render"
 import App from "../../App"
@@ -47,6 +50,31 @@ describe("the import dialog", () => {
     expect(
       await within(dialog).findByRole("status", { name: "Imported" })
     ).toHaveTextContent("statement.csv: 3 rows added to Everyday")
+  })
+
+  it("says 1 row, not 1 rows, when the backend adds one", async () => {
+    // Given a backend that adds one row from the file
+    server.use(
+      handleImportFile(() =>
+        HttpResponse.json(
+          { ...firstImport, id: 2, fileName: "statement.csv", added: 1 },
+          { status: 201 }
+        )
+      )
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+
+    // When the user imports it into Everyday
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+
+    // Then the dialog says one row was added
+    expect(
+      await within(dialog).findByRole("status", { name: "Imported" })
+    ).toHaveTextContent("statement.csv: 1 row added to Everyday")
   })
 
   it("shows the later failure's banner when an import fails after a Create account failed", async () => {

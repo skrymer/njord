@@ -50,7 +50,8 @@ function Outcome({ outcome }: { outcome: Import }) {
       <CircleCheckIcon className="text-success" />
       <AlertTitle id={titleId}>Imported</AlertTitle>
       <AlertDescription>
-        {outcome.fileName}: {outcome.added} rows added to {outcome.account.name}
+        {outcome.fileName}: {outcome.added}{" "}
+        {outcome.added === 1 ? "row" : "rows"} added to {outcome.account.name}
       </AlertDescription>
     </Alert>
   )
