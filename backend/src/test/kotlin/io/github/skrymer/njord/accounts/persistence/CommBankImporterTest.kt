@@ -5,6 +5,7 @@ import io.github.skrymer.njord.accounts.domain.ImportedTransaction
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 /** The CommBank Importer: NetBank's newer CSV layout, read into Imported transactions. */
 class CommBankImporterTest {
@@ -28,6 +29,36 @@ class CommBankImporterTest {
             ),
             transactions,
         )
+    }
+
+    @Test
+    fun `a description outside ASCII reads as the UTF-8 the export is written in`() {
+        // Given a row whose description has accented letters, written as UTF-8
+        val file = """
+            "Transaction Date","Description","Amount","Balance"
+            "01/12/2026","Café Zoë","-4.50","620.45"
+        """.trimIndent().toByteArray(Charsets.UTF_8)
+
+        // When the Importer reads it
+        val transaction = CommBankImporter().read(file).single()
+
+        // Then the description holds the same letters
+        assertEquals("Café Zoë", transaction.description)
+    }
+
+    @Test
+    fun `a date the month doesn't have fails by its row number, never moved to a day it has`() {
+        // Given a row dated the 31st of February
+        val file = """
+            "Transaction Date","Description","Amount","Balance"
+            "31/02/2026","Coffee Corner","-4.50","620.45"
+        """.trimIndent().toByteArray()
+
+        // When the Importer reads it
+        val failure = assertFailsWith<IllegalArgumentException> { CommBankImporter().read(file) }
+
+        // Then it fails, naming the row
+        assertEquals("The file's row 2 can't be read", failure.message)
     }
 
     @Test

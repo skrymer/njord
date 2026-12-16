@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 
 /**
  * CommBank's Importer, for NetBank's newer CSV layout: a header row, then every field quoted,
@@ -39,7 +40,8 @@ class CommBankImporter : Importer {
     private fun cents(amount: String) = Cents(BigDecimal(amount).movePointRight(2).longValueExact())
 
     private companion object {
-        val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+        /** Strict, so a day the month lacks fails rather than moving to the month's last day. */
+        val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT)
         val QUOTED = Regex(""""((?:[^"]|"")*)"""")
     }
 }
