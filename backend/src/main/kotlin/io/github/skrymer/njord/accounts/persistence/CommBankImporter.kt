@@ -18,8 +18,8 @@ class CommBankImporter : Importer {
     override val institution = Institution.COMMBANK
 
     override fun read(file: ByteArray): List<ImportedTransaction> =
-        file.decodeToString().lines().withIndex().drop(1).filter { it.value.isNotBlank() }.map { (index, line) ->
-            val (date, description, amount, balance) = fields(line)
+        file.decodeToString().lines().withIndex().drop(1).filter { it.value.isNotBlank() }.map { (index, row) ->
+            val (date, description, amount, balance) = fields(row)
             ImportedTransaction(date(date, row = index + 1), description, cents(amount), cents(balance))
         }
 
@@ -31,9 +31,9 @@ class CommBankImporter : Importer {
         runCatching { LocalDate.parse(text, DATE) }
             .getOrElse { throw IllegalArgumentException("The file's row $row can't be read") }
 
-    /** The quoted fields of one line, a doubled quote inside one standing for a quote. */
-    private fun fields(line: String): List<String> =
-        QUOTED.findAll(line).map { it.groupValues[1].replace("\"\"", "\"") }.toList()
+    /** The quoted fields of one row, a doubled quote inside one standing for a quote. */
+    private fun fields(row: String): List<String> =
+        QUOTED.findAll(row).map { it.groupValues[1].replace("\"\"", "\"") }.toList()
 
     private fun cents(amount: String) = Cents(BigDecimal(amount).movePointRight(2).longValueExact())
 
