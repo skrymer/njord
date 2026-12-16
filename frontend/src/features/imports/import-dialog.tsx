@@ -221,7 +221,10 @@ function ImportForm() {
     // Not awaited: the create has succeeded whether or not the Accounts can be read again.
     onSuccess: (account) => {
       setCreated((earlier) => [...earlier, account])
-      setAccountId(String(account.id))
+      // Only while New account… is still chosen: an Account the user picked meanwhile stays.
+      setAccountId((chosen) =>
+        chosen === NEW_ACCOUNT ? String(account.id) : chosen
+      )
       void queryClient.invalidateQueries({ queryKey: listAccountsQueryKey() })
     },
   })

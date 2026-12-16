@@ -511,4 +511,46 @@ describe("the import dialog's New account", () => {
       within(dialog).getByRole("button", { name: "Import" })
     ).toBeDisabled()
   })
+
+  it("keeps the Account the user picked while Create account was on its way", async () => {
+    // Given a backend that holds the create until the test lets it through
+    let letThrough = () => {}
+    const held = new Promise<void>((resolve) => (letThrough = resolve))
+    server.use(...accountsThatGrow())
+    server.use(
+      handleCreateAccount(async () => {
+        await held
+      })
+    )
+    window.history.pushState({}, "", "/imports")
+    const user = userEvent.setup()
+    renderWithProviders(<App />)
+
+    // When the user creates Savings, then picks Everyday before the create comes back
+    await user.click(await screen.findByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    const select = within(dialog).getByRole("combobox", { name: "Account" })
+    await user.click(select)
+    await user.click(
+      await screen.findByRole("option", { name: "New account…" })
+    )
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Name" }),
+      "Savings"
+    )
+    await user.click(
+      within(dialog).getByRole("button", { name: "Create account" })
+    )
+    await user.click(select)
+    await user.click(await screen.findByRole("option", { name: "Everyday" }))
+    letThrough()
+
+    // Then once Savings is created and listed, the dialog still has Everyday chosen
+    const sidebar = screen.getByRole("navigation", {
+      name: "Workspace",
+      hidden: true,
+    })
+    expect(await within(sidebar).findByText("Savings")).toBeInTheDocument()
+    expect(select).toHaveTextContent("Everyday")
+  })
 })
