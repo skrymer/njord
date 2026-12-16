@@ -170,6 +170,21 @@ class ImportControllerTest {
         assertThat(logged).contains("row 3").doesNotContain("-4.5O", "Coffee Corner")
     }
 
+    @Test
+    fun `a file sent without its name is refused, saying it needs one`() {
+        // Given a CommBank Account
+        val account = createAccount("Everyday ${UUID.randomUUID()}")
+
+        // When a caller sends the export with no file name
+        val result = mvc.post().uri("/api/accounts/$account/imports").with(localCaller())
+            .multipart().file(MockMultipartFile("file", "", "text/csv", COMMBANK_FILE.toByteArray()))
+            .exchange()
+
+        // Then it is refused as a bad request, saying why
+        assertThat(result).hasStatus(400)
+        assertThat(result).bodyJson().extractingPath("$.detail").isEqualTo("An Import needs the file's name")
+    }
+
     private fun createAccount(name: String): Long {
         val created = mvc.post().uri("/api/accounts").with(localCaller())
             .contentType(MediaType.APPLICATION_JSON)

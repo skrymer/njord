@@ -1,6 +1,8 @@
 package io.github.skrymer.njord.accounts.api
 
 import io.github.skrymer.njord.accounts.domain.Import
+import io.github.skrymer.njord.accounts.domain.NoSuchAccount
+import io.github.skrymer.njord.accounts.service.FileNameMissing
 import io.github.skrymer.njord.accounts.service.ImportFile
 import io.github.skrymer.njord.accounts.service.Imports
 import org.springframework.http.HttpStatus
@@ -26,6 +28,10 @@ class ImportController(private val imports: Imports) {
     fun listImports(): List<Import> = imports.list()
 
     @ExceptionHandler
-    fun noSuchAccount(error: NoSuchElementException): ProblemDetail =
+    fun fileNameMissing(error: FileNameMissing): ProblemDetail =
+        ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, error.message.orEmpty())
+
+    @ExceptionHandler
+    fun noSuchAccount(error: NoSuchAccount): ProblemDetail =
         ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, error.message.orEmpty())
 }

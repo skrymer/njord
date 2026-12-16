@@ -5,6 +5,7 @@ import io.github.skrymer.njord.accounts.domain.Import
 import io.github.skrymer.njord.accounts.domain.ImportStatus
 import io.github.skrymer.njord.accounts.domain.ImportedTransaction
 import io.github.skrymer.njord.accounts.domain.Institution
+import io.github.skrymer.njord.accounts.domain.NoSuchAccount
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -12,8 +13,15 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.Instant
 
-/** A file to import, as the user picked it. */
-class ImportFile(val name: String, val bytes: ByteArray)
+/** Refuses a file sent with no name: the Imports history names each Import's file. */
+class FileNameMissing : IllegalArgumentException("An Import needs the file's name")
+
+/** A file to import, as the user picked it, under the name it was sent with. */
+class ImportFile(val name: String, val bytes: ByteArray) {
+    init {
+        if (name.isBlank()) throw FileNameMissing()
+    }
+}
 
 /** Where Imports and the Imported transactions they add are kept. */
 interface ImportRepository {
@@ -48,7 +56,7 @@ class Imports(
     @Transactional
     fun import(accountId: Long, file: ImportFile): Import {
         val started = clock.millis()
-        val account = accounts.find(accountId) ?: throw NoSuchElementException("No Account $accountId")
+        val account = accounts.find(accountId) ?: throw NoSuchAccount(accountId)
         val importer = importers.getValue(account.institution)
         val transactions = importer.read(file.bytes)
         val import = imports.record(account, file, clock.instant(), ImportStatus.IMPORTED, transactions)
