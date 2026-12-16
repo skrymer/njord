@@ -83,8 +83,9 @@ type StampedMutation<TData, TVariables> = UseMutationResult<
   TVariables
 > & { failedAt: number }
 
+// Takes no onError: the hook's own stamp is the mutation's onError.
 function useMutationFailedAt<TData, TVariables>(
-  options: UseMutationOptions<TData, Error, TVariables>
+  options: Omit<UseMutationOptions<TData, Error, TVariables>, "onError">
 ): StampedMutation<TData, TVariables> {
   const [failedAt, setFailedAt] = useState(0)
   const mutation = useMutation({
