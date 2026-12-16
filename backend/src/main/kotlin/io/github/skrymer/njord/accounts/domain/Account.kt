@@ -9,5 +9,5 @@ data class Account(val id: Long, val name: String, val institution: Institution)
 /** Refuses a name with nothing but spaces in it: an Account needs a name. */
 class AccountNameMissing : IllegalArgumentException("An Account needs a name")
 
-/** [typed] as an Account's name, once it holds more than spaces. */
-fun accountName(typed: String): String = typed.takeIf { it.isNotBlank() } ?: throw AccountNameMissing()
+/** [typed] as an Account's name, without the spaces around it, once it holds more than spaces. */
+fun accountName(typed: String): String = typed.trim().takeIf { it.isNotEmpty() } ?: throw AccountNameMissing()

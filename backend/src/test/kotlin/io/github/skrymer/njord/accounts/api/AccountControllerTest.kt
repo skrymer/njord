@@ -38,6 +38,22 @@ class AccountControllerTest {
     }
 
     @Test
+    fun `an Account is created under its name without the spaces around it`() {
+        // Given a name typed with spaces around it
+        val name = "Savings ${UUID.randomUUID()}"
+
+        // When the user creates an Account with it
+        val created = mvc.post().uri("/api/accounts").with(localCaller())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""{"name":"  $name  ","institution":"COMMBANK"}""")
+            .exchange()
+
+        // Then it is created under the name alone
+        assertThat(created).hasStatus(201)
+        assertThat(created).bodyJson().extractingPath("$.name").isEqualTo(name)
+    }
+
+    @Test
     fun `an Account with a blank name is refused, saying it needs a name`() {
         // Given a name of spaces alone
 
