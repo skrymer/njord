@@ -9,12 +9,28 @@ import {
 } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 
-/** A screen's data that failed to load: says so, and stays until the user retries. */
+/**
+ * The reason a backend's refusal gives, its problem detail's `detail`. The generated client throws
+ * the response's body, which it types as an Error, so the shape is checked here.
+ */
+function reasonOf(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null || !("detail" in error)) {
+    return undefined
+  }
+  return typeof error.detail === "string" ? error.detail : undefined
+}
+
+/**
+ * A screen's data that failed to load: says why when the backend gave a reason, and stays until
+ * the user retries.
+ */
 export function LoadError({
   title,
+  error,
   onRetry,
 }: {
   title: string
+  error?: unknown
   onRetry: () => void
 }) {
   const titleId = useId()
@@ -23,7 +39,8 @@ export function LoadError({
       <CircleAlertIcon />
       <AlertTitle id={titleId}>{title}</AlertTitle>
       <AlertDescription>
-        njord's backend didn't answer. Retrying usually brings it back.
+        {reasonOf(error) ??
+          "njord's backend didn't answer. Retrying usually brings it back."}
       </AlertDescription>
       <AlertAction>
         {/* A plain button: a banner can sit inside a form, which a Retry must not submit. */}

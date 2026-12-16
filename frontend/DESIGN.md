@@ -71,7 +71,8 @@ everywhere a number can sit above another.
 - **Badge:** small and quiet: secondary by default; the import status badges use the semantic
   colours as a tint, never a solid fill.
 - **Error banner:** a request that failed shows one `destructive` banner at the top of its dialog
-  or screen, saying what failed, with Retry; the form stays below it, so a retry needs nothing
+  or screen, saying what failed and, below it, the backend's reason when it gave one (otherwise
+  that the backend didn't answer), with Retry; the form stays below it, so a retry needs nothing
   re-entered. Anywhere else the failure shows (a sidebar heading), it is only a mark, never a
   second banner. Chosen by UI prototype, 2026-12-16: at the top it stands out more.
 - **Navigation:** a left sidebar with the bounded contexts (Transactions, Budgets, Investments,

@@ -67,6 +67,7 @@ describe("the import dialog", () => {
     // Then the dialog says it wasn't imported, above the form it keeps
     const banner = await within(dialog).findByRole("alert")
     expect(banner).toHaveAccessibleName("statement.csv wasn't imported")
+    expect(banner).toHaveTextContent("njord's backend didn't answer")
     expect(within(dialog).getByLabelText("CommBank CSV file")).toBeVisible()
 
     // And a retry imports it
@@ -74,6 +75,24 @@ describe("the import dialog", () => {
     expect(
       await within(dialog).findByRole("status", { name: "Imported" })
     ).toHaveTextContent("statement.csv: 3 rows added to Everyday")
+  })
+
+  it("says why a failed import wasn't imported when the backend gives a reason", async () => {
+    // Given a listed Everyday the backend no longer knows, as after it went elsewhere
+    server.use(handleListAccounts({ body: [{ ...everyday, id: 7 }] }))
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+
+    // When the user imports a file into it
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+
+    // Then the banner gives the backend's reason
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "No Account 7"
+    )
   })
 
   it("keeps naming the file that failed once the file field is cleared", async () => {
