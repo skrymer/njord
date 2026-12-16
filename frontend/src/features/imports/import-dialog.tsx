@@ -1,5 +1,10 @@
 import { useId, useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  type UseMutationResult,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import { CircleCheckIcon, FileUpIcon } from "lucide-react"
 
 import type { Import } from "@/api/generated"
@@ -41,6 +46,23 @@ function Outcome({ outcome }: { outcome: Import }) {
         {outcome.fileName}: {outcome.added} rows added to {outcome.account.name}
       </AlertDescription>
     </Alert>
+  )
+}
+
+/** A failed mutation's banner, with the backend's reason and a Retry that sends the same request again. */
+function MutationError<TVariables>({
+  mutation,
+  title,
+}: {
+  mutation: UseMutationResult<unknown, unknown, TVariables>
+  title: string
+}) {
+  return (
+    <LoadError
+      title={title}
+      error={mutation.error}
+      onRetry={() => mutation.mutate(mutation.variables as TVariables)}
+    />
   )
 }
 
@@ -127,12 +149,11 @@ function ImportForm() {
       }}
     >
       {importFile.isError && (
-        <LoadError
+        <MutationError
+          mutation={importFile}
           // The file that failed, not the field's: the user may have changed it since. The dialog
           // only ever sends a File, which the client types as a Blob.
           title={`${(importFile.variables.body?.file as File).name} wasn't imported`}
-          error={importFile.error}
-          onRetry={() => importFile.mutate(importFile.variables)}
         />
       )}
       {accountsQuery.isError && (
@@ -142,9 +163,9 @@ function ImportForm() {
         />
       )}
       {createAccount.isError && (
-        <LoadError
+        <MutationError
+          mutation={createAccount}
           title={`${createAccount.variables.body.name} wasn't created`}
-          onRetry={() => createAccount.mutate(createAccount.variables)}
         />
       )}
       <FieldGroup>

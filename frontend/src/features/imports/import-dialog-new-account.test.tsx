@@ -204,6 +204,42 @@ describe("the import dialog's New account", () => {
     )
   })
 
+  it("says why a failed Create account wasn't created when the backend gives a reason", async () => {
+    // Given a backend that refuses the create, saying why
+    server.use(
+      handleCreateAccount(() =>
+        HttpResponse.json(
+          { status: 400, detail: "An Account needs a name" },
+          { status: 400 }
+        )
+      )
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+    await user.click(screen.getByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+    await user.click(
+      await screen.findByRole("option", { name: "New account…" })
+    )
+
+    // When the user creates Savings
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Name" }),
+      "Savings"
+    )
+    await user.click(
+      within(dialog).getByRole("button", { name: "Create account" })
+    )
+
+    // Then the banner gives the backend's reason, not that it didn't answer
+    const banner = await within(dialog).findByRole("alert", {
+      name: "Savings wasn't created",
+    })
+    expect(banner).toHaveTextContent("An Account needs a name")
+    expect(banner).not.toHaveTextContent("didn't answer")
+  })
+
   it("keeps Import unavailable until the new Account is created", async () => {
     // Given the dialog with a file picked
     const user = userEvent.setup()
