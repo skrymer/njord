@@ -5,6 +5,8 @@
 # else; `run` is `up` that stays in the foreground until it is stopped, then takes it down.
 set -eu
 
+# Its own path, resolved before the cd, so it can call itself however it was invoked.
+self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$0")/../backend"
 pid_file=build/dev-backend.pid
 log=build/dev-backend.log
@@ -27,7 +29,7 @@ up)
     if [ "$i" -gt 300 ] || ! kill -0 "$(cat "$pid_file")" 2>/dev/null; then
       echo "the backend didn't come up; its log: backend/$log" >&2
       # A backend still starting after the wait is stopped, so a retry finds the port free.
-      sh "$0" down
+      sh "$self" down
       exit 1
     fi
     sleep 1
@@ -51,8 +53,8 @@ down)
   rm -f "$pid_file"
   ;;
 run)
-  sh "$0" up
-  trap 'sh "$0" down' EXIT
+  sh "$self" up
+  trap 'sh "$self" down' EXIT
   trap 'exit 0' INT TERM
   while kill -0 "$(cat "$pid_file")" 2>/dev/null; do
     sleep 1
