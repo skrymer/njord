@@ -358,6 +358,48 @@ describe("the import dialog's New account", () => {
     expect(banner).not.toHaveTextContent("didn't answer")
   })
 
+  it("lists no Accounts in the sidebar the backend never sent when one is created while they never loaded", async () => {
+    // Given the app, with Accounts that fail to load, and whose next read the backend is slow to answer
+    let slow = false
+    server.use(
+      handleListAccounts(async () => {
+        if (slow) await new Promise(() => {})
+        return HttpResponse.json({ message: "unavailable" }, { status: 503 })
+      })
+    )
+    window.history.pushState({}, "", "/imports")
+    const user = userEvent.setup()
+    renderWithProviders(<App />)
+    const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
+    await user.click(await screen.findByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    await within(dialog).findByRole("alert", {
+      name: "The Accounts couldn't load",
+    })
+
+    // When the user creates Savings while the Accounts are read again
+    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+    await user.click(
+      await screen.findByRole("option", { name: "New account…" })
+    )
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Name" }),
+      "Savings"
+    )
+    slow = true
+    await user.click(
+      within(dialog).getByRole("button", { name: "Create account" })
+    )
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole("combobox", { name: "Account" })
+      ).toHaveTextContent("Savings")
+    )
+
+    // Then the sidebar doesn't list Savings as if it were the user's only Account
+    expect(within(sidebar).queryByText("Savings")).not.toBeInTheDocument()
+  })
+
   it("lists just the created Account when the Accounts never loaded", async () => {
     // Given the Accounts never load, and a create succeeds
     server.use(

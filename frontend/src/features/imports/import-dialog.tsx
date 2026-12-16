@@ -177,9 +177,6 @@ function ImportForm() {
   const [file, setFile] = useState<File>()
   const [accountId, setAccountId] = useState("")
   const accountsQuery = useQuery(listAccountsOptions())
-  const { data: accounts = [] } = accountsQuery
-  // The chosen Account, if the select names one: "New account…" names none until it is created.
-  const account = accounts.find(({ id }) => String(id) === accountId)
   const queryClient = useQueryClient()
   const [importFailedAt, setImportFailedAt] = useState(0)
   const importFile = useMutation({
@@ -193,16 +190,22 @@ function ImportForm() {
   const createAccount = useMutation({
     ...createAccountMutation(),
     onError: () => setCreateFailedAt(Date.now()),
-    // Listed at once, so the select holds it even if the re-read of the Accounts fails.
-    onSuccess: async (created) => {
-      queryClient.setQueryData<Account[]>(
-        listAccountsQueryKey(),
-        (listed = []) => [...listed, created]
-      )
+    // Not awaited: the create has succeeded whether or not the Accounts can be read again.
+    onSuccess: (created) => {
       setAccountId(String(created.id))
-      await queryClient.invalidateQueries({ queryKey: listAccountsQueryKey() })
+      void queryClient.invalidateQueries({ queryKey: listAccountsQueryKey() })
     },
   })
+  const { data: listed = [] } = accountsQuery
+  const created = createAccount.data
+  // The created Account is offered from the create's own answer until the Accounts list it, so a
+  // failed re-read neither drops it nor stands in for a list the backend never sent.
+  const accounts =
+    created && !listed.some(({ id }) => id === created.id)
+      ? [...listed, created]
+      : listed
+  // The chosen Account, if the select names one: "New account…" names none until it is created.
+  const account = accounts.find(({ id }) => String(id) === accountId)
 
   if (importFile.data) {
     return <Outcome outcome={importFile.data} />
