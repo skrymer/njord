@@ -37,7 +37,10 @@ export function LoadError({
   return (
     <Alert variant="destructive" aria-labelledby={titleId}>
       <CircleAlertIcon />
-      <AlertTitle id={titleId}>{title}</AlertTitle>
+      {/* A title can name a file or an Account, which may have nowhere to break. */}
+      <AlertTitle id={titleId} className="wrap-anywhere">
+        {title}
+      </AlertTitle>
       <AlertDescription>
         {reasonOf(error) ??
           "njord's backend didn't answer. Retrying usually brings it back."}

@@ -1,8 +1,12 @@
 import { HttpResponse } from "msw"
 
-import { handleImportFile } from "@/api/generated/msw.gen"
+import {
+  handleCreateAccount,
+  handleImportFile,
+  handleListImports,
+} from "@/api/generated/msw.gen"
 
-import { importsThatGrow } from "../test/mocks/handlers/imports"
+import { firstImport, importsThatGrow } from "../test/mocks/handlers/imports"
 import { expect, test } from "./support/network"
 
 test("the user imports a CommBank file and sees it on the Imports screen", async ({
@@ -59,7 +63,9 @@ test("a failed import says so in a banner above the form, and imports on retry",
   await file.setInputFiles({
     name: "statement.csv",
     mimeType: "text/csv",
-    buffer: Buffer.from('"Transaction Date","Description","Amount","Balance"\n'),
+    buffer: Buffer.from(
+      '"Transaction Date","Description","Amount","Balance"\n'
+    ),
   })
   await dialog.getByRole("combobox", { name: "Account" }).click()
   await page.getByRole("option", { name: "Everyday" }).click()
@@ -79,4 +85,106 @@ test("a failed import says so in a banner above the form, and imports on retry",
   await expect(dialog.getByRole("status", { name: "Imported" })).toContainText(
     "statement.csv: 3 rows added to Everyday"
   )
+})
+
+test("long Account and file names are cut short on the Imports screen, which stays within the window", async ({
+  page,
+  network,
+}) => {
+  // Given an Import whose Account and file have names far wider than their columns
+  const accountName = "JointHouseholdBillsAndSavings".repeat(6)
+  const fileName = `${"commbank-statement-export-".repeat(9)}.csv`
+  network.use(
+    handleListImports({
+      body: [
+        {
+          ...firstImport,
+          fileName,
+          account: { ...firstImport.account, name: accountName },
+        },
+      ],
+    })
+  )
+
+  // When the user opens the Imports screen
+  await page.goto("/imports")
+
+  // Then Import CSV and every column stay in the window, and each full name shows on hover
+  await expect(page.getByRole("button", { name: "Import CSV" })).toBeInViewport(
+    { ratio: 1 }
+  )
+  await expect(page.getByRole("cell", { name: "Imported" })).toBeInViewport({
+    ratio: 1,
+  })
+  await expect(page.getByTitle(accountName)).toBeVisible()
+  await expect(page.getByTitle(fileName)).toBeVisible()
+})
+
+test("an import's outcome stays inside the dialog when the file has a long name", async ({
+  page,
+}) => {
+  // Given the Imports screen
+  await page.goto("/imports")
+
+  // When the user imports a file whose name has nowhere to break and is far wider than the dialog
+  const fileName = `${"CommbankStatementExport".repeat(10)}.csv`
+  await page.getByRole("button", { name: "Import CSV" }).click()
+  const dialog = page.getByRole("dialog", { name: "Import CSV" })
+  await dialog.getByLabel("CommBank CSV file").setInputFiles({
+    name: fileName,
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      '"Transaction Date","Description","Amount","Balance"\n'
+    ),
+  })
+  await dialog.getByRole("combobox", { name: "Account" }).click()
+  await page.getByRole("option", { name: "Everyday" }).click()
+  await dialog.getByRole("button", { name: "Import" }).click()
+
+  // Then the outcome's text sits within the dialog's edges, none of it spilling past them
+  const outcome = dialog.getByRole("status", { name: "Imported" })
+  await expect(outcome).toContainText("3 rows added to Everyday")
+  const textRight = await outcome.evaluate((element) => {
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    return range.getBoundingClientRect().right
+  })
+  const dialogBox = (await dialog.boundingBox())!
+  expect(textRight).toBeLessThanOrEqual(dialogBox.x + dialogBox.width)
+})
+
+test("a failed Create account's banner stays inside the dialog when the name is long", async ({
+  page,
+  network,
+}) => {
+  // Given a backend that can't create an Account
+  network.use(
+    handleCreateAccount(() =>
+      HttpResponse.json({ message: "unavailable" }, { status: 503 })
+    )
+  )
+  await page.goto("/imports")
+
+  // When the user tries to create an Account whose name has nowhere to break
+  const name = "JointHouseholdBillsAndSavings".repeat(6)
+  await page.getByRole("button", { name: "Import CSV" }).click()
+  const dialog = page.getByRole("dialog", { name: "Import CSV" })
+  await dialog.getByRole("combobox", { name: "Account" }).click()
+  await page.getByRole("option", { name: "New account…" }).click()
+  await dialog.getByLabel("Name").fill(name)
+  await dialog.getByRole("button", { name: "Create account" }).click()
+
+  // Then the banner's text, and its Retry, sit within the dialog's edges
+  const banner = dialog.getByRole("alert", { name: `${name} wasn't created` })
+  await expect(banner).toBeVisible()
+  const textRight = await banner.evaluate((element) => {
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    return range.getBoundingClientRect().right
+  })
+  const dialogBox = (await dialog.boundingBox())!
+  expect(textRight).toBeLessThanOrEqual(dialogBox.x + dialogBox.width)
+  await expect(banner.getByRole("button", { name: "Retry" })).toBeInViewport({
+    ratio: 1,
+  })
 })

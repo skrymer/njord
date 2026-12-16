@@ -39,8 +39,12 @@ function ImportsTable({ imports }: { imports: Import[] }) {
             <TableCell className="text-figure text-muted-foreground">
               {format(new Date(item.importedAt), "d MMM yyyy, HH:mm")}
             </TableCell>
-            <TableCell className="max-w-0 truncate">{item.fileName}</TableCell>
-            <TableCell>{item.account.name}</TableCell>
+            <TableCell className="max-w-0 truncate" title={item.fileName}>
+              {item.fileName}
+            </TableCell>
+            <TableCell className="max-w-0 truncate" title={item.account.name}>
+              {item.account.name}
+            </TableCell>
             <TableCell className="text-right text-figure">
               {item.added}
             </TableCell>

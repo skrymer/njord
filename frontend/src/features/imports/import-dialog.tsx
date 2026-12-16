@@ -49,7 +49,8 @@ function Outcome({ outcome }: { outcome: Import }) {
     <Alert role="status" aria-labelledby={titleId}>
       <CircleCheckIcon className="text-success" />
       <AlertTitle id={titleId}>Imported</AlertTitle>
-      <AlertDescription>
+      {/* Wrapped, not cut short: the sentence names the file and the Account, and both must read whole. */}
+      <AlertDescription className="wrap-anywhere">
         {outcome.fileName}: {outcome.added}{" "}
         {outcome.added === 1 ? "row" : "rows"} added to {outcome.account.name}
       </AlertDescription>
