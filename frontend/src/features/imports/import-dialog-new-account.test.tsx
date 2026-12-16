@@ -3,9 +3,16 @@ import userEvent from "@testing-library/user-event"
 
 import { HttpResponse } from "msw"
 
-import { handleCreateAccount, handleListImports } from "@/api/generated/msw.gen"
+import {
+  handleCreateAccount,
+  handleListAccounts,
+  handleListImports,
+} from "@/api/generated/msw.gen"
 
-import { accountsThatGrow } from "../../../test/mocks/handlers/accounts"
+import {
+  accountsThatGrow,
+  everyday,
+} from "../../../test/mocks/handlers/accounts"
 import { firstImport } from "../../../test/mocks/handlers/imports"
 import { server } from "../../../test/mocks/node"
 import { renderWithProviders } from "../../../test/render"
@@ -202,6 +209,78 @@ describe("the import dialog's New account", () => {
         within(dialog).getByRole("combobox", { name: "Account" })
       ).toHaveTextContent("Savings")
     )
+  })
+
+  it("chooses the created Account even when the Accounts then fail to load again", async () => {
+    // Given the Accounts load once, a create succeeds, and every later load fails
+    let loads = 0
+    server.use(
+      handleListAccounts(() =>
+        loads++ === 0
+          ? HttpResponse.json([everyday])
+          : HttpResponse.json({ message: "unavailable" }, { status: 503 })
+      )
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+    await user.click(screen.getByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+    await user.click(
+      await screen.findByRole("option", { name: "New account…" })
+    )
+
+    // When the user creates Savings
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Name" }),
+      "Savings"
+    )
+    await user.click(
+      within(dialog).getByRole("button", { name: "Create account" })
+    )
+
+    // Then the Account select holds Savings
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole("combobox", { name: "Account" })
+      ).toHaveTextContent("Savings")
+    )
+  })
+
+  it("shows only the latest failure's banner when Create account fails while the Accounts can't load", async () => {
+    // Given the Accounts won't load, and neither will a create
+    server.use(
+      handleListAccounts(() =>
+        HttpResponse.json({ message: "unavailable" }, { status: 503 })
+      ),
+      handleCreateAccount(() =>
+        HttpResponse.json({ message: "unavailable" }, { status: 503 })
+      )
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+    await user.click(screen.getByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    await within(dialog).findByRole("alert", {
+      name: "The Accounts couldn't load",
+    })
+    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+    await user.click(
+      await screen.findByRole("option", { name: "New account…" })
+    )
+
+    // When the user creates Savings
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Name" }),
+      "Savings"
+    )
+    await user.click(
+      within(dialog).getByRole("button", { name: "Create account" })
+    )
+
+    // Then the dialog's one banner says Savings wasn't created
+    await within(dialog).findByRole("alert", { name: "Savings wasn't created" })
+    expect(within(dialog).getAllByRole("alert")).toHaveLength(1)
   })
 
   it("says why a failed Create account wasn't created when the backend gives a reason", async () => {

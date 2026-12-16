@@ -1,13 +1,20 @@
 import { useId, useState } from "react"
 import {
   type UseMutationResult,
+  type UseQueryResult,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
 import { CircleCheckIcon, FileUpIcon } from "lucide-react"
 
-import type { Import } from "@/api/generated"
+import type {
+  Account,
+  CreateAccountData,
+  Import,
+  ImportFileData,
+  Options,
+} from "@/api/generated"
 import {
   createAccountMutation,
   importFileMutation,
@@ -64,6 +71,56 @@ function MutationError<TVariables>({
       onRetry={() => mutation.mutate(mutation.variables as TVariables)}
     />
   )
+}
+
+/**
+ * The dialog's one banner: of a failed import, Accounts that can't load and a failed Create account,
+ * the one that failed last.
+ */
+function LatestFailure({
+  importFile,
+  accountsQuery,
+  createAccount,
+}: {
+  importFile: UseMutationResult<Import, Error, Options<ImportFileData>>
+  accountsQuery: UseQueryResult<unknown>
+  createAccount: UseMutationResult<Account, Error, Options<CreateAccountData>>
+}) {
+  const failures = [
+    importFile.isError && {
+      at: importFile.submittedAt,
+      banner: (
+        <MutationError
+          mutation={importFile}
+          // The file that failed, not the field's: the user may have changed it since. The dialog
+          // only ever sends a File, which the client types as a Blob.
+          title={`${(importFile.variables.body?.file as File).name} wasn't imported`}
+        />
+      ),
+    },
+    accountsQuery.isError && {
+      at: accountsQuery.errorUpdatedAt,
+      banner: (
+        <LoadError
+          title="The Accounts couldn't load"
+          onRetry={() => void accountsQuery.refetch()}
+        />
+      ),
+    },
+    createAccount.isError && {
+      at: createAccount.submittedAt,
+      banner: (
+        <MutationError
+          mutation={createAccount}
+          title={`${createAccount.variables.body.name} wasn't created`}
+        />
+      ),
+    },
+  ].filter((failure) => failure !== false)
+  return failures.reduce<(typeof failures)[number] | undefined>(
+    (latest, failure) => (latest && latest.at > failure.at ? latest : failure),
+    undefined
+  )?.banner
 }
 
 /** The Account select's value for "New account…", which no Account id can take. */
@@ -126,9 +183,14 @@ function ImportForm() {
   // Here, not in the New account fields, so its failure shows in the dialog's one banner.
   const createAccount = useMutation({
     ...createAccountMutation(),
+    // Listed at once, so the select holds it even if the re-read of the Accounts fails.
     onSuccess: async (created) => {
-      await queryClient.invalidateQueries({ queryKey: listAccountsQueryKey() })
+      queryClient.setQueryData<Account[]>(
+        listAccountsQueryKey(),
+        (listed = []) => [...listed, created]
+      )
       setAccountId(String(created.id))
+      await queryClient.invalidateQueries({ queryKey: listAccountsQueryKey() })
     },
   })
 
@@ -148,26 +210,11 @@ function ImportForm() {
         }
       }}
     >
-      {importFile.isError && (
-        <MutationError
-          mutation={importFile}
-          // The file that failed, not the field's: the user may have changed it since. The dialog
-          // only ever sends a File, which the client types as a Blob.
-          title={`${(importFile.variables.body?.file as File).name} wasn't imported`}
-        />
-      )}
-      {accountsQuery.isError && (
-        <LoadError
-          title="The Accounts couldn't load"
-          onRetry={() => void accountsQuery.refetch()}
-        />
-      )}
-      {createAccount.isError && (
-        <MutationError
-          mutation={createAccount}
-          title={`${createAccount.variables.body.name} wasn't created`}
-        />
-      )}
+      <LatestFailure
+        importFile={importFile}
+        accountsQuery={accountsQuery}
+        createAccount={createAccount}
+      />
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="import-file">CommBank CSV file</FieldLabel>
