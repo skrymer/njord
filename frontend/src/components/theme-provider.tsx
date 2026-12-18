@@ -38,14 +38,20 @@ function getSystemTheme(): ResolvedTheme {
   return "light"
 }
 
+/** Switches still holding the page's transitions: only the last one to finish releases them. */
+let switchesHolding = 0
+
 function disableTransitionsTemporarily() {
+  switchesHolding += 1
   document.documentElement.classList.add("theme-switching")
 
   return () => {
     window.getComputedStyle(document.body)
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        document.documentElement.classList.remove("theme-switching")
+        switchesHolding -= 1
+        if (switchesHolding === 0)
+          document.documentElement.classList.remove("theme-switching")
       })
     })
   }

@@ -377,6 +377,33 @@ describe("switching the theme", () => {
     expect(theme()).toBe("dark")
     expect(switching).toEqual([true, true, false])
   })
+
+  it("holds the transitions for two frames after the last of two quick switches", async () => {
+    // Given the page in light, its animation frames held until the test runs them
+    const frames: FrameRequestCallback[] = []
+    const held = vi
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation((frame) => frames.push(frame))
+    onTestFinished(() => held.mockRestore())
+    const nextFrame = () => frames.splice(0).forEach((frame) => frame(0))
+    const user = userEvent.setup()
+    renderWithProviders(<p>Page</p>)
+    while (frames.length > 0) nextFrame()
+    const root = document.documentElement.classList
+
+    // When the user presses d, then d again one frame later, and the frames after it run
+    await user.keyboard("d")
+    nextFrame()
+    await user.keyboard("d")
+    nextFrame()
+    const switching = [root.contains("theme-switching")]
+    nextFrame()
+    switching.push(root.contains("theme-switching"))
+
+    // Then the second switch's transitions are held through its first frame and released at its second
+    expect(theme()).toBe("light")
+    expect(switching).toEqual([true, false])
+  })
 })
 
 describe("the D shortcut", () => {
