@@ -206,3 +206,11 @@
     @apply font-sans;
   }
 }
+
+.theme-switching,
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  -webkit-transition: none !important;
+  transition: none !important;
+}

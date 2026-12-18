@@ -4,6 +4,7 @@ import reactHooks from "eslint-plugin-react-hooks"
 import reactRefresh from "eslint-plugin-react-refresh"
 import tseslint from "typescript-eslint"
 import { defineConfig, globalIgnores } from "eslint/config"
+import { mswBans } from "./eslint/msw-bans.mjs"
 
 export default defineConfig([
   globalIgnores(["dist", "src/api/generated"]),
@@ -56,4 +57,5 @@ export default defineConfig([
       ],
     },
   },
+  ...mswBans({ generatedHandlers: true }),
 ])

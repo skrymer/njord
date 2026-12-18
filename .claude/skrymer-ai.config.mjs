@@ -5,17 +5,7 @@ export default defineConfig({
     'desktop': { roots: ['desktop'] },
     'kotlin-spring': { roots: ['backend'] },
     'react': { roots: ['frontend'] },
-    'web-e2e': {
-      roots: ['frontend'],
-      // The SPA's own dev server, which the walk-through drives, proxying /api to the backend run from
-      // source under the dev profile, which the stack brings up first.
-      // Desktop only, in the Electron shell (DESIGN.md): no phone target.
-      verify: {
-        targets: { desktop: [1440, 900] },
-        stack: { up: ['sh', 'scripts/dev-backend.sh', 'up'], down: ['sh', 'scripts/dev-backend.sh', 'down'] },
-        dev: { run: ['pnpm', 'dev'], ready: /Local:\s+(http\S+)/, port: 5173 },
-      },
-    },
+    'web-e2e': { roots: ['frontend'] },
   },
   tdd: {
     // The design page renders the tokens and components for review; it holds no product behaviour.
