@@ -184,7 +184,7 @@ describe("the theme", () => {
     renderWithProviders(<p>Page</p>)
 
     // When the user holds d down, its key repeating
-    await user.keyboard("{d>3/}")
+    await user.keyboard("{d>2/}")
 
     // Then the page switched once, to dark
     expect(shownTheme()).toBe("dark")
