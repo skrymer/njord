@@ -342,6 +342,7 @@ test("a backend that crashes shows the failure window with its log, and Restart 
   const app = await launch(dirs, {
     DESKTOP_BACKEND_JAR: join(backend, "app.jar"),
   })
+  const violations = cspViolations(app)
   let pid: number | undefined
   try {
     await mainWindow(app)
@@ -386,6 +387,8 @@ test("a backend that crashes shows the failure window with its log, and Restart 
     expect((await health(again)).status).toBe("UP")
     pid = backendPid(dirs.dataDir)
     expect(pid).not.toBe(crashed)
+    // And no window, the splash each Restart shows among them, violated the shell's Content Security Policy
+    expect(violations).toEqual([])
   } finally {
     await app.close()
     dirs.remove()

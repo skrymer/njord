@@ -20,9 +20,18 @@ export const devCsp = (devUrl: string) => {
   return `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://${host}; img-src 'self' data:; object-src 'none'; base-uri 'none'`
 }
 
-/** The policy a response from [url] carries: the failure page's or the API key page's own, else dev's for [devUrl] in dev, else the built app's. */
+/**
+ * The policy a response from [url] carries: the shell's own pages' for the failure page, the API key
+ * page and a page the shell writes as a data URL, such as the splash, else dev's for [devUrl] in
+ * dev, else the built app's. The session's hook answers a data URL too, and its policy would add to
+ * the page's own, blocking the page's inline style.
+ */
 export function cspFor(url: string, devUrl: string | null): string {
-  if (url.startsWith(FAILURE_URL) || url.startsWith(API_KEY_URL))
+  if (
+    url.startsWith(FAILURE_URL) ||
+    url.startsWith(API_KEY_URL) ||
+    url.startsWith("data:")
+  )
     return PAGE_CSP
   return devUrl ? devCsp(devUrl) : CSP
 }
