@@ -6,6 +6,8 @@ import {
   handleListAccounts,
 } from "@/api/generated/msw.gen"
 
+import { problem } from "../responses"
+
 /** The baseline user's one Account. */
 export const everyday: Account = {
   id: 1,
@@ -24,10 +26,7 @@ async function accountOf(request: Request, id: number) {
     return HttpResponse.json({ message: "Bad request" }, { status: 400 })
   }
   if (!account.name.trim()) {
-    return HttpResponse.json(
-      { status: 400, detail: "An Account needs a name" },
-      { status: 400 }
-    )
+    return problem(400, "An Account needs a name")
   }
   return account
 }

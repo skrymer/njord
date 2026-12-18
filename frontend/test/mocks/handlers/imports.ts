@@ -3,6 +3,7 @@ import { HttpResponse } from "msw"
 import type { Import } from "@/api/generated"
 import { handleImportFile, handleListImports } from "@/api/generated/msw.gen"
 
+import { problem } from "../responses"
 import { everyday } from "./accounts"
 
 /** The baseline user's one earlier Import. */
@@ -25,10 +26,7 @@ async function importOf(request: Request, accountId: string, id: number) {
     return HttpResponse.json({ message: "Bad request" }, { status: 400 })
   }
   if (Number(accountId) !== everyday.id) {
-    return HttpResponse.json(
-      { status: 404, detail: `No Account ${accountId}` },
-      { status: 404 }
-    )
+    return problem(404, `No Account ${accountId}`)
   }
   const file = (await request.formData()).get("file")
   if (!(file instanceof File)) {

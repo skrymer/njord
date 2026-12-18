@@ -16,7 +16,7 @@ import {
 } from "../../../test/mocks/handlers/accounts"
 import { firstImport } from "../../../test/mocks/handlers/imports"
 import { server } from "../../../test/mocks/node"
-import { backendUnavailable } from "../../../test/mocks/responses"
+import { backendUnavailable, problem } from "../../../test/mocks/responses"
 import { renderWithProviders } from "../../../test/render"
 import App from "../../App"
 import { ImportsScreen } from "./imports-screen"
@@ -307,12 +307,7 @@ describe("the import dialog's New account", () => {
   it("says why a failed Create account wasn't created when the backend gives a reason", async () => {
     // Given a backend that refuses the create, saying why
     server.use(
-      handleCreateAccount(() =>
-        HttpResponse.json(
-          { status: 400, detail: "An Account needs a name" },
-          { status: 400 }
-        )
-      )
+      handleCreateAccount(() => problem(400, "An Account needs a name"))
     )
     const user = userEvent.setup()
     renderWithProviders(<ImportsScreen />)

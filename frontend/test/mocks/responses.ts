@@ -7,3 +7,11 @@ import { HttpResponse } from "msw"
 export function backendUnavailable() {
   return HttpResponse.json({ message: "unavailable" }, { status: 503 })
 }
+
+/**
+ * A refusal as the backend's ProblemDetail words it. The API schema declares no refusals, so no type
+ * checks this body: it is the one place its shape, which the screen reads its reason from, is written.
+ */
+export function problem(status: number, detail: string) {
+  return HttpResponse.json({ status, detail }, { status })
+}
