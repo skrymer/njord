@@ -79,22 +79,11 @@ tasks.withType<Test> {
 	useJUnitPlatform()
 }
 
-// The committed OpenAPI description, which OpenApiContractTest compares with what the backend serves. An input of
-// the tests, so editing it alone reruns them.
+// The API's OpenAPI description, which each test run writes to openapi.json from what the backend serves at
+// /api/openapi: committed with the change, and the check and CI fail on a difference (skrymer-ai ADR 0040).
 tasks.test {
-	inputs.file("openapi.json").withPropertyName("openapi")
-}
-
-// Rewrites openapi.json from the backend: run it after an API change, and commit the file with the change.
-tasks.register<Test>("updateOpenApi") {
-	description = "Rewrites openapi.json from the OpenAPI description the backend serves."
-	group = "verification"
-	testClassesDirs = sourceSets.test.get().output.classesDirs
-	classpath = sourceSets.test.get().runtimeClasspath
-	filter.includeTestsMatching("*OpenApiContractTest")
-	systemProperty("openapi.update", "true")
+	systemProperty("openapi.document", "openapi.json")
 	outputs.file("openapi.json")
-	outputs.upToDateWhen { false }
 }
 
 // Without the time, build-info.properties changes only with the version, so an unchanged build stays up to date.
@@ -272,9 +261,20 @@ tasks.generateJooqClasses {
 	usingJavaConfig {
 		withName("org.jooq.codegen.KotlinGenerator")
 		generate.withKotlinNotNullRecordAttributes(true)
-		// The configuration hash covers the checkout's absolute paths and the codegen server's port, picked anew each
-		// run, so no regeneration would match the committed classes.
-		generate.withGeneratedAnnotationConfigurationHash(false)
+	}
+	// jOOQ's configuration hash covers the checkout's absolute paths and the codegen server's port, picked anew each
+	// run: each run drops it, so the classes change only with the migrations (skrymer-ai ADR 0030). The hash stays
+	// on, since jOOQ records the schema version only beside it.
+	val generated = jooqSources.asFile
+	doLast {
+		val hash = Regex(""",\n[ \t]*"configuration hash:[^"]*"(?=[,\n])""")
+		generated.walk().filter { it.isFile && it.extension == "kt" }.forEach { file ->
+			val text = file.readText()
+			val stable = text.replace(hash, "")
+			// A layout the pattern misses would bring the hash back silently, so it fails here instead.
+			if ("\"configuration hash:" in stable) throw GradleException("jOOQ's configuration hash is still in $file")
+			if (stable != text) file.writeText(stable)
+		}
 	}
 	val server = codegenPostgresql
 	doFirst {
@@ -394,7 +394,7 @@ tasks.bootRun {
 // each run on clusters in a folder of its own under build/test-data, named in app.data-dir. A folder an earlier run
 // left is deleted, once any server a killed run left there is stopped, unless a live run uses it: one whose server's
 // parent is a running Java, such as the IDE's, or one younger than a minute, whose server may not have started yet.
-// Every test task does so, updateOpenApi's included.
+// Every test task does so.
 tasks.withType<Test>().configureEach {
 	dependsOn(postgresqlBinaries, previousPostgresqlBinaries)
 	environment("APP_POSTGRES_BINARIES", postgresql.get().asFile.absolutePath)
