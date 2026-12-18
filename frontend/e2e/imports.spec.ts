@@ -1,3 +1,4 @@
+import type { Locator, Page } from "@playwright/test"
 import {
   handleCreateAccount,
   handleImportFile,
@@ -9,6 +10,40 @@ import { firstImport, importsThatGrow } from "../test/mocks/handlers/imports"
 import { backendUnavailable } from "../test/mocks/responses"
 import { expect, test } from "./support/network"
 
+/** Opens the import dialog from the Imports screen. */
+async function openImportDialog(page: Page) {
+  await page.getByRole("button", { name: "Import CSV" }).click()
+  return page.getByRole("dialog", { name: "Import CSV" })
+}
+
+/** Picks a header-only CommBank CSV named [name] in the dialog's file field. */
+async function pickFile(dialog: Locator, name = "statement.csv") {
+  await dialog.getByLabel("CommBank CSV file").setInputFiles({
+    name,
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      '"Transaction Date","Description","Amount","Balance"\n'
+    ),
+  })
+}
+
+/** Chooses [name] in the dialog's Account select. */
+async function chooseAccount(page: Page, dialog: Locator, name: string) {
+  await dialog.getByRole("combobox", { name: "Account" }).click()
+  await page.getByRole("option", { name }).click()
+}
+
+/** Expects [element]'s text to end within [dialog]'s right edge. */
+async function expectTextWithin(element: Locator, dialog: Locator) {
+  const textRight = await element.evaluate((node) => {
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    return range.getBoundingClientRect().right
+  })
+  const dialogBox = (await dialog.boundingBox())!
+  expect(textRight).toBeLessThanOrEqual(dialogBox.x + dialogBox.width)
+}
+
 test("a double-click on Create account creates one Account", async ({
   page,
   network,
@@ -18,10 +53,8 @@ test("a double-click on Create account creates one Account", async ({
   await page.goto("/imports")
 
   // When the user names a new Account Savings and double-clicks Create account
-  await page.getByRole("button", { name: "Import CSV" }).click()
-  const dialog = page.getByRole("dialog", { name: "Import CSV" })
-  await dialog.getByRole("combobox", { name: "Account" }).click()
-  await page.getByRole("option", { name: "New account…" }).click()
+  const dialog = await openImportDialog(page)
+  await chooseAccount(page, dialog, "New account…")
   await dialog.getByLabel("Name").fill("Savings")
   await dialog.getByRole("button", { name: "Create account" }).dblclick()
 
@@ -43,17 +76,9 @@ test("the user imports a CommBank file and sees it on the Imports screen", async
   await page.goto("/imports")
 
   // When the user imports statement.csv into Everyday
-  await page.getByRole("button", { name: "Import CSV" }).click()
-  const dialog = page.getByRole("dialog", { name: "Import CSV" })
-  await dialog.getByLabel("CommBank CSV file").setInputFiles({
-    name: "statement.csv",
-    mimeType: "text/csv",
-    buffer: Buffer.from(
-      '"Transaction Date","Description","Amount","Balance"\n'
-    ),
-  })
-  await dialog.getByRole("combobox", { name: "Account" }).click()
-  await page.getByRole("option", { name: "Everyday" }).click()
+  const dialog = await openImportDialog(page)
+  await pickFile(dialog)
+  await chooseAccount(page, dialog, "Everyday")
   await dialog.getByRole("button", { name: "Import" }).click()
 
   // Then the dialog says how many rows it added, and once closed the Imports list it first
@@ -80,18 +105,10 @@ test("a failed import says so in a banner above the form, and imports on retry",
   await page.goto("/imports")
 
   // When the user imports statement.csv into Everyday
-  await page.getByRole("button", { name: "Import CSV" }).click()
-  const dialog = page.getByRole("dialog", { name: "Import CSV" })
+  const dialog = await openImportDialog(page)
   const file = dialog.getByLabel("CommBank CSV file")
-  await file.setInputFiles({
-    name: "statement.csv",
-    mimeType: "text/csv",
-    buffer: Buffer.from(
-      '"Transaction Date","Description","Amount","Balance"\n'
-    ),
-  })
-  await dialog.getByRole("combobox", { name: "Account" }).click()
-  await page.getByRole("option", { name: "Everyday" }).click()
+  await pickFile(dialog)
+  await chooseAccount(page, dialog, "Everyday")
   await dialog.getByRole("button", { name: "Import" }).click()
 
   // Then a banner at the top of the dialog says it wasn't imported, above the form it keeps
@@ -119,17 +136,9 @@ test("a double-click on Import imports the file once", async ({
   await page.goto("/imports")
 
   // When the user picks statement.csv and Everyday, and double-clicks Import
-  await page.getByRole("button", { name: "Import CSV" }).click()
-  const dialog = page.getByRole("dialog", { name: "Import CSV" })
-  await dialog.getByLabel("CommBank CSV file").setInputFiles({
-    name: "statement.csv",
-    mimeType: "text/csv",
-    buffer: Buffer.from(
-      '"Transaction Date","Description","Amount","Balance"\n'
-    ),
-  })
-  await dialog.getByRole("combobox", { name: "Account" }).click()
-  await page.getByRole("option", { name: "Everyday" }).click()
+  const dialog = await openImportDialog(page)
+  await pickFile(dialog)
+  await chooseAccount(page, dialog, "Everyday")
   await dialog.getByRole("button", { name: "Import" }).dblclick()
 
   // Then once the dialog is closed, the Imports list statement.csv once, above the earlier one
@@ -181,29 +190,15 @@ test("an import's outcome stays inside the dialog when the file has a long name"
 
   // When the user imports a file whose name has nowhere to break and is far wider than the dialog
   const fileName = `${"CommbankStatementExport".repeat(10)}.csv`
-  await page.getByRole("button", { name: "Import CSV" }).click()
-  const dialog = page.getByRole("dialog", { name: "Import CSV" })
-  await dialog.getByLabel("CommBank CSV file").setInputFiles({
-    name: fileName,
-    mimeType: "text/csv",
-    buffer: Buffer.from(
-      '"Transaction Date","Description","Amount","Balance"\n'
-    ),
-  })
-  await dialog.getByRole("combobox", { name: "Account" }).click()
-  await page.getByRole("option", { name: "Everyday" }).click()
+  const dialog = await openImportDialog(page)
+  await pickFile(dialog, fileName)
+  await chooseAccount(page, dialog, "Everyday")
   await dialog.getByRole("button", { name: "Import" }).click()
 
   // Then the outcome's text sits within the dialog's edges, none of it spilling past them
   const outcome = dialog.getByRole("status", { name: "Imported" })
   await expect(outcome).toContainText("3 rows added to Everyday")
-  const textRight = await outcome.evaluate((element) => {
-    const range = document.createRange()
-    range.selectNodeContents(element)
-    return range.getBoundingClientRect().right
-  })
-  const dialogBox = (await dialog.boundingBox())!
-  expect(textRight).toBeLessThanOrEqual(dialogBox.x + dialogBox.width)
+  await expectTextWithin(outcome, dialog)
 })
 
 test("a failed Create account's banner stays inside the dialog when the name is long", async ({
@@ -216,23 +211,15 @@ test("a failed Create account's banner stays inside the dialog when the name is 
 
   // When the user tries to create an Account whose name has nowhere to break
   const name = "JointHouseholdBillsAndSavings".repeat(6)
-  await page.getByRole("button", { name: "Import CSV" }).click()
-  const dialog = page.getByRole("dialog", { name: "Import CSV" })
-  await dialog.getByRole("combobox", { name: "Account" }).click()
-  await page.getByRole("option", { name: "New account…" }).click()
+  const dialog = await openImportDialog(page)
+  await chooseAccount(page, dialog, "New account…")
   await dialog.getByLabel("Name").fill(name)
   await dialog.getByRole("button", { name: "Create account" }).click()
 
   // Then the banner's text, and its Retry, sit within the dialog's edges
   const banner = dialog.getByRole("alert", { name: `${name} wasn't created` })
   await expect(banner).toBeVisible()
-  const textRight = await banner.evaluate((element) => {
-    const range = document.createRange()
-    range.selectNodeContents(element)
-    return range.getBoundingClientRect().right
-  })
-  const dialogBox = (await dialog.boundingBox())!
-  expect(textRight).toBeLessThanOrEqual(dialogBox.x + dialogBox.width)
+  await expectTextWithin(banner, dialog)
   await expect(banner.getByRole("button", { name: "Retry" })).toBeInViewport({
     ratio: 1,
   })
