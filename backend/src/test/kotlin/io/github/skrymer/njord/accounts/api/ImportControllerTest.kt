@@ -3,6 +3,8 @@ package io.github.skrymer.njord.accounts.api
 import com.jayway.jsonpath.JsonPath
 import io.github.skrymer.njord.accounts.domain.Cents
 import io.github.skrymer.njord.accounts.domain.ImportedTransaction
+import io.github.skrymer.njord.accounts.service.AccountRepository
+import io.github.skrymer.njord.accounts.storeAccount
 import io.github.skrymer.njord.jooq.tables.references.IMPORTED_TRANSACTION
 import io.github.skrymer.njord.localapi.localCaller
 import org.jooq.DSLContext
@@ -14,11 +16,9 @@ import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
-import org.springframework.http.MediaType
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import java.time.LocalDate
-import java.util.UUID
 
 /** Importing a file into an Account, `POST /api/accounts/{id}/imports`, which the import dialog calls. */
 @SpringBootTest
@@ -30,10 +30,13 @@ class ImportControllerTest {
     @Autowired
     lateinit var dsl: DSLContext
 
+    @Autowired
+    lateinit var accounts: AccountRepository
+
     @Test
     fun `importing a well-formed CommBank file into an Account says it was imported and how many rows it added`() {
         // Given a CommBank Account, and a made-up export with two rows
-        val account = createAccount("Everyday ${UUID.randomUUID()}")
+        val account = accounts.storeAccount().id
 
         // When the user imports the file into it
         val result = importFile(account)
@@ -48,7 +51,7 @@ class ImportControllerTest {
     @Test
     fun `an Import stores its Imported transactions against the Account, with date, description, amount and balance`() {
         // Given a CommBank Account
-        val account = createAccount("Everyday ${UUID.randomUUID()}")
+        val account = accounts.storeAccount().id
 
         // When the user imports the made-up export into it
         importFile(account)
@@ -66,10 +69,9 @@ class ImportControllerTest {
     @Test
     fun `the Imports list holds each Import, newest first, with its time, file, Account, rows added and status`() {
         // Given two files imported one after the other into an Account
-        val name = "Everyday ${UUID.randomUUID()}"
-        val account = createAccount(name)
-        val older = "older-${UUID.randomUUID()}.csv"
-        val newer = "newer-${UUID.randomUUID()}.csv"
+        val (account, name) = accounts.storeAccount().let { it.id to it.name }
+        val older = "older.csv"
+        val newer = "newer.csv"
         for (fileName in listOf(older, newer)) {
             importFile(account, fileName)
         }
@@ -90,7 +92,7 @@ class ImportControllerTest {
     @Test
     fun `an imported Import carries the id the Imports list holds for it, its own and no other Import's`() {
         // Given two files imported into an Account
-        val account = createAccount("Everyday ${UUID.randomUUID()}")
+        val account = accounts.storeAccount().id
         val first = JsonPath.read<Number>(importFile(account, "first.csv").response.contentAsString, "$.id").toLong()
         val second = JsonPath.read<Number>(importFile(account, "second.csv").response.contentAsString, "$.id").toLong()
 
@@ -123,7 +125,7 @@ class ImportControllerTest {
         output: CapturedOutput,
     ) {
         // Given a CommBank Account
-        val account = createAccount("Everyday ${UUID.randomUUID()}")
+        val account = accounts.storeAccount().id
 
         // When the user imports the made-up export into it
         importFile(account)
@@ -141,7 +143,7 @@ class ImportControllerTest {
     @Test
     fun `a row the Importer can't read fails by its row number, never by what it holds`() {
         // Given a CommBank Account, and a made-up export whose second row has a date no calendar has
-        val account = createAccount("Everyday ${UUID.randomUUID()}")
+        val account = accounts.storeAccount().id
         val file = COMMBANK_FILE.replace("01/12/2026", "32/12/2026")
 
         // When the user imports it
@@ -157,7 +159,7 @@ class ImportControllerTest {
     @Test
     fun `a row whose amount the Importer can't read fails by its row number`() {
         // Given a CommBank Account, and a made-up export whose second row has an amount that isn't a number
-        val account = createAccount("Everyday ${UUID.randomUUID()}")
+        val account = accounts.storeAccount().id
         val file = COMMBANK_FILE.replace("\"-4.50\"", "\"-4.5O\"")
 
         // When the user imports it
@@ -173,7 +175,7 @@ class ImportControllerTest {
     @Test
     fun `a file sent without its name is refused, saying it needs one`() {
         // Given a CommBank Account
-        val account = createAccount("Everyday ${UUID.randomUUID()}")
+        val account = accounts.storeAccount().id
 
         // When a caller sends the export with no file name
         val result = mvc.post().uri("/api/accounts/$account/imports").with(localCaller())
@@ -183,14 +185,6 @@ class ImportControllerTest {
         // Then it is refused as a bad request, saying why
         assertThat(result).hasStatus(400)
         assertThat(result).bodyJson().extractingPath("$.detail").isEqualTo("An Import needs the file's name")
-    }
-
-    private fun createAccount(name: String): Long {
-        val created = mvc.post().uri("/api/accounts").with(localCaller())
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("""{"name":"$name","institution":"COMMBANK"}""")
-            .exchange()
-        return JsonPath.read<Number>(created.response.contentAsString, "$.id").toLong()
     }
 
     /** Imports the made-up CommBank export into the Account, as the dialog sends it. */

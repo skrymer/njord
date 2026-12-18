@@ -1,5 +1,6 @@
 package io.github.skrymer.njord.accounts.api
 
+import io.github.skrymer.njord.accounts.nextAccountName
 import io.github.skrymer.njord.localapi.localCaller
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -8,7 +9,6 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.assertj.MockMvcTester
-import java.util.UUID
 
 /** The Accounts endpoints, `/api/accounts`, which the import dialog and the sidebar call. */
 @SpringBootTest
@@ -20,7 +20,7 @@ class AccountControllerTest {
     @Test
     fun `an Account the user creates is listed with its Institution`() {
         // Given a name no other Account has
-        val name = "Everyday ${UUID.randomUUID()}"
+        val name = nextAccountName()
 
         // When the user creates an Account at CommBank with it
         val created = mvc.post().uri("/api/accounts").with(localCaller())
@@ -40,7 +40,7 @@ class AccountControllerTest {
     @Test
     fun `an Account is created under its name without the spaces around it`() {
         // Given a name typed with spaces around it
-        val name = "Savings ${UUID.randomUUID()}"
+        val name = nextAccountName("Savings")
 
         // When the user creates an Account with it
         val created = mvc.post().uri("/api/accounts").with(localCaller())
