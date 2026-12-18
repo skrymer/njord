@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
+import userEvent, { type UserEvent } from "@testing-library/user-event"
 import { onTestFinished } from "vitest"
 
 import { HttpResponse } from "msw"
@@ -21,6 +21,18 @@ import { renderWithProviders } from "../../../test/render"
 import App from "../../App"
 import { ImportsScreen } from "./imports-screen"
 
+/** Opens the dialog and picks New account…, typing the name when one is given; returns the dialog. */
+async function openNewAccount(user: UserEvent, name?: string) {
+  await user.click(await screen.findByRole("button", { name: "Import CSV" }))
+  const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+  await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+  await user.click(await screen.findByRole("option", { name: "New account…" }))
+  if (name !== undefined) {
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), name)
+  }
+  return dialog
+}
+
 describe("the import dialog's New account", () => {
   it("creates a CommBank Account, which then shows in the dialog's Account list and the sidebar", async () => {
     // Given the Imports screen, with the user's one Account, Everyday
@@ -30,16 +42,7 @@ describe("the import dialog's New account", () => {
     renderWithProviders(<App />)
 
     // When the user opens the dialog, picks New account…, names it Savings and creates it
-    await user.click(await screen.findByRole("button", { name: "Import CSV" }))
-    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
-    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
-    await user.click(
-      await screen.findByRole("option", { name: "New account…" })
-    )
-    await user.type(
-      within(dialog).getByRole("textbox", { name: "Name" }),
-      "Savings"
-    )
+    const dialog = await openNewAccount(user, "Savings")
     expect(
       within(dialog).getByRole("combobox", { name: "Institution" })
     ).toHaveTextContent("CommBank")
@@ -66,16 +69,7 @@ describe("the import dialog's New account", () => {
     // No delay: user-event then sends a double-click's two presses without a render between them
     const user = userEvent.setup({ delay: null })
     renderWithProviders(<App />)
-    await user.click(await screen.findByRole("button", { name: "Import CSV" }))
-    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
-    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
-    await user.click(
-      await screen.findByRole("option", { name: "New account…" })
-    )
-    await user.type(
-      within(dialog).getByRole("textbox", { name: "Name" }),
-      "Savings"
-    )
+    const dialog = await openNewAccount(user, "Savings")
 
     // When the user double-clicks Create account, the second press landing before React renders
     await user.dblClick(
@@ -114,12 +108,7 @@ describe("the import dialog's New account", () => {
     // Given the dialog with New account… picked
     const user = userEvent.setup()
     renderWithProviders(<ImportsScreen />)
-    await user.click(screen.getByRole("button", { name: "Import CSV" }))
-    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
-    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
-    await user.click(
-      await screen.findByRole("option", { name: "New account…" })
-    )
+    const dialog = await openNewAccount(user)
     const name = within(dialog).getByRole("textbox", { name: "Name" })
     const create = within(dialog).getByRole("button", {
       name: "Create account",
@@ -139,12 +128,7 @@ describe("the import dialog's New account", () => {
     server.use(...accountsThatGrow())
     const user = userEvent.setup()
     renderWithProviders(<ImportsScreen />)
-    await user.click(screen.getByRole("button", { name: "Import CSV" }))
-    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
-    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
-    await user.click(
-      await screen.findByRole("option", { name: "New account…" })
-    )
+    const dialog = await openNewAccount(user)
 
     // When the user names it "  Savings  " and creates it
     await user.type(
@@ -177,16 +161,7 @@ describe("the import dialog's New account", () => {
     await screen.findByRole("alert", { name: "The Imports couldn't load" })
 
     // When the user creates the Account Savings in the dialog
-    await user.click(screen.getByRole("button", { name: "Import CSV" }))
-    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
-    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
-    await user.click(
-      await screen.findByRole("option", { name: "New account…" })
-    )
-    await user.type(
-      within(dialog).getByRole("textbox", { name: "Name" }),
-      "Savings"
-    )
+    const dialog = await openNewAccount(user, "Savings")
     await user.click(
       within(dialog).getByRole("button", { name: "Create account" })
     )
@@ -212,12 +187,7 @@ describe("the import dialog's New account", () => {
     )
     const user = userEvent.setup()
     renderWithProviders(<ImportsScreen />)
-    await user.click(screen.getByRole("button", { name: "Import CSV" }))
-    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
-    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
-    await user.click(
-      await screen.findByRole("option", { name: "New account…" })
-    )
+    const dialog = await openNewAccount(user)
 
     // When the user creates Savings
     await user.type(
@@ -249,12 +219,7 @@ describe("the import dialog's New account", () => {
     )
     const user = userEvent.setup()
     renderWithProviders(<ImportsScreen />)
-    await user.click(screen.getByRole("button", { name: "Import CSV" }))
-    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
-    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
-    await user.click(
-      await screen.findByRole("option", { name: "New account…" })
-    )
+    const dialog = await openNewAccount(user)
 
     // When the user creates Savings
     await user.type(
@@ -351,12 +316,7 @@ describe("the import dialog's New account", () => {
     )
     const user = userEvent.setup()
     renderWithProviders(<ImportsScreen />)
-    await user.click(screen.getByRole("button", { name: "Import CSV" }))
-    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
-    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
-    await user.click(
-      await screen.findByRole("option", { name: "New account…" })
-    )
+    const dialog = await openNewAccount(user)
 
     // When the user creates Savings
     await user.type(
@@ -422,12 +382,7 @@ describe("the import dialog's New account", () => {
     server.use(handleListAccounts(() => backendUnavailable()))
     const user = userEvent.setup()
     renderWithProviders(<ImportsScreen />)
-    await user.click(screen.getByRole("button", { name: "Import CSV" }))
-    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
-    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
-    await user.click(
-      await screen.findByRole("option", { name: "New account…" })
-    )
+    const dialog = await openNewAccount(user)
 
     // When the user creates Savings and opens the Account select again
     await user.type(

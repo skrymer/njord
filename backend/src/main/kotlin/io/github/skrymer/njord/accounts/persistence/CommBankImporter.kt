@@ -19,9 +19,9 @@ class CommBankImporter : Importer {
     override val institution = Institution.COMMBANK
 
     override fun read(file: ByteArray): List<ImportedTransaction> =
-        file.decodeToString().lines().withIndex().drop(1).filter { it.value.isNotBlank() }.map { (index, row) ->
-            transactionOf(row, number = index + 1)
-        }
+        file.decodeToString().lineSequence().withIndex().drop(1).filter { it.value.isNotBlank() }
+            .map { (index, row) -> transactionOf(row, number = index + 1) }
+            .toList()
 
     /**
      * One row's transaction, refused by its row number alone: the parsers' own messages quote the fields,

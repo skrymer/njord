@@ -33,10 +33,10 @@ repositories {
 	mavenCentral()
 }
 
-// springdoc's swagger-annotations 3.0.0 and Spring AI's swagger-annotations-jakarta 2.2.38 are one module,
-// io.swagger.v3.oas.annotations, which the desktop bundle's jdeps refuses twice. 3.0.0 holds every class and
-// annotation member 2.2.38 does, so it serves both.
-configurations.all {
+// On the tests' classpaths, springdoc's swagger-annotations 3.0.0 and Spring AI's swagger-annotations-jakarta
+// 2.2.38 are one module, io.swagger.v3.oas.annotations, twice. 3.0.0 holds every class and annotation member
+// 2.2.38 does, so it serves both there; the app keeps Spring AI's, springdoc being on the tests' classpath alone.
+configurations.matching { it.name.startsWith("test") }.configureEach {
 	exclude(group = "io.swagger.core.v3", module = "swagger-annotations-jakarta")
 }
 
@@ -49,14 +49,15 @@ dependencies {
 	implementation("org.flywaydb:flyway-database-postgresql")
 	implementation("org.jetbrains.kotlin:kotlin-reflect")
 	implementation("tools.jackson.module:jackson-module-kotlin")
-	// The API's OpenAPI description, at /api/openapi, which openapi.json commits for the frontend's generated client.
-	implementation("org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.1")
 	developmentOnly("org.springframework.boot:spring-boot-devtools")
 	runtimeOnly("io.micrometer:micrometer-registry-prometheus")
 	runtimeOnly("org.postgresql:postgresql")
 	testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-flyway-test")
 	testImplementation("com.lemonappdev:konsist:0.18.1")
+	// The API's OpenAPI description, which the tests serve and write to openapi.json: springdoc is a test
+	// dependency, so the app ships none of it.
+	testImplementation("org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.1")
 	testImplementation("org.springframework.boot:spring-boot-starter-jooq-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-security-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
@@ -79,7 +80,7 @@ tasks.withType<Test> {
 	useJUnitPlatform()
 }
 
-// The API's OpenAPI description, which each test run writes to openapi.json from what the backend serves at
+// The API's OpenAPI description, which each test run writes to openapi.json from what the tests' backend serves at
 // /api/openapi: committed with the change, and the check and CI fail on a difference (skrymer-ai ADR 0040).
 tasks.test {
 	systemProperty("openapi.document", "openapi.json")

@@ -44,6 +44,9 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 
+/** The one Institution an Account can be at, which the New account form shows and creates the Account at. */
+const INSTITUTION: Account["institution"] = "COMMBANK"
+
 function Outcome({ outcome }: { outcome: Import }) {
   const titleId = useId()
   return (
@@ -183,12 +186,12 @@ function NewAccountFields({
       </Field>
       <Field>
         <FieldLabel htmlFor="new-account-institution">Institution</FieldLabel>
-        <Select value="COMMBANK">
+        <Select value={INSTITUTION}>
           <SelectTrigger id="new-account-institution">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="COMMBANK">CommBank</SelectItem>
+            <SelectItem value={INSTITUTION}>CommBank</SelectItem>
           </SelectContent>
         </Select>
       </Field>
@@ -296,7 +299,7 @@ function ImportForm() {
             onCreate={(name) => {
               choosesCreated.current = true
               createAccount.mutate({
-                body: { name, institution: "COMMBANK" },
+                body: { name, institution: INSTITUTION },
               })
             }}
             creating={createAccount.isPending}
