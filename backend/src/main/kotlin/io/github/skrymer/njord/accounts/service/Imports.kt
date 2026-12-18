@@ -2,6 +2,7 @@ package io.github.skrymer.njord.accounts.service
 
 import io.github.skrymer.njord.accounts.domain.Account
 import io.github.skrymer.njord.accounts.domain.Import
+import io.github.skrymer.njord.accounts.domain.ImportFile
 import io.github.skrymer.njord.accounts.domain.ImportStatus
 import io.github.skrymer.njord.accounts.domain.ImportedTransaction
 import io.github.skrymer.njord.accounts.domain.Institution
@@ -12,16 +13,6 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.Instant
-
-/** Refuses a file sent with no name: the Imports history names each Import's file. */
-class FileNameMissing : IllegalArgumentException("An Import needs the file's name")
-
-/** A file to import, as the user picked it, under the name it was sent with. */
-class ImportFile(val name: String, val bytes: ByteArray) {
-    init {
-        if (name.isBlank()) throw FileNameMissing()
-    }
-}
 
 /** Where Imports and the Imported transactions they add are kept. */
 interface ImportRepository {

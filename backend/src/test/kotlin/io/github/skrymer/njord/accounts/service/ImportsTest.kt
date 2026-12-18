@@ -1,5 +1,6 @@
 package io.github.skrymer.njord.accounts.service
 
+import io.github.skrymer.njord.accounts.domain.ImportFile
 import org.junit.jupiter.api.Test
 import java.time.Clock
 import kotlin.test.assertEquals

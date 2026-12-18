@@ -4,7 +4,7 @@ import io.github.skrymer.njord.accounts.domain.Account
 import io.github.skrymer.njord.accounts.domain.Import
 import io.github.skrymer.njord.accounts.domain.ImportStatus
 import io.github.skrymer.njord.accounts.domain.ImportedTransaction
-import io.github.skrymer.njord.accounts.service.ImportFile
+import io.github.skrymer.njord.accounts.domain.ImportFile
 import io.github.skrymer.njord.accounts.service.ImportRepository
 import io.github.skrymer.njord.jooq.tables.references.ACCOUNT
 import io.github.skrymer.njord.jooq.tables.references.IMPORT

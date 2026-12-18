@@ -2,8 +2,8 @@ package io.github.skrymer.njord.accounts.api
 
 import io.github.skrymer.njord.accounts.domain.Import
 import io.github.skrymer.njord.accounts.domain.NoSuchAccount
-import io.github.skrymer.njord.accounts.service.FileNameMissing
-import io.github.skrymer.njord.accounts.service.ImportFile
+import io.github.skrymer.njord.accounts.domain.FileNameMissing
+import io.github.skrymer.njord.accounts.domain.ImportFile
 import io.github.skrymer.njord.accounts.service.Imports
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
