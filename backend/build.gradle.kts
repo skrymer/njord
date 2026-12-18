@@ -36,7 +36,8 @@ repositories {
 // On the tests' classpaths, springdoc's swagger-annotations 3.0.0 and Spring AI's swagger-annotations-jakarta
 // 2.2.38 are one module, io.swagger.v3.oas.annotations, twice. 3.0.0 holds every class and annotation member
 // 2.2.38 does, so it serves both there; the app keeps Spring AI's, springdoc being on the tests' classpath alone.
-configurations.matching { it.name.startsWith("test") }.configureEach {
+// The two classpaths by name: an exclude on Spring Boot's testAndDevelopmentOnly would reach the app's classpath too.
+configurations.matching { it.name in setOf("testCompileClasspath", "testRuntimeClasspath") }.configureEach {
 	exclude(group = "io.swagger.core.v3", module = "swagger-annotations-jakarta")
 }
 

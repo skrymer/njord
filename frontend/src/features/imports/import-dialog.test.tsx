@@ -1,6 +1,6 @@
 import "../../../test/node-uploads"
 
-import { screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent, { type UserEvent } from "@testing-library/user-event"
 
 import { HttpResponse } from "msw"
@@ -51,6 +51,23 @@ describe("the import dialog", () => {
     expect(
       await within(dialog).findByRole("status", { name: "Imported" })
     ).toHaveTextContent("statement.csv: 3 rows added to Everyday")
+  })
+
+  it("keeps its form's submit to itself, so the browser never reloads the page", async () => {
+    // Given the dialog, open
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+    await user.click(screen.getByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+
+    // When its form is submitted
+    const form = within(dialog).getByRole<HTMLButtonElement>("button", {
+      name: "Import",
+    }).form!
+    const browserSubmits = fireEvent.submit(form)
+
+    // Then the browser was told not to submit it
+    expect(browserSubmits).toBe(false)
   })
 
   it("says 1 row, not 1 rows, when the backend adds one", async () => {

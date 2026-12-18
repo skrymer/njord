@@ -14,6 +14,9 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import reactor.core.publisher.Mono
 
 /**
@@ -21,6 +24,7 @@ import reactor.core.publisher.Mono
  * closing them, as a new API key does, takes whatever is left, never failing on one cleared midway,
  * and starts each close without awaiting it, so one that blocks or fails never holds the caller.
  */
+@ExtendWith(OutputCaptureExtension::class)
 class OpenSessionsTest {
     @Test
     fun `taking the sessions just after the collector clears the only one is never an error`() {
@@ -86,6 +90,26 @@ class OpenSessionsTest {
         }
         // Each was held throughout, so the collector never took one from the sessions
         Reference.reachabilityFence(listOf(stuck, failing, other))
+    }
+
+    @Test
+    fun `a session whose close fails is logged by its id, with why`(output: CapturedOutput) {
+        // Given a session whose close fails
+        val sessions = OpenSessions()
+        val failing = session { error("the session's close failed") }
+        sessions.add(failing)
+
+        // When the sessions are closed
+        sessions.closeAll()
+
+        // Then a warning names the session, with the failure as its cause
+        // (waited for by this session's id: another test's failing session can log after that test ends)
+        val warning = "MCP session ${failing.id} didn't close"
+        val started = TimeSource.Monotonic.markNow()
+        while (warning !in output.out && started.elapsedNow() < CLOSED_WITHIN) Thread.sleep(10)
+        assertThat(output.out.substringBefore(warning).substringAfterLast('\n')).contains("WARN")
+        assertThat(output.out.substringAfter(warning, missingDelimiterValue = ""))
+            .contains("the session's close failed")
     }
 
     /** A session the server might start, closing as [closes] says, else as the SDK does. */

@@ -1,5 +1,6 @@
 import userEvent from "@testing-library/user-event"
 import { screen } from "@testing-library/react"
+import { onTestFinished } from "vitest"
 
 import {
   DropdownMenu,
@@ -25,6 +26,37 @@ import { renderWithProviders } from "../../test/render"
 function theme() {
   return document.documentElement.classList.contains("dark") ? "dark" : "light"
 }
+
+describe("switching the theme", () => {
+  beforeEach(() => localStorage.setItem("theme", "light"))
+  afterEach(() => localStorage.clear())
+
+  it("holds the page's transitions while it switches, and lets them run again two frames later", async () => {
+    // Given the page in light, its animation frames held until the test runs them
+    const frames: FrameRequestCallback[] = []
+    const held = vi
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation((frame) => frames.push(frame))
+    onTestFinished(() => held.mockRestore())
+    const nextFrame = () => frames.splice(0).forEach((frame) => frame(0))
+    const user = userEvent.setup()
+    renderWithProviders(<p>Page</p>)
+    while (frames.length > 0) nextFrame()
+    const root = document.documentElement.classList
+
+    // When the user presses d, and the frames after it run
+    await user.keyboard("d")
+    const switching = [root.contains("theme-switching")]
+    nextFrame()
+    switching.push(root.contains("theme-switching"))
+    nextFrame()
+    switching.push(root.contains("theme-switching"))
+
+    // Then the page is dark, its transitions held through the first frame and released at the second
+    expect(theme()).toBe("dark")
+    expect(switching).toEqual([true, true, false])
+  })
+})
 
 describe("the D shortcut", () => {
   beforeEach(() => localStorage.setItem("theme", "light"))

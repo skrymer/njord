@@ -32,6 +32,24 @@ class CommBankImporterTest {
     }
 
     @Test
+    fun `blank lines, between rows or ending the file, are no rows`() {
+        // Given an export with a blank line between its rows, ending in a line break
+        val file = """
+            |"Transaction Date","Description","Amount","Balance"
+            |"03/12/2026","Salary Acme Pty","2500.00","3120.45"
+            |
+            |"01/12/2026","Coffee Corner","-4.5","620.45"
+            |
+        """.trimMargin().toByteArray()
+
+        // When the Importer reads it
+        val transactions = CommBankImporter().read(file)
+
+        // Then only its two rows come back
+        assertEquals(listOf("Salary Acme Pty", "Coffee Corner"), transactions.map { it.description })
+    }
+
+    @Test
     fun `a description outside ASCII reads as the UTF-8 the export is written in`() {
         // Given a row whose description has accented letters, written as UTF-8
         val file = """

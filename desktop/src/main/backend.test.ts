@@ -794,6 +794,29 @@ describe("how long the shell waits for health", () => {
     await Promise.all([expect(waited).resolves.toBeUndefined(), timersRun])
   })
 
+  it("counts its deadline from its own start, not from a business heard before it began", async () => {
+    // Given a backend last heard busy long before the wait, which refuses a few times, then is UP
+    vi.useFakeTimers()
+    const heard = Date.now() - 60_000
+    let refusals = 3
+    const fetch = (async () => {
+      if (refusals-- > 0) throw new Error("ECONNREFUSED")
+      return new Response(JSON.stringify({ status: "UP" }))
+    }) as unknown as typeof globalThis.fetch
+
+    // When the shell waits on it with a deadline longer than the refusals last
+    const waited = waitForHealth("http://x/", {
+      everyMs: 1,
+      timeoutMs: 10,
+      busy: () => ({ doing: null, lastAt: heard }),
+      fetch,
+    })
+    const timersRun = vi.runAllTimersAsync()
+
+    // Then it is taken healthy: the old business never moved the deadline back
+    await Promise.all([expect(waited).resolves.toBeUndefined(), timersRun])
+  })
+
   it("gives up on a backend last heard busy longer ago than the deadline, counting from then", async () => {
     // Given a backend refusing once, then heard busy as the next request starts, then quiet while it hangs past the deadline, never answering
     vi.useFakeTimers()
