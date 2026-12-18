@@ -26,7 +26,8 @@ import { createServer, type Server } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { appUnderTest, packageName } from "../scripts/packaged.ts"
-import { sandboxArgs, thisMachine } from "../scripts/sandbox.ts"
+import { launchSpec } from "../scripts/launch.ts"
+import { thisMachine } from "../scripts/sandbox.ts"
 import { BACKEND_PORT } from "../src/main/port.ts"
 import { bootJarIn } from "../src/main/settings.ts"
 
@@ -79,23 +80,24 @@ async function electronPath(): Promise<string> {
   return (await import("electron")).default as unknown as string
 }
 
-/** The executable, its arguments, and the environment it needs to run the app under test. */
+/** The executable, its arguments, and the environment it needs to run the app under test, as the verify engine starts it. */
 async function command(): Promise<{
   executable: string
   args: string[]
   env: Record<string, string>
 }> {
-  if (subject.packaged)
-    return {
-      executable: subject.executable,
-      args: sandboxArgs(thisMachine(subject.executable)),
-      env: {},
-    }
-  const executable = await electronPath()
+  const launch = launchSpec({
+    root,
+    packaged: subject.packaged,
+    platform: process.platform,
+    env: process.env,
+    electron: subject.packaged ? "" : await electronPath(),
+    machine: thisMachine,
+  })
   return {
-    executable,
-    args: [...sandboxArgs(thisMachine(executable)), root],
-    env: { DESKTOP_BACKEND: "spawn" },
+    executable: launch.executablePath,
+    args: launch.args,
+    env: launch.env,
   }
 }
 
@@ -195,10 +197,27 @@ const health = (page: Page) =>
     fetch("/api/actuator/health").then((response) => response.json())
   )
 
+/**
+ * Every Content Security Policy violation any window of [app] reports from now on, as Chromium logs it
+ * to the console: a <style> element or style attribute the shell's CSP blocks, say (skrymer-ai ADR 0041).
+ */
+function cspViolations(app: ElectronApplication): string[] {
+  const seen: string[] = []
+  const watch = (page: Page) =>
+    page.on("console", (message) => {
+      if (/Content Security Policy/i.test(message.text()))
+        seen.push(`${page.url()}: ${message.text()}`)
+    })
+  app.windows().forEach(watch)
+  app.on("window", watch)
+  return seen
+}
+
 test("the app starts its backend behind a splash, talks to it through app://, and stops it on quit", async () => {
   // Given a data folder of its own, and the app launched
   const dirs = folders()
   const app = await launch(dirs)
+  const violations = cspViolations(app)
   let pid: number | undefined
   try {
     // When the first window shows, and then the main one
@@ -211,6 +230,8 @@ test("the app starts its backend behind a splash, talks to it through app://, an
     await expect(
       page.getByRole("heading", { level: 1, name: "Imports" })
     ).toBeVisible()
+    // And nothing the windows did on the way violated the shell's Content Security Policy
+    expect(violations).toEqual([])
 
     // When the renderer calls the backend's health check through /api, and reads window.desktop
     const answer = await health(page)
@@ -426,6 +447,7 @@ test("Settings ▸ API key… shows a key once, scripts call the API with it alo
   // Given the app running, healthy, with no API key yet, launched from a terminal whose environment has the dev profile active
   const dirs = folders()
   const app = await launch(dirs, { SPRING_PROFILES_ACTIVE: "dev" })
+  const violations = cspViolations(app)
   let pid: number | undefined
   let quit = false
   try {
@@ -496,6 +518,8 @@ test("Settings ▸ API key… shows a key once, scripts call the API with it alo
     // Then the old key is refused, and the new one answered
     expect(await scriptStatus(key)).toBe(401)
     expect(await scriptStatus(regenerated)).toBe(200)
+    // And neither window violated the shell's Content Security Policy on the way
+    expect(violations).toEqual([])
 
     // When the main window is closed, the API key window still open
     const exited = new Promise((resolve) => app.process().once("exit", resolve))
