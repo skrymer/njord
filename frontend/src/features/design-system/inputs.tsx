@@ -209,7 +209,9 @@ function ChoiceMatrix() {
       wide
     >
       <StateMatrix
-        rows={["checkbox off", "checkbox on", "switch off", "switch on"] as const}
+        rows={
+          ["checkbox off", "checkbox on", "switch off", "switch on"] as const
+        }
         states={fieldStates}
         render={(row, state) => {
           const on = row.endsWith(" on")
