@@ -195,6 +195,40 @@ test("the app starts its backend behind a splash, talks to it through app://, an
   await expect.poll(() => alive(pid!), { timeout: 20_000 }).toBe(false)
 })
 
+test("the styles the SPA's components inject apply in the built app: the design page's chart colours and the import dialog's, with no policy violation", async ({
+  app,
+}) => {
+  // Given the app launched, its main window on the Imports screen
+  const violations = cspViolations(app)
+  const page = await mainWindow(app)
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Imports" })
+  ).toBeVisible()
+
+  // When the import dialog and its Account select open, and then the design page shows its charts
+  await page.getByRole("button", { name: "Import CSV" }).click()
+  await page
+    .getByRole("dialog", { name: "Import CSV" })
+    .getByRole("combobox", { name: "Account" })
+    .click()
+  await expect(page.getByRole("option", { name: "New account…" })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("Escape")
+  await page.goto("app://app/design")
+  const chart = page.locator("[data-chart]").first()
+  await expect(chart).toBeVisible()
+
+  // Then the chart has its colours, which its injected <style> defines, and no window reported a violation
+  await expect
+    .poll(() =>
+      chart.evaluate((element) =>
+        getComputedStyle(element).getPropertyValue("--color-in")
+      )
+    )
+    .not.toBe("")
+  expect(violations).toEqual([])
+})
+
 withHeldPort(
   "a port something else holds shows the failure window naming it, and Quit exits with no Java started",
   async ({ dirs, launch, heldPort: port }) => {

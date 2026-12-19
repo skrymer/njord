@@ -5,11 +5,13 @@ import { PAGE_CSP } from "./page.ts"
 import { APP_ORIGIN } from "./protocol.ts"
 
 /**
- * The built app's Content Security Policy: its own origin only, for scripts, styles and API calls
- * alike (https://www.electronjs.org/docs/latest/tutorial/security#7-define-a-content-security-policy).
+ * The built app's Content Security Policy: its own origin only, for scripts and API calls
+ * (https://www.electronjs.org/docs/latest/tutorial/security#7-define-a-content-security-policy).
+ * Styles may also be inline: the SPA's components inject `<style>` elements at runtime (a chart's
+ * colours, a dialog's scroll lock), whose content no build-time hash can cover.
  */
 export const CSP =
-  "default-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+  "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
 
 /**
  * The policy in dev, for the SPA from Vite's dev server: React's refresh preamble is an inline

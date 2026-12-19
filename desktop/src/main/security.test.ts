@@ -61,9 +61,13 @@ describe("the content security policy", () => {
     // When dev's is worked out for Vite's port
     const dev = devCsp("http://localhost:5173")
 
-    // Then both start from self, the built one never inline, and dev allows Vite's socket
-    expect(CSP).toMatch(/^default-src 'self'; connect-src 'self';/)
-    expect(CSP).not.toMatch(/unsafe/)
+    // Then both start from self, the built one inline for styles alone, and dev allows Vite's socket
+    expect(CSP).toMatch(
+      /^default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self';/
+    )
+    expect(CSP.replace("style-src 'self' 'unsafe-inline'", "")).not.toMatch(
+      /unsafe/
+    )
     expect(dev).toMatch(/connect-src 'self' ws:\/\/localhost:5173;/)
   })
 })
