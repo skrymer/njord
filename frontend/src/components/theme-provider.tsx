@@ -51,7 +51,12 @@ function disableTransitionsTemporarily() {
 }
 
 /** A field, an open menu or list (where a letter jumps to an item), or a dialog: d is theirs, not the shortcut's. */
-function takesTypedKeys(target: Element) {
+function takesTypedKeys(target: EventTarget | null) {
+  // A keystroke targets an element; a script can still send one to the document or the window.
+  if (!(target instanceof Element)) {
+    return false
+  }
+
   if (target instanceof HTMLElement && target.isContentEditable) {
     return true
   }
@@ -116,8 +121,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
         return
       }
 
-      // A keystroke always targets an element: the focused one, or the body.
-      if (takesTypedKeys(event.target as Element)) {
+      if (takesTypedKeys(event.target)) {
         return
       }
 

@@ -610,4 +610,19 @@ describe("the D shortcut", () => {
     // Then the page behind the dialog stays light
     expect(theme()).toBe("light")
   })
+
+  it("switches the theme for a d a script sends to the document", () => {
+    // Given the page in light
+    renderWithProviders(<p>Page</p>)
+
+    // When a script sends d to the document, which is not an element
+    act(() => {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "d", bubbles: true })
+      )
+    })
+
+    // Then the page switches to dark
+    expect(theme()).toBe("dark")
+  })
 })
