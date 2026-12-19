@@ -80,6 +80,97 @@ describe("the theme", () => {
     )
   })
 
+  it("leaves the theme alone when another window changes a theme in its session storage", () => {
+    // Given the page light, on a light OS
+    osIn("light")
+    localStorage.setItem("theme", "light")
+    renderWithProviders(<p>Page</p>)
+
+    // When another window's session storage sets theme to dark
+    fireEvent(
+      window,
+      new StorageEvent("storage", {
+        key: "theme",
+        oldValue: null,
+        newValue: "dark",
+        storageArea: sessionStorage,
+      })
+    )
+
+    // Then the page stays light
+    expect(shownTheme()).toBe("light")
+  })
+
+  it("leaves the theme alone when another window saves some other key", () => {
+    // Given light saved, on a dark OS
+    osIn("dark")
+    localStorage.setItem("theme", "light")
+    renderWithProviders(<p>Page</p>)
+
+    // When another window saves some other key
+    localStorage.setItem("sidebar", "open")
+    fireEvent(
+      window,
+      new StorageEvent("storage", {
+        key: "sidebar",
+        oldValue: null,
+        newValue: "open",
+        storageArea: localStorage,
+      })
+    )
+
+    // Then the page stays light
+    expect(shownTheme()).toBe("light")
+  })
+
+  it("follows the OS again when another window removes the saved theme", () => {
+    // Given light saved, on a dark OS
+    osIn("dark")
+    localStorage.setItem("theme", "light")
+    renderWithProviders(<p>Page</p>)
+
+    // When another window removes the saved theme
+    localStorage.removeItem("theme")
+    fireEvent(
+      window,
+      new StorageEvent("storage", {
+        key: "theme",
+        oldValue: "light",
+        newValue: null,
+        storageArea: localStorage,
+      })
+    )
+
+    // Then the page follows the OS, dark
+    expect(shownTheme()).toBe("dark")
+  })
+
+  it("stops answering d once the page closes", async () => {
+    // Given light saved, on a light OS, and the page closed
+    osIn("light")
+    localStorage.setItem("theme", "light")
+    const user = userEvent.setup()
+    renderWithProviders(<p>Page</p>).unmount()
+
+    // When the user presses d
+    await user.keyboard("d")
+
+    // Then light is still the saved theme
+    expect(localStorage.getItem("theme")).toBe("light")
+  })
+
+  it("opens on the OS theme when the saved theme is one it doesn't know", () => {
+    // Given an empty theme saved, on a dark OS
+    osIn("dark")
+    localStorage.setItem("theme", "")
+
+    // When the page opens
+    renderWithProviders(<p>Page</p>)
+
+    // Then it is dark
+    expect(shownTheme()).toBe("dark")
+  })
+
   it("tells a component the theme through useTheme, as it changes", async () => {
     // Given dark saved, on a light OS, and a component naming the theme
     osIn("light")
@@ -472,6 +563,28 @@ describe("the D shortcut", () => {
     await user.keyboard("d")
 
     // Then the page behind the dialog stays light
+    expect(theme()).toBe("light")
+  })
+
+  it("leaves the theme alone while the user types in an editable region", async () => {
+    // Given the page in light, and a plain-text editable region focused (jsdom computes no isContentEditable)
+    const user = userEvent.setup()
+    renderWithProviders(
+      <div
+        role="textbox"
+        aria-label="Note"
+        contentEditable="plaintext-only"
+        tabIndex={0}
+      />
+    )
+    const note = screen.getByRole("textbox", { name: "Note" })
+    Object.defineProperty(note, "isContentEditable", { value: true })
+    note.focus()
+
+    // When the user types d
+    await user.keyboard("d")
+
+    // Then the page stays light
     expect(theme()).toBe("light")
   })
 
