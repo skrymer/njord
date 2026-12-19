@@ -59,11 +59,11 @@ function disableTransitionsTemporarily() {
 
 /** A field, an open menu or list (where a letter jumps to an item), or a dialog: d is theirs, not the shortcut's. */
 function takesTypedKeys(target: EventTarget | null) {
-  if (!(target instanceof HTMLElement)) {
+  if (!(target instanceof Element)) {
     return false
   }
 
-  if (target.isContentEditable) {
+  if (target instanceof HTMLElement && target.isContentEditable) {
     return true
   }
 

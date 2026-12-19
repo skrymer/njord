@@ -474,4 +474,27 @@ describe("the D shortcut", () => {
     // Then the page behind the dialog stays light
     expect(theme()).toBe("light")
   })
+
+  it("leaves the theme alone while a chart in a dialog has focus", async () => {
+    // Given the page in light, and a dialog open with a focusable chart focused
+    const user = userEvent.setup()
+    renderWithProviders(
+      <Dialog defaultOpen>
+        <DialogContent showCloseButton={false}>
+          <DialogTitle>Spending by month</DialogTitle>
+          <DialogDescription>Each bar is one month.</DialogDescription>
+          <svg role="img" aria-label="Spending" tabIndex={0}>
+            <rect width="10" height="10" />
+          </svg>
+        </DialogContent>
+      </Dialog>
+    )
+    screen.getByRole("img", { name: "Spending" }).focus()
+
+    // When the user presses d
+    await user.keyboard("d")
+
+    // Then the page behind the dialog stays light
+    expect(theme()).toBe("light")
+  })
 })
