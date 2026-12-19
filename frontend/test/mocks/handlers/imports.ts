@@ -23,14 +23,14 @@ export const firstImport: Import = {
  */
 async function importOf(request: Request, accountId: string, id: number) {
   if (!/^\d+$/.test(accountId)) {
-    return HttpResponse.json({ message: "Bad request" }, { status: 400 })
+    return problem(400)
   }
   if (Number(accountId) !== everyday.id) {
     return problem(404, `No Account ${accountId}`)
   }
   const file = (await request.formData()).get("file")
   if (!(file instanceof File)) {
-    return HttpResponse.json({ message: "No file" }, { status: 400 })
+    return problem(400)
   }
   return {
     ...firstImport,

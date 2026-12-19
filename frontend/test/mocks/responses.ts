@@ -11,7 +11,11 @@ export function backendUnavailable() {
 /**
  * A refusal as the backend's ProblemDetail words it. The API schema declares no refusals, so no type
  * checks this body: it is the one place its shape, which the screen reads its reason from, is written.
+ * Without a detail it is a refusal Spring makes itself (a malformed id or body, a missing part),
+ * which carries none.
  */
-export function problem(status: number, detail: string) {
-  return HttpResponse.json({ status, detail }, { status })
+export function problem(status: number, detail?: string) {
+  return HttpResponse.json(detail ? { status, detail } : { status }, {
+    status,
+  })
 }

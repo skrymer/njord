@@ -1,5 +1,3 @@
-import { HttpResponse } from "msw"
-
 import type { Account } from "@/api/generated"
 import {
   handleCreateAccount,
@@ -23,7 +21,7 @@ export const everyday: Account = {
 async function accountOf(request: Request, id: number) {
   const account: Account = { id, ...(await request.json()) }
   if (account.institution !== "COMMBANK") {
-    return HttpResponse.json({ message: "Bad request" }, { status: 400 })
+    return problem(400)
   }
   if (!account.name.trim()) {
     return problem(400, "An Account needs a name")
