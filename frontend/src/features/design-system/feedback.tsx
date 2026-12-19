@@ -1,6 +1,13 @@
 import * as React from "react"
 import { toast } from "sonner"
-import { AlertTriangleIcon, CircleCheckIcon, OctagonXIcon } from "lucide-react"
+import {
+  AlertTriangleIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  OctagonXIcon,
+} from "lucide-react"
+
+import { LoadError } from "@/components/load-error"
 
 import {
   Alert,
@@ -51,6 +58,44 @@ function Alerts() {
             Line 14 has 3 columns; a CommBank CSV has 4. Nothing was imported.
           </AlertDescription>
         </Alert>
+      </div>
+    </Block>
+  )
+}
+
+function ErrorBanner() {
+  return (
+    <Block
+      title="Error banner"
+      use="A request that failed: one banner at the top of the dialog or screen, saying what failed, with Retry. The form stays below it. Elsewhere, such as the sidebar, only a mark."
+      wide
+    >
+      <div className="grid gap-3 lg:grid-cols-3">
+        <Card size="sm" className="lg:col-span-2">
+          <CardHeader>
+            <span className="text-section-title">Import CSV</span>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <LoadError
+              title="statement.csv wasn't imported"
+              onRetry={() => {}}
+            />
+            <div className="flex flex-col gap-2">
+              <span className="text-label">CommBank CSV file</span>
+              <Skeleton className="h-8 w-full" />
+            </div>
+            <div className="flex flex-col gap-2">
+              <span className="text-label">Account</span>
+              <Skeleton className="h-8 w-full" />
+            </div>
+          </CardContent>
+        </Card>
+        <Example caption="The sidebar's mark: the screen's banner carries the message and the retry.">
+          <span className="flex items-center gap-2 text-label text-muted-foreground">
+            Accounts
+            <CircleAlertIcon className="text-destructive" />
+          </span>
+        </Example>
       </div>
     </Block>
   )
@@ -156,6 +201,7 @@ export function Feedback() {
     >
       <BlockGrid>
         <Alerts />
+        <ErrorBanner />
         <Toasts />
         <Progressing />
         <Loading />

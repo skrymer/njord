@@ -33,6 +33,14 @@ repositories {
 	mavenCentral()
 }
 
+// On the tests' classpaths, springdoc's swagger-annotations 3.0.0 and Spring AI's swagger-annotations-jakarta
+// 2.2.38 are one module, io.swagger.v3.oas.annotations, twice. 3.0.0 holds every class and annotation member
+// 2.2.38 does, so it serves both there; the app keeps Spring AI's, springdoc being on the tests' classpath alone.
+// The two classpaths by name: an exclude on Spring Boot's testAndDevelopmentOnly would reach the app's classpath too.
+configurations.matching { it.name in setOf("testCompileClasspath", "testRuntimeClasspath") }.configureEach {
+	exclude(group = "io.swagger.core.v3", module = "swagger-annotations-jakarta")
+}
+
 dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
 	implementation("org.springframework.boot:spring-boot-starter-flyway")
@@ -48,6 +56,9 @@ dependencies {
 	testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-flyway-test")
 	testImplementation("com.lemonappdev:konsist:0.18.1")
+	// The API's OpenAPI description, which the tests serve and write to openapi.json: springdoc is a test
+	// dependency, so the app ships none of it.
+	testImplementation("org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.1")
 	testImplementation("org.springframework.boot:spring-boot-starter-jooq-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-security-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
@@ -68,6 +79,13 @@ kotlin {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+}
+
+// The API's OpenAPI description, which each test run writes to openapi.json from what the tests' backend serves at
+// /api/openapi: committed with the change, and the check and CI fail on a difference (skrymer-ai ADR 0040).
+tasks.test {
+	systemProperty("openapi.document", "openapi.json")
+	outputs.file("openapi.json")
 }
 
 // Without the time, build-info.properties changes only with the version, so an unchanged build stays up to date.
@@ -245,9 +263,20 @@ tasks.generateJooqClasses {
 	usingJavaConfig {
 		withName("org.jooq.codegen.KotlinGenerator")
 		generate.withKotlinNotNullRecordAttributes(true)
-		// The configuration hash covers the checkout's absolute paths and the codegen server's port, picked anew each
-		// run, so no regeneration would match the committed classes.
-		generate.withGeneratedAnnotationConfigurationHash(false)
+	}
+	// jOOQ's configuration hash covers the checkout's absolute paths and the codegen server's port, picked anew each
+	// run: each run drops it, so the classes change only with the migrations (skrymer-ai ADR 0030). The hash stays
+	// on, since jOOQ records the schema version only beside it.
+	val generated = jooqSources.asFile
+	doLast {
+		val hash = Regex(""",\n[ \t]*"configuration hash:[^"]*"(?=[,\n])""")
+		generated.walk().filter { it.isFile && it.extension == "kt" }.forEach { file ->
+			val text = file.readText()
+			val stable = text.replace(hash, "")
+			// A layout the pattern misses would bring the hash back silently, so it fails here instead.
+			if ("\"configuration hash:" in stable) throw GradleException("jOOQ's configuration hash is still in $file")
+			if (stable != text) file.writeText(stable)
+		}
 	}
 	val server = codegenPostgresql
 	doFirst {
@@ -367,7 +396,8 @@ tasks.bootRun {
 // each run on clusters in a folder of its own under build/test-data, named in app.data-dir. A folder an earlier run
 // left is deleted, once any server a killed run left there is stopped, unless a live run uses it: one whose server's
 // parent is a running Java, such as the IDE's, or one younger than a minute, whose server may not have started yet.
-tasks.test {
+// Every test task does so.
+tasks.withType<Test>().configureEach {
 	dependsOn(postgresqlBinaries, previousPostgresqlBinaries)
 	environment("APP_POSTGRES_BINARIES", postgresql.get().asFile.absolutePath)
 	environment("APP_POSTGRES_PREVIOUS_BINARIES", postgresqlPrevious.get().asFile.absolutePath)
@@ -406,4 +436,43 @@ dependencyManagement {
 	imports {
 		mavenBom("org.springframework.ai:spring-ai-bom:2.1.0")
 	}
+}
+
+// Mutation testing, scoped by core:mutation-test to the classes a branch changed (-PmutationTargets). A JavaExec
+// against pitest's own CLI, since its Gradle plugin lags Gradle. Its minions run the tests on the same binaries, on a
+// cluster folder of their own, one at a time, so no two share a database.
+val pitest: Configuration by configurations.creating
+dependencies {
+	pitest("org.pitest:pitest-command-line:1.30.2")
+	pitest("org.pitest:pitest-junit5-plugin:1.2.3")
+}
+
+tasks.register<JavaExec>("mutationTest") {
+	group = "verification"
+	dependsOn("testClasses", postgresqlBinaries, previousPostgresqlBinaries)
+	classpath = pitest
+	mainClass.set("org.pitest.mutationtest.commandline.MutationCoverageReport")
+	environment("APP_POSTGRES_BINARIES", postgresql.get().asFile.absolutePath)
+	environment("APP_POSTGRES_PREVIOUS_BINARIES", postgresqlPrevious.get().asFile.absolutePath)
+	val reportDir = layout.buildDirectory.dir("reports/pitest").get().asFile
+	val dataDir = layout.buildDirectory.dir("test-data/mutation-${System.currentTimeMillis()}").get().asFile
+	args(
+		"--reportDir", reportDir.absolutePath,
+		"--targetClasses", providers.gradleProperty("mutationTargets").getOrElse("io.github.skrymer.njord.*"),
+		"--targetTests", "io.github.skrymer.njord.*",
+		"--excludedGroups", "e2e",
+		"--excludedClasses", "io.github.skrymer.njord.*\$\$inlined\$*,io.github.skrymer.njord.jooq.*",
+		"--avoidCallsTo",
+		"kotlin.jvm.internal.Intrinsics,java.util.logging,org.apache.log4j,org.slf4j,org.apache.commons.logging",
+		"--sourceDirs", file("src/main/kotlin").absolutePath,
+		"--classPath", sourceSets["test"].runtimeClasspath.joinToString(","),
+		"--mutableCodePaths", layout.buildDirectory.dir("classes/kotlin/main").get().asFile.absolutePath,
+		"--outputFormats", "HTML,XML",
+		"--timestampedReports", "false",
+		"--threads", "1",
+		"--jvmArgs", "-Xmx1g,-Dapp.data-dir=${dataDir.absolutePath}",
+	)
+	if (providers.gradleProperty("mutationFullMatrix").isPresent) args("--fullMutationMatrix", "true")
+	maxHeapSize = "1g"
+	doFirst { dataDir.mkdirs() }
 }

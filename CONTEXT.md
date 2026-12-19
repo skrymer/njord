@@ -17,11 +17,14 @@ _Avoid_: Wallet
 
 **Import**:
 One run that brings a file or a sync window from an **Institution** into njord, committed whole or
-not at all.
+not at all. The user can undo a whole **Import**, never a single row: it removes the **Imported
+transactions** it added (not those an earlier **Import** brought in) and unpairs their **Transfers**.
 _Avoid_: Upload, sync job
 
 **Importer**:
-The adapter that reads one **Institution**'s format and yields **Imported transactions**.
+The adapter that reads one **Institution**'s format and yields **Imported transactions**. It
+refuses a whole file whose header isn't its format's or that has any row it can't read, naming
+the row, and imports none of it.
 _Avoid_: Parser, connector
 
 **Imported transaction**:
@@ -30,28 +33,46 @@ change.
 _Avoid_: Entry, record, line
 
 **Fingerprint**:
-The identity of an **Imported transaction** across **Imports**: its fields plus its occurrence
-among identical rows in the same file or sync window.
+The identity of an **Imported transaction** across **Imports**: its **Account**, date, description
+and amount, plus its occurrence among identical rows in the same file or sync window. A running
+balance is never part of it, since it changes with the order the **Institution** lists a day's rows
+in.
 _Avoid_: Hash, dedup key
 
 **Transfer**:
-A pair of **Imported transactions** moving money between two of the user's own **Accounts**.
+A pair of **Imported transactions** moving money between two of the user's own **Accounts**, at any
+**Institution**. Two pair on their own when they have the same amount, opposite signs and dates
+within 5 days, and no other candidate matches; otherwise the user pairs them, and can unpair any.
+One with no partner yet counts as money in or out until its partner is imported.
 _Avoid_: Internal payment
+
+**Opening balance**:
+What an **Account** held just before its oldest **Imported transaction**: that transaction's
+reported balance less its amount. It moves back when an older file is imported.
 
 **Flagged import**:
 An **Import** whose reconciliation against the **Institution**'s reported balance or holdings did
-not match.
+not match: for a bank file, the **Account**'s **Opening balance** plus every amount up to the
+file's newest transaction isn't the balance the **Institution** reported there. A file imported to
+the wrong **Account**, or a gap in the history, shows up this way.
 
 ### Budgeting
 
 **Category**:
 What an **Imported transaction** was for, such as groceries or rent; each has exactly one, a
-changeable assignment Budgeting owns.
+changeable assignment Budgeting owns. A **Categorisation rule** gives it on import, or it gets
+Uncategorised; pairing into a **Transfer** neither gives nor takes one.
 _Avoid_: Tag, label
 
 **Categorisation rule**:
 A user-defined match that gives an **Imported transaction** its **Category**.
 _Avoid_: Filter, auto-tag
+
+**Money in** / **Money out**:
+A **Period**'s cash flow across all the user's **Accounts**: the sum of its positive, and of its
+negative, **Imported transactions** by transaction date, leaving out paired **Transfers**. A refund
+is money in. A **Category**'s total is net instead, so a refund reduces it.
+_Avoid_: Income, spending (for the totals)
 
 **Budget**:
 The amount the user plans to spend in a **Category** over a **Period**.
@@ -76,7 +97,8 @@ What the user paid for a **Holding**, derived from its **Trades**.
 
 - An **Institution** has one or more **Accounts**; an **Account** has many **Imported transactions**
 - An **Import** comes from one **Importer** and adds **Imported transactions** to one or more **Accounts**
-- An **Imported transaction** has exactly one **Category**, which the user can change; a **Transfer** counts as neither income nor spending
+- A file **Import** adds to the one **Account** the user picks for it, since a bank's file doesn't say which **Account** it is
+- An **Imported transaction** has exactly one **Category**, which the user can change; a **Transfer** counts as neither income nor spending: while paired, its transactions keep their **Category** but count in no in/out or **Category** total, and count again under it if unpaired
 - A **Holding**'s quantity and **Cost basis** derive from its **Trades**
 
 ## Example dialogue

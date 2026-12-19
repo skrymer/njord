@@ -1,26 +1,113 @@
-import { screen } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 
+import { handleListAccounts } from "@/api/generated/msw.gen"
+
+import { server } from "../test/mocks/node"
+import { backendUnavailable } from "../test/mocks/responses"
 import { renderWithProviders } from "../test/render"
 import { App } from "./App"
 
-it("opens on the design page at /, its only screen so far", async () => {
-  // Given the app opened at /, as the shell loads it
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null)
+it("opens on the workspace: a sidebar with the screens and the user's Accounts", async () => {
+  // Given the app opened at /, as the shell loads it, for a user with an Everyday Account
   window.history.pushState({}, "", "/")
   // When it renders
   renderWithProviders(<App />)
-  // Then the scaffold's greeting is gone, and the design page is shown
+  // Then the sidebar holds Money in & out (not built yet, so not a link) and links Imports, and
+  // lists the Accounts
+  const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
   expect(
-    screen.queryByRole("heading", { name: "Project ready!" })
-  ).not.toBeInTheDocument()
+    within(sidebar).getByRole("button", { name: "Money in & out" })
+  ).toBeDisabled()
+  expect(within(sidebar).getByRole("link", { name: "Imports" })).toBeVisible()
+  expect(await within(sidebar).findByText("Everyday")).toBeVisible()
+})
+
+it("lists no Account in the sidebar while the Accounts can't load", async () => {
+  // Given the Accounts won't load
+  server.use(handleListAccounts(() => backendUnavailable()))
+  window.history.pushState({}, "", "/imports")
+
+  // When the app opens
+  renderWithProviders(<App />)
+
+  // Then the sidebar holds the screens and no Account
+  const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
   expect(
-    await screen.findByRole(
-      "heading",
-      { level: 1, name: "njord design system" },
-      { timeout: 10_000 }
-    )
+    within(sidebar)
+      .getAllByRole("button")
+      .map((button) => button.textContent)
+  ).toEqual(["Money in & out"])
+})
+
+it("says on the Imports screen that the Accounts couldn't load, and lists them once a retry succeeds", async () => {
+  // Given a backend that fails the first read of the Accounts and answers the next
+  let reads = 0
+  server.use(
+    handleListAccounts(() => (reads++ === 0 ? backendUnavailable() : undefined))
+  )
+  window.history.pushState({}, "", "/imports")
+  const user = userEvent.setup()
+
+  // When the app opens
+  renderWithProviders(<App />)
+
+  // Then the screen says the Accounts couldn't load
+  await waitFor(() =>
+    expect(
+      screen.queryAllByRole("alert").map((alert) => alert.textContent)
+    ).toEqual([expect.stringContaining("The Accounts couldn't load")])
+  )
+
+  // And a retry lists them in the sidebar
+  await user.click(screen.getByRole("button", { name: "Retry" }))
+  const sidebar = screen.getByRole("navigation", { name: "Workspace" })
+  expect(await within(sidebar).findByText("Everyday")).toBeVisible()
+})
+
+it("marks the sidebar's Accounts heading while the Accounts can't load", async () => {
+  // Given the Accounts won't load
+  server.use(handleListAccounts(() => backendUnavailable()))
+  window.history.pushState({}, "", "/imports")
+
+  // When the app opens
+  renderWithProviders(<App />)
+
+  // Then, once the screen says so, the sidebar's Accounts heading carries a mark saying they
+  // couldn't load
+  await screen.findByRole("alert", { name: "The Accounts couldn't load" })
+  const sidebar = screen.getByRole("navigation", { name: "Workspace" })
+  expect(
+    within(sidebar)
+      .queryAllByRole("img")
+      .map((mark) => mark.getAttribute("aria-label"))
+  ).toEqual(["The Accounts couldn't load"])
+})
+
+it("marks nothing on the sidebar's Accounts heading once the Accounts load", async () => {
+  // Given the user's Accounts, which load
+  window.history.pushState({}, "", "/imports")
+
+  // When the app opens and lists them
+  renderWithProviders(<App />)
+  const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
+  await within(sidebar).findByText("Everyday")
+
+  // Then the Accounts heading carries no mark
+  expect(within(sidebar).queryAllByRole("img")).toEqual([])
+})
+
+it("opens on the Imports screen until Money in & out is built", async () => {
+  // Given the app opened at /
+  window.history.pushState({}, "", "/")
+  // When it renders
+  renderWithProviders(<App />)
+  // Then the Imports screen is shown, at /imports
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Imports" })
   ).toBeVisible()
-}, 15_000)
+  expect(window.location.pathname).toBe("/imports")
+})
 
 it("shows the design system at /design, section by section", async () => {
   // Given the app opened at /design, and jsdom's missing 2D canvas quietened for the contrast

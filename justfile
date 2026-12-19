@@ -34,6 +34,8 @@ check:
     cd backend && ./gradlew generateJooqClasses
     cd backend && sh -c 'git diff --exit-code -- "$0" && test -z "$(git status --porcelain -- "$0")"' src/generated/jooq
     cd backend && ./gradlew build
+    cd frontend && pnpm generate:api
+    cd frontend && sh -c 'git diff --exit-code -- "$0" && test -z "$(git status --porcelain -- "$0")"' src/api/generated
     cd frontend && pnpm lint
     cd frontend && pnpm build
     cd frontend && pnpm test

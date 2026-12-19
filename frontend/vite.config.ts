@@ -3,6 +3,10 @@ import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vitest/config"
 
+// One zone for every test run, the user's, so a time the screen shows in local time reads the same on any machine.
+// Set on the process that loads this config, so every runner's workers inherit it, Stryker's included.
+process.env.TZ = "Australia/Sydney"
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],

@@ -503,9 +503,14 @@ async function start(signal: AbortSignal): Promise<Running> {
       // says so, and the wait outlasts it while the backend's heartbeats say it runs (skrymer-ai ADR 0038).
       busy: () => {
         const major = upgrade.upgradingTo()
-        return major === null
-          ? null
-          : `Upgrading your data to PostgreSQL ${major}…`
+        // An upgrade begun and ended within one health request still holds the deadline off, by when it was last heard.
+        return {
+          doing:
+            major === null
+              ? null
+              : `Upgrading your data to PostgreSQL ${major}…`,
+          lastAt: upgrade.lastHeard(),
+        }
       },
       onBusy: (doing) => {
         if (doing) say(doing)

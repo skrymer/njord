@@ -14,10 +14,11 @@ describe("a screen that fails to load", () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it("says so and offers a reload instead of a blank window", async () => {
-    // Given the screen at / whose file won't load
+    // Given the design page, whose file won't load
     vi.spyOn(console, "error").mockImplementation(() => {})
+    window.history.pushState({}, "", "/design")
 
-    // When the app opens
+    // When the app opens on it
     renderWithProviders(<App />)
 
     // Then it says the screen couldn't load, with a way to try again
@@ -33,6 +34,7 @@ describe("a screen that fails to load", () => {
     // Given the load-error screen, with the window's reload stubbed (jsdom implements none)
     vi.spyOn(console, "error").mockImplementation(() => {})
     const reload = vi.fn()
+    window.history.pushState({}, "", "/design")
     vi.stubGlobal("location", { ...window.location, reload })
     const user = userEvent.setup()
     renderWithProviders(<App />)

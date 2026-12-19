@@ -1,5 +1,6 @@
 import "@testing-library/jest-dom/vitest"
 import { cleanup } from "@testing-library/react"
+import { client } from "@/api/generated/client.gen"
 import { server } from "./mocks/node"
 
 // Browser APIs jsdom lacks, which the sidebar (matchMedia), Radix and Recharts (ResizeObserver) and Radix Select (scrollIntoView) read.
@@ -22,6 +23,11 @@ globalThis.ResizeObserver ??= class {
 }
 // Radix Select scrolls its highlighted option into view; jsdom lays nothing out.
 Element.prototype.scrollIntoView ??= () => {}
+// Radix Select captures the pointer when its trigger is pressed; jsdom implements no pointer capture.
+Element.prototype.hasPointerCapture ??= () => false
+Element.prototype.releasePointerCapture ??= () => {}
+// The client calls /api relative to the page, which a Request outside a browser cannot resolve.
+client.setConfig({ baseUrl: window.location.origin })
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }))
 afterEach(() => {

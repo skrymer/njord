@@ -5,12 +5,20 @@
 package io.github.skrymer.njord.jooq.keys
 
 
+import io.github.skrymer.njord.jooq.tables.Account
 import io.github.skrymer.njord.jooq.tables.ApiKey
+import io.github.skrymer.njord.jooq.tables.Import
+import io.github.skrymer.njord.jooq.tables.ImportedTransaction
+import io.github.skrymer.njord.jooq.tables.records.AccountRecord
 import io.github.skrymer.njord.jooq.tables.records.ApiKeyRecord
+import io.github.skrymer.njord.jooq.tables.records.ImportRecord
+import io.github.skrymer.njord.jooq.tables.records.ImportedTransactionRecord
 
+import org.jooq.ForeignKey
 import org.jooq.UniqueKey
 import org.jooq.impl.DSL
 import org.jooq.impl.Internal
+import org.jooq.impl.QOM.ForeignKeyRule
 
 
 
@@ -18,4 +26,15 @@ import org.jooq.impl.Internal
 // UNIQUE and PRIMARY KEY definitions
 // -------------------------------------------------------------------------
 
+val ACCOUNT_PKEY: UniqueKey<AccountRecord> = Internal.createUniqueKey(Account.ACCOUNT, DSL.name("account_pkey"), arrayOf(Account.ACCOUNT.ID), true)
 val API_KEY_PKEY: UniqueKey<ApiKeyRecord> = Internal.createUniqueKey(ApiKey.API_KEY, DSL.name("api_key_pkey"), arrayOf(ApiKey.API_KEY.ID), true)
+val IMPORT_PKEY: UniqueKey<ImportRecord> = Internal.createUniqueKey(Import.IMPORT, DSL.name("import_pkey"), arrayOf(Import.IMPORT.ID), true)
+val IMPORTED_TRANSACTION_PKEY: UniqueKey<ImportedTransactionRecord> = Internal.createUniqueKey(ImportedTransaction.IMPORTED_TRANSACTION, DSL.name("imported_transaction_pkey"), arrayOf(ImportedTransaction.IMPORTED_TRANSACTION.ID), true)
+
+// -------------------------------------------------------------------------
+// FOREIGN KEY definitions
+// -------------------------------------------------------------------------
+
+val IMPORT__IMPORT_ACCOUNT_ID_FKEY: ForeignKey<ImportRecord, AccountRecord> = Internal.createForeignKey(Import.IMPORT, DSL.name("import_account_id_fkey"), arrayOf(Import.IMPORT.ACCOUNT_ID), io.github.skrymer.njord.jooq.keys.ACCOUNT_PKEY, arrayOf(Account.ACCOUNT.ID), true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION)
+val IMPORTED_TRANSACTION__IMPORTED_TRANSACTION_ACCOUNT_ID_FKEY: ForeignKey<ImportedTransactionRecord, AccountRecord> = Internal.createForeignKey(ImportedTransaction.IMPORTED_TRANSACTION, DSL.name("imported_transaction_account_id_fkey"), arrayOf(ImportedTransaction.IMPORTED_TRANSACTION.ACCOUNT_ID), io.github.skrymer.njord.jooq.keys.ACCOUNT_PKEY, arrayOf(Account.ACCOUNT.ID), true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION)
+val IMPORTED_TRANSACTION__IMPORTED_TRANSACTION_IMPORT_ID_FKEY: ForeignKey<ImportedTransactionRecord, ImportRecord> = Internal.createForeignKey(ImportedTransaction.IMPORTED_TRANSACTION, DSL.name("imported_transaction_import_id_fkey"), arrayOf(ImportedTransaction.IMPORTED_TRANSACTION.IMPORT_ID), io.github.skrymer.njord.jooq.keys.IMPORT_PKEY, arrayOf(Import.IMPORT.ID), true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION)
