@@ -7,5 +7,6 @@
   "database": "embedded-postgres",
   "port": "47508",
   "mcp": "yes",
-  "github": "no"
+  "github": "no",
+  "release": "v0.5.0"
 }
