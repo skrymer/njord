@@ -6,7 +6,7 @@ Electron around the React SPA in `../frontend`, with the Spring Boot backend in 
 
 - `just up` runs the SPA's Vite dev server, the backend under bootRun, and this shell attached to both.
 - `just desktop-built` builds and packages every part, then runs the packaged app as it ships: the shell spawns the backend on the bundled runtime and stops it on quit.
-- `pnpm test` runs the unit tests; `pnpm test:e2e` packages the app and drives it with Playwright, under `xvfb-run` on a Linux machine with no display.
+- `pnpm test` runs the unit tests; `pnpm test:e2e` packages the app and drives it with Playwright, under `xvfb-run` on a Linux machine with no display. `e2e/app.spec.ts` tests what every app keeps, whatever its screens and endpoints: the shell, the backend it runs, the API key, backup and restore. `e2e/greeting.spec.ts` is the starter example's own test, of the greeting endpoint and its MCP tool (the starter screen is already replaced), and goes when the example is removed.
 - `DESKTOP_E2E_EXECUTABLE=<executable> pnpm test:e2e` drives another packaged app, such as an installed one, as it is: nothing is built, a link to the executable is followed to find its resources, and no test changes the app's files, so a read-only install works. The crash test runs on a copy of the backend in its own temporary folder.
 - `pnpm package` packages the app into `dist/linux-unpacked`, then builds the AppImage and the deb from it in `dist/` (see below). `--dir` stops at the packed app; `--prepackaged` builds the installers alone, from the app `pnpm test:e2e` packed.
 - `pnpm smoke` drives the end-to-end tests against the AppImage, extracted, and the deb: installed on CI, where sudo asks no password, else extracted. Its arguments go to Playwright, such as `--grep`.
@@ -110,7 +110,7 @@ claude mcp remove <name>
 claude mcp add --transport http <name> http://127.0.0.1:<port>/mcp --header "Authorization: Bearer <new key>"
 ```
 
-The example tool, `greet`, calls the same service as `GET /api/greetings` (`backend/src/main/kotlin/<package>/greeting/`). A new tool is an `@McpTool` method on a component beside the REST controllers, calling the same service, never a second way into the domain. There is no stdio server: an agent would start a second backend, and two backends would open the same data.
+The example tool, `greet`, calls the same service as `GET /api/greetings` (`backend/src/main/kotlin/<package>/greeting/`); `e2e/greeting.spec.ts` calls it as an agent does, with the MCP client in `e2e/support/mcp.ts`, while `e2e/app.spec.ts` checks only what any app's MCP keeps: the key opens a session and lists the tools. A new tool is an `@McpTool` method on a component beside the REST controllers, calling the same service, never a second way into the domain. There is no stdio server: an agent would start a second backend, and two backends would open the same data.
 
 ## Backing up and restoring
 
@@ -151,6 +151,7 @@ The backend is built, run and tested on x86_64 Linux alone: the binaries are bui
 ## When something goes wrong
 
 A splash shows until the backend is healthy. If it can't start (its port is taken, Java or its jar is missing, its database can't start, its data can't be upgraded or is a newer major version's, it exits, or it isn't healthy within two minutes) or it stops later, the shell shows its failure window: the reason, what to do about it, the backend's last log lines, the full log's path, and Restart and Quit. Restart starts the backend again behind the splash; nothing restarts on its own.
+
 The backend's output goes to `backend.log`, and the shell's own events to `desktop.log`, both in the log folder above. Each file is moved aside once it reaches 5 MB, as `.1` and `.2`, so three of each are kept. Writes are held for at most 250 ms and flushed when the shell quits or crashes. In attach mode the backend's output stays in the `just up` terminal, and the failure window says so.
 
 The failure page runs no script. Its preload wires the two buttons to two IPC messages, and the main process acts on one only when it comes from the failure window, at its own `app://failure` origin. The API key window is built the same way, at `app://api-key`.
