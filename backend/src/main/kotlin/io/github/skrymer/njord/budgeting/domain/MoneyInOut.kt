@@ -6,6 +6,11 @@ import java.time.YearMonth
 
 /** A month's Money in (zero or more) and Money out (zero or less). */
 data class MonthInOut(val month: YearMonth, val moneyIn: Cents, val moneyOut: Cents) {
+    init {
+        require(moneyIn.value >= 0) { "Money in is zero or more, not ${moneyIn.value}" }
+        require(moneyOut.value <= 0) { "Money out is zero or less, not ${moneyOut.value}" }
+    }
+
     val net: Cents get() = Cents(moneyIn.value + moneyOut.value)
 }
 

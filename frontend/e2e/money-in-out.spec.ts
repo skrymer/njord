@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test"
 
+import { handleMoneyInOut } from "@/api/generated/msw.gen"
+
 import { moneyThatGrowsOnImport } from "../test/mocks/handlers/money-in-out"
 import { expect, test } from "./support/network"
 
@@ -34,6 +36,58 @@ test("the chart's 12 months end with the user's local month, not UTC's", async (
   await expect(
     page.getByRole("region", { name: "December 2026" })
   ).toBeVisible()
+})
+
+test("a screen left open past midnight into a new month moves on to it", async ({
+  page,
+}) => {
+  // Given the screen open at 23:59 on 31 December 2026 in Sydney
+  await page.clock.install({ time: new Date("2026-12-31T12:59:00Z") })
+  await page.goto("/")
+  const month = page.getByRole("combobox", { name: "Month" })
+  await expect(month).toHaveText("December 2026")
+
+  // When two minutes pass, into 1 January 2027
+  await page.clock.runFor(120_000)
+
+  // Then the screen shows January 2027, the 12 months' last
+  await expect(month).toHaveText("January 2027")
+})
+
+test("the last day's months stay on screen while the new day's load", async ({
+  page,
+  network,
+}) => {
+  // Given the screen open at 23:59 on 31 December 2026 in Sydney, and a backend that holds the
+  // new day's months until let go
+  let asked!: () => void
+  const askedForNewDay = new Promise<void>((resolve) => (asked = resolve))
+  let letGo!: () => void
+  const held = new Promise<void>((resolve) => (letGo = resolve))
+  network.use(
+    handleMoneyInOut(async ({ request }) => {
+      if (new URL(request.url).searchParams.get("today") !== "2027-01-01")
+        return undefined // on to the baseline
+      asked()
+      await held
+      return undefined
+    })
+  )
+  await page.clock.install({ time: new Date("2026-12-31T12:59:00Z") })
+  await page.goto("/")
+  const december = page.getByRole("region", { name: "December 2026" })
+  await expect(december).toBeVisible()
+
+  // When midnight passes, and the new day's months are on their way
+  await page.clock.runFor(120_000)
+  await askedForNewDay
+
+  // Then December stays on screen until they come
+  await expect(december).toBeVisible()
+  letGo()
+  await expect(page.getByRole("combobox", { name: "Month" })).toHaveText(
+    "January 2027"
+  )
 })
 
 /** The fill opacity one of a month's columns is drawn at. */

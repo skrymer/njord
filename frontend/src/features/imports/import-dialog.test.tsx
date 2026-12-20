@@ -483,7 +483,7 @@ describe("the import dialog", () => {
     ).toEqual(["New account…"])
   })
 
-  it("leaves the Accounts as they were once a file is imported", async () => {
+  it("reads everything again once a file is imported, the Accounts included", async () => {
     // Given the app on the Imports screen, and a backend whose Accounts hold Savings too once a
     // file is imported
     let imported = false
@@ -516,8 +516,8 @@ describe("the import dialog", () => {
     await user.keyboard("{Escape}")
     await screen.findByRole("cell", { name: "statement.csv" })
 
-    // Then the sidebar's Accounts weren't read again
-    expect(within(sidebar).queryByText("Savings")).not.toBeInTheDocument()
+    // Then the sidebar's Accounts were read again too
+    expect(await within(sidebar).findByText("Savings")).toBeVisible()
   })
 
   it("lists the new Import first on the Imports screen once the dialog closes", async () => {

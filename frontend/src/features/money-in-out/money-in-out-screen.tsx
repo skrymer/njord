@@ -1,6 +1,6 @@
-import { useState } from "react"
-import { useQuery } from "@tanstack/react-query"
-import { format, parseISO } from "date-fns"
+import { useEffect, useState } from "react"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import { format, parseISO, startOfTomorrow } from "date-fns"
 
 import type { MonthInOutResponse } from "@/api/generated"
 import {
@@ -155,14 +155,31 @@ function MonthTransactions({ month }: { month: string }) {
   )
 }
 
+/** The user's local day as `yyyy-MM-dd`, read again at each local midnight, so a screen left open moves on. */
+function useToday() {
+  const [today, setToday] = useState(() => format(new Date(), "yyyy-MM-dd"))
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setToday(format(new Date(), "yyyy-MM-dd")),
+      startOfTomorrow().getTime() - Date.now()
+    )
+    return () => clearTimeout(timer)
+  }, [today])
+  return today
+}
+
 /** The Money in & out screen: the last 12 months, ending with the user's current month. */
 export function MoneyInOutScreen() {
-  const today = format(new Date(), "yyyy-MM-dd")
+  const today = useToday()
   const {
     data: months = [],
     isError,
     refetch,
-  } = useQuery(moneyInOutOptions({ query: { today } }))
+  } = useQuery({
+    ...moneyInOutOptions({ query: { today } }),
+    // The last day's months stay on screen while the new day's load.
+    placeholderData: keepPreviousData,
+  })
   const [chosen, setChosen] = useState<string>()
   // The current month until the user picks another.
   const selected = months.find((m) => m.month === chosen) ?? months.at(-1)

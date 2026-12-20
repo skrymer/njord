@@ -21,9 +21,6 @@ import {
   importFileMutation,
   listAccountsOptions,
   listAccountsQueryKey,
-  listImportsQueryKey,
-  moneyInOutQueryKey,
-  monthTransactionsQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen"
 import { LoadError } from "@/components/load-error"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -49,18 +46,6 @@ import {
 
 /** The one Institution an Account can be at, which the New account form shows and creates the Account at. */
 const INSTITUTION: Account["institution"] = "COMMBANK"
-
-/**
- * The ids of the queries an Import changes: the Imports and every read of transactions, whatever
- * its parameters, and nothing else. The placeholders only satisfy the generated key's type.
- */
-const CHANGED_BY_IMPORT = new Set<string>(
-  [
-    listImportsQueryKey(),
-    moneyInOutQueryKey({ query: { today: "" } }),
-    monthTransactionsQueryKey({ query: { month: "" } }),
-  ].map(([key]) => key._id)
-)
 
 /** A file the backend refused: an outcome, not a failed request, so it says why rather than offering a Retry. */
 function RefusedOutcome({
@@ -282,11 +267,8 @@ function ImportForm() {
   const queryClient = useQueryClient()
   const importFile = useDialogMutation({
     ...importFileMutation(),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        predicate: ({ queryKey }) =>
-          CHANGED_BY_IMPORT.has((queryKey[0] as { _id?: string })._id ?? ""),
-      }),
+    // Every query: an Import changes every read of transactions, whichever feature it is in.
+    onSuccess: () => queryClient.invalidateQueries(),
   })
   const [created, setCreated] = useState<Account[]>([])
   // Whether a create's success may choose its Account: not once the user has used the select since

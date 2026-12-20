@@ -15,7 +15,7 @@ import java.time.YearMonth
 class MoneyInOutService(private val transactions: ImportedTransactions) {
     /** The 12 months ending with the client's [today], oldest first. */
     fun endingWith(today: LocalDate): List<MonthInOut> {
-        val months = Months.endingWith(today, MONTHS_SHOWN)
+        val months = Months.endingWith(today, Months.SHOWN)
         val dated = transactions.dated(months.first().atDay(1), months.last().atEndOfMonth())
         return MoneyInOut.per(months, dated.map { it.transaction })
     }
@@ -23,8 +23,4 @@ class MoneyInOutService(private val transactions: ImportedTransactions) {
     /** Every Account's transactions in [month]; none has a Category but Uncategorised yet. */
     fun transactionsIn(month: YearMonth): List<MonthTransaction> =
         transactions.dated(month.atDay(1), month.atEndOfMonth()).map { MonthTransaction(it, Category.UNCATEGORISED) }
-
-    private companion object {
-        const val MONTHS_SHOWN = 12
-    }
 }

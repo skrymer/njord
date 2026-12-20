@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 /** Money in and Money out per month: the sums of a month's positive, and of its negative, Imported transactions. */
 class MoneyInOutTest {
@@ -70,6 +71,26 @@ class MoneyInOutTest {
         // When its Net is read
         // Then it is 376.55
         assertEquals(Cents(37_655), month.net)
+    }
+
+    @Test
+    fun `a month's Money in is never below zero`() {
+        // Given a December whose Money in would be one cent below zero
+        val december = YearMonth.of(2026, 12)
+
+        // When it is made
+        // Then it is refused
+        assertFailsWith<IllegalArgumentException> { MonthInOut(december, moneyIn = Cents(-1), moneyOut = Cents(0)) }
+    }
+
+    @Test
+    fun `a month's Money out is never above zero`() {
+        // Given a December whose Money out would be one cent above zero
+        val december = YearMonth.of(2026, 12)
+
+        // When it is made
+        // Then it is refused
+        assertFailsWith<IllegalArgumentException> { MonthInOut(december, moneyIn = Cents(0), moneyOut = Cents(1)) }
     }
 
     private fun transaction(date: LocalDate, description: String, cents: Long) =

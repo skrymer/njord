@@ -34,12 +34,17 @@ class MoneyInOutController(private val moneyInOut: MoneyInOutService) {
     @GetMapping
     fun moneyInOut(
         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) today: LocalDate,
-    ): List<MonthInOutResponse> = moneyInOut.endingWith(today).map(::MonthInOutResponse)
+    ): List<MonthInOutResponse> {
+        if (today.year !in YEARS) throw OutsideForm("today must be a date as $DATE, not '$today'")
+        return moneyInOut.endingWith(today).map(::MonthInOutResponse)
+    }
 
     /** Every Account's transactions in [month], sent as `yyyy-MM`. */
     @GetMapping("/transactions")
-    fun monthTransactions(@RequestParam month: YearMonth): List<MonthTransactionResponse> =
-        moneyInOut.transactionsIn(month).map(::MonthTransactionResponse)
+    fun monthTransactions(@RequestParam month: YearMonth): List<MonthTransactionResponse> {
+        if (month.year !in YEARS) throw OutsideForm("month must be a month as $MONTH, not '$month'")
+        return moneyInOut.transactionsIn(month).map(::MonthTransactionResponse)
+    }
 
     /** Refuses a `today` or `month` that doesn't parse, naming the form it takes. */
     @ExceptionHandler
@@ -56,11 +61,20 @@ class MoneyInOutController(private val moneyInOut: MoneyInOutService) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "${error.parameterName} is required, as $form")
     }
 
+    /** Refuses a `today` or `month` that parses but whose year `yyyy` can't hold. */
+    @ExceptionHandler
+    fun outsideForm(error: OutsideForm): ProblemDetail =
+        ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, error.message)
+
     private fun isMonth(type: Class<*>?) = type == YearMonth::class.java
+
+    /** A parameter that parsed but is outside the form it is sent in. */
+    class OutsideForm(override val message: String) : RuntimeException(message)
 
     private companion object {
         const val DATE = "yyyy-MM-dd"
         const val MONTH = "yyyy-MM"
+        val YEARS = 1..9999
     }
 }
 

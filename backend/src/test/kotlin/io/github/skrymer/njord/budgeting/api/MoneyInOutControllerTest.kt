@@ -135,6 +135,19 @@ class MoneyInOutControllerTest {
     }
 
     @Test
+    fun `a day whose year has more than four digits is refused, since yyyy can't hold it`() {
+        // Given a client day that parses as a date, but far before year 1
+        // When the summary is asked for with it
+        val result = mvc.get().uri("/api/money-in-out?today=-999999999-01-01").with(localCaller()).exchange()
+
+        // Then it is refused, saying what was wrong
+        assertThat(result).hasStatus(400)
+        assertThat(result).bodyJson().isLenientlyEqualTo(
+            """{"detail":"today must be a date as yyyy-MM-dd, not '-999999999-01-01'"}""",
+        )
+    }
+
+    @Test
     fun `a month that isn't a month is refused, naming the parameter and the form it takes`() {
         // Given a month that isn't one
         // When its transactions are asked for
@@ -144,6 +157,33 @@ class MoneyInOutControllerTest {
         assertThat(result).hasStatus(400)
         assertThat(result).bodyJson().isLenientlyEqualTo(
             """{"detail":"month must be a month as yyyy-MM, not '2026-13'"}""",
+        )
+    }
+
+    @Test
+    fun `a client day's year runs from 0001 to 9999, the years yyyy holds`() {
+        // Given the days either side of each end of yyyy
+        val statusOf = { today: String ->
+            mvc.get().uri("/api/money-in-out?today={today}", today).with(localCaller()).exchange().response.status
+        }
+
+        // When the summary is asked for with each
+        // Then the first and last days yyyy holds are answered, and the days beyond them refused
+        assertThat(listOf("0000-12-31", "0001-01-01", "9999-12-31", "+10000-01-01").map(statusOf))
+            .containsExactly(400, 200, 200, 400)
+    }
+
+    @Test
+    fun `a month whose year has more than four digits is refused, since yyyy can't hold it`() {
+        // Given a month that parses, but far beyond year 9999
+        // When its transactions are asked for
+        val result = mvc.get().uri("/api/money-in-out/transactions?month={month}", "+9999999-01")
+            .with(localCaller()).exchange()
+
+        // Then it is refused, saying what was wrong
+        assertThat(result).hasStatus(400)
+        assertThat(result).bodyJson().isLenientlyEqualTo(
+            """{"detail":"month must be a month as yyyy-MM, not '9999999-01'"}""",
         )
     }
 
