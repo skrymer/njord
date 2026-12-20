@@ -48,9 +48,21 @@ class CommBankImporterTest {
 
         // Then it is refused at row 1, quoting the header it found
         assertEquals(
-            refusedAt(1, "Header", """Row 1: the header "Date","Memo","Debit","Total" isn't CommBank's"""),
+            refusedAt(1, "Header", """Row 1: the header ""Date","Memo","Debit","Total"" isn't CommBank's"""),
             reading,
         )
+    }
+
+    @Test
+    fun `a header with no quotes of its own is still quoted in the reason`() {
+        // Given another bank's header, its fields unquoted
+        val file = "Date,Memo,Debit,Total\n".toByteArray()
+
+        // When the Importer reads it
+        val reading = CommBankImporter().read(file)
+
+        // Then its reason quotes the header found
+        assertEquals(refusedAt(1, "Header", """Row 1: the header "Date,Memo,Debit,Total" isn't CommBank's"""), reading)
     }
 
     @Test
@@ -160,21 +172,50 @@ class CommBankImporterTest {
 
     @Test
     fun `a byte that isn't UTF-8 refuses the file, naming the first row that has one, never replacing it`() {
-        // Given a good row, then one saved as Windows-1252, whose é is the byte 0xE9
+        // Given a good row, then one saved as Windows-1252, whose é is the byte 0xE9, then another good row
         val file = """
             "Transaction Date","Description","Amount","Balance"
             "03/12/2026","Salary Acme Pty","2500.00","3120.45"
             "01/12/2026","Café Zoë","-4.50","620.45"
+            "30/11/2026","Rent","-450.00","624.95"
         """.trimIndent().toByteArray(Charsets.ISO_8859_1)
 
         // When the Importer reads it
         val reading = CommBankImporter().read(file)
 
-        // Then the file is refused at that row, for its encoding
+        // Then the file is refused at the bad row, not a later one, for its encoding
         assertEquals(
-            refusedAt(3, "Encoding", "Row 3 has a byte that isn't UTF-8, so its text can't be read"),
+            refusedAt(3, "Encoding", "Row 3 has a byte that isn't UTF-8, so its text can't be read: 0xE9"),
             reading,
         )
+    }
+
+    @Test
+    fun `a byte that isn't UTF-8 is shown in its reason as hex`() {
+        // Given a row holding the Windows-1252 é, the byte 0xE9
+        val file = commBankFile(""""01/12/2026","Café","-4.50","620.45"""").toByteArray(Charsets.ISO_8859_1)
+
+        // When the Importer reads it
+        val reading = CommBankImporter().read(file)
+
+        // Then its reason shows the byte
+        assertRefusedAt(reading, row = 2, field = "Encoding", quoted = ": 0xE9")
+    }
+
+    @Test
+    fun `a byte that isn't UTF-8 is named by its row in a file whose lines end in a carriage return alone`() {
+        // Given a file saved with old Mac line endings, its third row holding the Windows-1252 byte 0xE9
+        val file = listOf(
+            """"Transaction Date","Description","Amount","Balance"""",
+            """"03/12/2026","Salary Acme Pty","2500.00","3120.45"""",
+            """"01/12/2026","Café","-4.50","620.45"""",
+        ).joinToString("\r").toByteArray(Charsets.ISO_8859_1)
+
+        // When the Importer reads it
+        val reading = CommBankImporter().read(file)
+
+        // Then the file is refused at row 3, for its encoding
+        assertRefusedAt(reading, row = 3, field = "Encoding", quoted = "UTF-8")
     }
 
     @Test
@@ -260,9 +301,9 @@ class CommBankImporterTest {
         // When the Importer reads it
         val reading = CommBankImporter().read(file)
 
-        // Then the file is refused at that row, for its fields
+        // Then the file is refused at that row, for its fields, quoting them
         assertEquals(
-            refusedAt(2, "Fields", "Row 2 has 3 fields, not CommBank's 4"),
+            refusedAt(2, "Fields", """Row 2 has 3 fields, not CommBank's 4: "01/12/2026,Coffee Corner,-4.50""""),
             reading,
         )
     }
@@ -293,9 +334,50 @@ class CommBankImporterTest {
         // When the Importer reads it
         val reading = CommBankImporter().read(file)
 
-        // Then the file is refused at that row, as one that isn't standard CSV
+        // Then the file is refused at that row, as one that isn't standard CSV, quoting the row
+        val reason = """Row 2 isn't CSV, as its quotes don't match: ""01/12/2026","Coffee"x,"-4.50","620.45"""""
+        assertEquals(refusedAt(2, "Fields", reason), reading)
+    }
+
+    @Test
+    fun `a quote never closed refuses the file, saying its quotes don't match and quoting the row`() {
+        // Given a row whose description's quote is never closed
+        val file = commBankFile(""""01/12/2026","Coffee,"-4.50","620.45"""").toByteArray()
+
+        // When the Importer reads it
+        val reading = CommBankImporter().read(file)
+
+        // Then the file is refused at that row, its reason saying the quotes don't match and quoting the row
+        val reason = """Row 2 isn't CSV, as its quotes don't match: ""01/12/2026","Coffee,"-4.50","620.45"""""
+        assertEquals(refusedAt(2, "Fields", reason), reading)
+    }
+
+    @Test
+    fun `an amount too large to hold in cents refuses the file as too large, not for its decimals`() {
+        // Given a row whose amount, a whole number, overflows once turned into cents
+        val file = commBankFile(""""01/12/2026","Coffee Corner","99999999999999999999","620.45"""").toByteArray()
+
+        // When the Importer reads it
+        val reading = CommBankImporter().read(file)
+
+        // Then the file is refused at that row's amount, as too large
         assertEquals(
-            refusedAt(2, "Fields", "Row 2 isn't CSV: it has text outside a field's quotes"),
+            refusedAt(2, "Amount", """Row 2, Amount: "99999999999999999999" is too large"""),
+            reading,
+        )
+    }
+
+    @Test
+    fun `an amount too large to hold in cents is too large even with its two decimal places`() {
+        // Given a row whose amount has two decimal places and overflows once turned into cents
+        val file = commBankFile(""""01/12/2026","Coffee Corner","99999999999999999.99","620.45"""").toByteArray()
+
+        // When the Importer reads it
+        val reading = CommBankImporter().read(file)
+
+        // Then the file is refused at that row's amount, as too large
+        assertEquals(
+            refusedAt(2, "Amount", """Row 2, Amount: "99999999999999999.99" is too large"""),
             reading,
         )
     }
@@ -377,6 +459,48 @@ class CommBankImporterTest {
         // Then the description is the whole field, and a plus-signed balance reads as positive
         assertEquals("Transfer to Saver, \"Holiday\"", transaction.description)
         assertEquals(Cents(52_045), transaction.balance)
+    }
+
+    @Test
+    fun `a quoted description holding a line break reads as one row`() {
+        // Given a row whose quoted description runs onto a second line, then another row
+        val file = """
+            "Transaction Date","Description","Amount","Balance"
+            "03/12/2026","Coffee
+            Corner","-4.50","620.45"
+            "01/12/2026","Rent","-450.00","624.95"
+        """.trimIndent().toByteArray()
+
+        // When the Importer reads it
+        val reading = CommBankImporter().read(file)
+
+        // Then the description keeps its line break, and the next row is its own transaction
+        assertEquals(
+            Reading.Read(
+                listOf(
+                    ImportedTransaction(LocalDate.of(2026, 12, 3), "Coffee\nCorner", Cents(-450), Cents(62_045)),
+                    ImportedTransaction(LocalDate.of(2026, 12, 1), "Rent", Cents(-45_000), Cents(62_495)),
+                ),
+            ),
+            reading,
+        )
+    }
+
+    @Test
+    fun `a row after a quoted line break is named by the line it starts on`() {
+        // Given a description running onto a second line, then an amount that isn't a number on line 4
+        val file = """
+            "Transaction Date","Description","Amount","Balance"
+            "03/12/2026","Coffee
+            Corner","-4.50","620.45"
+            "01/12/2026","Rent","-45O.00","624.95"
+        """.trimIndent().toByteArray()
+
+        // When the Importer reads it
+        val reading = CommBankImporter().read(file)
+
+        // Then the file is refused at row 4, the line the bad row starts on
+        assertRefusedAt(reading, row = 4, field = "Amount", quoted = "\"-45O.00\"")
     }
 
     /** The transactions the Importer reads from [file], which it must not refuse. */

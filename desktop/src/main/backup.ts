@@ -19,9 +19,8 @@ import { bearer } from "./token.ts"
  * The shell holds nothing of the database the backend runs on: before its dialogs, each flow asks
  * `GET /api/backup/limits` for the backup's file extension, `dump` for pg_dump's archive among them,
  * where a restore keeps the data it replaces, and the largest file a restore takes. A
- * restore checks the file against that limit before it uploads: the backend answers 413 to a larger
- * one, but Tomcat then closes the connection on the rest of the upload, and fetch sees the closed
- * socket, not the answer (https://tomcat.apache.org/tomcat-11.0-doc/config/http.html, maxSwallowSize).
+ * restore checks the file against that limit before it uploads, so a larger one is never sent whole
+ * only for the backend to answer 413.
  */
 
 /** The ids of the File menu's items, by which the e2e tests click them. */

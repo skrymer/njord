@@ -67,7 +67,7 @@ export function importsThatGrow(
 
 /** The reason the backend gives for another bank's export, refused at its header. */
 export const otherBankReason =
-  'Row 1: the header "Date","Memo","Debit","Total" isn\'t CommBank\'s'
+  'Row 1: the header ""Date","Memo","Debit","Total"" isn\'t CommBank\'s'
 
 /** An earlier Import of another bank's export into Everyday, which the backend refused. */
 export const refusedImport: Import = {

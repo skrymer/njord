@@ -17,4 +17,10 @@ data class Import(
     val added: Int,
     val status: ImportStatus,
     val reason: String?,
-)
+) {
+    init {
+        require((status == ImportStatus.REFUSED) == (reason != null)) {
+            "A Refused import has its Importer's reason, and an imported one has none"
+        }
+    }
+}

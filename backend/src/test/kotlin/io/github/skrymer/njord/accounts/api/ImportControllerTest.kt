@@ -270,7 +270,7 @@ class ImportControllerTest {
             "03/12/2026","Salary Acme Pty","2500.00","3120.45"
         """.trimIndent()
 
-        const val OTHER_BANK_REASON = """Row 1: the header "Date","Memo","Debit","Total" isn't CommBank's"""
+        const val OTHER_BANK_REASON = """Row 1: the header ""Date","Memo","Debit","Total"" isn't CommBank's"""
 
         val COMMBANK_FILE = """
             "Transaction Date","Description","Amount","Balance"

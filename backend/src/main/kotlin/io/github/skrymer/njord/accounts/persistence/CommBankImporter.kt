@@ -28,36 +28,64 @@ class CommBankImporter : Importer {
 
     override fun read(file: ByteArray): Reading =
         try {
-            Reading.Read(rowsOf(file).map { (index, row) -> transactionOf(row, number = index + 1) })
+            Reading.Read(rowsOf(file).map(::transactionOf))
         } catch (unreadable: Unreadable) {
             Reading.Refused(unreadable.refusal)
         }
 
-    /** The file's rows after CommBank's header, each with its line's index, blank lines left out. */
-    private fun rowsOf(file: ByteArray): List<IndexedValue<String>> {
+    /** The file's rows after CommBank's header, blank lines left out. */
+    private fun rowsOf(file: ByteArray): List<Row> {
         if (file.isEmpty()) {
             throw Unreadable(Refusal(1, "Header", "Row 1: the file is empty, so it has no CommBank header"))
         }
-        val lines = StrictUtf8.decode(file).removePrefix(BYTE_ORDER_MARK).lines()
-        if (fieldsOrNull(lines.first()) != HEADER) {
-            throw Unreadable(
-                Refusal(1, "Header", "Row 1: the header ${shortened(lines.first())} isn't CommBank's"),
-            )
+        val text = StrictUtf8.decode(file).removePrefix(BYTE_ORDER_MARK)
+        val lines = text.lines()
+        val headerRefusal = Refusal(1, "Header", "Row 1: the header ${quoted(lines.first())} isn't CommBank's")
+        val rows = rowsOf(text) { number ->
+            if (number == 1) {
+                headerRefusal
+            } else {
+                val row = quoted(lines[number - 1])
+                Refusal(number, "Fields", "Row $number isn't CSV, as its quotes don't match: $row")
+            }
         }
-        return lines.withIndex().drop(1).filter { it.value.isNotBlank() }
+        if (rows.firstOrNull()?.fields != HEADER) throw Unreadable(headerRefusal)
+        return rows.drop(1).filterNot { it.fields.singleOrNull()?.isBlank() == true }
     }
 
     /**
-     * One row's transaction, or the row's refusal. Only the parsers' own failures are caught (CSV, date,
+     * [text]'s rows as standard CSV (RFC 4180), quoted or not, each numbered by the line it starts on, a
+     * quoted line break included; a row that isn't CSV is refused with [notCsv] of its number.
+     */
+    private fun rowsOf(text: String, notCsv: (Int) -> Refusal): List<Row> {
+        val parser = CSVFormat.RFC4180.parse(StringReader(text))
+        val records = parser.iterator()
+        val rows = mutableListOf<Row>()
+        while (true) {
+            val number = parser.currentLineNumber.toInt() + 1
+            val record = try {
+                if (records.hasNext()) records.next() else return rows
+            } catch (_: UncheckedIOException) {
+                throw Unreadable(notCsv(number))
+            }
+            rows += Row(number, record.toList())
+        }
+    }
+
+    /**
+     * One row's transaction, or the row's refusal. Only the parsers' own failures are caught (date,
      * number), never anything else a row could throw.
      */
-    private fun transactionOf(row: String, number: Int): ImportedTransaction {
-        val fields = fieldsOrNull(row) ?: throw Unreadable(
-            Refusal(number, "Fields", "Row $number isn't CSV: it has text outside a field's quotes"),
-        )
+    private fun transactionOf(row: Row): ImportedTransaction {
+        val (number, fields) = row
         if (fields.size != HEADER.size) {
             throw Unreadable(
-                Refusal(number, "Fields", "Row $number has ${fields.size} fields, not CommBank's ${HEADER.size}"),
+                Refusal(
+                    number,
+                    "Fields",
+                    "Row $number has ${fields.size} fields, not CommBank's ${HEADER.size}: " +
+                        quoted(fields.joinToString(",")),
+                ),
             )
         }
         val date = dateOf(fields.first(), number)
@@ -81,7 +109,12 @@ class CommBankImporter : Importer {
         } catch (_: NumberFormatException) {
             throw Unreadable(Refusal(row, field, "Row $row, $field: ${quoted(value)} isn't a number"))
         } catch (_: ArithmeticException) {
-            throw Unreadable(Refusal(row, field, "Row $row, $field: ${quoted(value)} has more than two decimal places"))
+            val fault = if (BigDecimal(value).stripTrailingZeros().scale() > 2) {
+                "has more than two decimal places"
+            } else {
+                "is too large"
+            }
+            throw Unreadable(Refusal(row, field, "Row $row, $field: ${quoted(value)} $fault"))
         }
 
     /** [value] in quotes, [shortened]. */
@@ -90,14 +123,6 @@ class CommBankImporter : Importer {
     /** [value] shortened to 40 characters, ending in an ellipsis, so a reason stays a line long. */
     private fun shortened(value: String) =
         if (value.length > QUOTED_LENGTH) value.take(QUOTED_LENGTH - 1) + "…" else value
-
-    /** The fields of one row as standard CSV (RFC 4180), quoted or not, or null when it isn't CSV. */
-    private fun fieldsOrNull(row: String): List<String>? =
-        try {
-            CSVFormat.RFC4180.parse(StringReader(row)).records.singleOrNull()?.toList().orEmpty()
-        } catch (_: UncheckedIOException) {
-            null
-        }
 
     private fun cents(amount: String) = Cents(BigDecimal(amount).movePointRight(2).longValueExact())
 
@@ -113,6 +138,9 @@ class CommBankImporter : Importer {
     }
 }
 
+/** One CSV row of a file: the line it starts on, and its fields. */
+private data class Row(val number: Int, val fields: List<String>)
+
 /** A row the Importer can't read: [CommBankImporter.read] turns it into its Refusal, so it never leaves. */
 private class Unreadable(val refusal: Refusal) : RuntimeException()
 
@@ -124,10 +152,11 @@ private object StrictUtf8 {
         return try {
             Charsets.UTF_8.newDecoder().decode(bytes).toString()
         } catch (_: CharacterCodingException) {
-            // The decoder stops at the bad byte, and a line break is the one byte 0x0A in UTF-8.
-            val row = (0 until bytes.position()).count { file[it] == '\n'.code.toByte() } + 1
+            // The decoder stops at the bad byte, so the text before it decodes, ending in the bad byte's row.
+            val row = String(file, 0, bytes.position(), Charsets.UTF_8).lines().size
+            val byte = "0x%02X".format(file[bytes.position()])
             throw Unreadable(
-                Refusal(row, "Encoding", "Row $row has a byte that isn't UTF-8, so its text can't be read"),
+                Refusal(row, "Encoding", "Row $row has a byte that isn't UTF-8, so its text can't be read: $byte"),
             )
         }
     }
