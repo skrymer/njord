@@ -153,10 +153,10 @@ test("the app starts its backend behind a splash, talks to it through app://, an
   const firstUrl = splash.url()
   const page = await mainWindow(app)
 
-  // Then the splash came first, and the SPA renders from app://, opening on the Imports screen
+  // Then the splash came first, and the SPA renders from app://, opening on the Money in & out screen
   expect(firstUrl).toMatch(/^data:text\/html/)
   await expect(
-    page.getByRole("heading", { level: 1, name: "Imports" })
+    page.getByRole("heading", { level: 1, name: "Money in & out" })
   ).toBeVisible()
   // And nothing the windows did on the way violated the shell's Content Security Policy
   expect(violations).toEqual([])
@@ -206,11 +206,11 @@ test("the app starts its backend behind a splash, talks to it through app://, an
 test("the styles the SPA's components inject apply in the built app: the design page's chart colours and the import dialog's, with no policy violation", async ({
   app,
 }) => {
-  // Given the app launched, its main window on the Imports screen
+  // Given the app launched, its main window on the Money in & out screen
   const violations = cspViolations(app)
   const page = await mainWindow(app)
   await expect(
-    page.getByRole("heading", { level: 1, name: "Imports" })
+    page.getByRole("heading", { level: 1, name: "Money in & out" })
   ).toBeVisible()
 
   // When the import dialog and its Account select open, and then the design page shows its charts

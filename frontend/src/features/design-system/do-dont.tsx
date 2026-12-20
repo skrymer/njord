@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 
-import { Amount } from "./amount"
+import { Amount } from "@/components/amount"
 import { transactions } from "./sample-data"
 import { BlockGrid, Example, Section } from "./showcase"
 

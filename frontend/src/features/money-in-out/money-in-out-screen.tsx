@@ -1,0 +1,207 @@
+import { useState } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { format, parse, parseISO } from "date-fns"
+
+import type { MonthInOutResponse } from "@/api/generated"
+import {
+  moneyInOutOptions,
+  monthTransactionsOptions,
+} from "@/api/generated/@tanstack/react-query.gen"
+import { Amount } from "@/components/amount"
+import { LoadError } from "@/components/load-error"
+import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { ImportDialog } from "@/features/imports"
+
+import { MonthsChart } from "./months-chart"
+
+/** A month as the API sends it, `yyyy-MM`, as the user reads it: "December 2026". */
+function monthName(month: string) {
+  return format(parse(month, "yyyy-MM", new Date()), "MMMM yyyy")
+}
+
+/** A signed amount as its size and direction: below zero is out. */
+function SignedAmount({ cents, large }: { cents: number; large?: boolean }) {
+  return (
+    <Amount
+      cents={Math.abs(cents)}
+      direction={cents < 0 ? "out" : "in"}
+      large={large}
+    />
+  )
+}
+
+/** The figure of one stat card, as a group the card's caption names. */
+function StatCard({ title, cents }: { title: string; cents: number }) {
+  return (
+    <Card size="sm" role="group" aria-label={title}>
+      <CardHeader>
+        <CardDescription>{title}</CardDescription>
+        <CardTitle>
+          <SignedAmount cents={cents} large />
+        </CardTitle>
+      </CardHeader>
+    </Card>
+  )
+}
+
+/** A month's Money in, Money out and Net, as the backend summed them. */
+function MonthFigures({ month }: { month: MonthInOutResponse }) {
+  return (
+    <section
+      aria-label={monthName(month.month)}
+      className="grid gap-4 lg:grid-cols-3"
+    >
+      <StatCard title="Money in" cents={month.moneyInCents} />
+      <StatCard title="Money out" cents={month.moneyOutCents} />
+      <StatCard title="Net" cents={month.netCents} />
+    </section>
+  )
+}
+
+/** The month list, newest first. */
+function MonthSelect({
+  months,
+  value,
+  onChange,
+}: {
+  months: MonthInOutResponse[]
+  value: string
+  onChange: (month: string) => void
+}) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger aria-label="Month" className="w-44">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {months.toReversed().map(({ month }) => (
+          <SelectItem key={month} value={month}>
+            {monthName(month)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
+/** The month's transactions across all Accounts, in the backend's order: newest first. */
+function MonthTransactions({ month }: { month: string }) {
+  const {
+    data: transactions = [],
+    isError,
+    refetch,
+  } = useQuery(monthTransactionsOptions({ query: { month } }))
+  if (isError) {
+    return (
+      <LoadError
+        title={`${monthName(month)}'s transactions couldn't load`}
+        onRetry={() => void refetch()}
+      />
+    )
+  }
+  return (
+    <Card className="gap-0 py-0">
+      <Table aria-label={`${monthName(month)}'s transactions`}>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-20">Date</TableHead>
+            <TableHead>Description</TableHead>
+            <TableHead className="w-40">Account</TableHead>
+            <TableHead className="w-32 text-right">Amount (AUD)</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {transactions.map((transaction) => (
+            <TableRow key={transaction.id}>
+              <TableCell className="text-figure text-muted-foreground">
+                {format(parseISO(transaction.date), "d MMM")}
+              </TableCell>
+              <TableCell
+                className="max-w-0 truncate"
+                title={transaction.description}
+              >
+                {transaction.description}
+              </TableCell>
+              <TableCell
+                className="max-w-0 truncate"
+                title={transaction.account.name}
+              >
+                {transaction.account.name}
+              </TableCell>
+              <TableCell className="text-right">
+                <SignedAmount cents={transaction.amountCents} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Card>
+  )
+}
+
+/** The Money in & out screen: the last 12 months, ending with the user's current month. */
+export function MoneyInOutScreen() {
+  const today = format(new Date(), "yyyy-MM-dd")
+  const {
+    data: months = [],
+    isError,
+    refetch,
+  } = useQuery(moneyInOutOptions({ query: { today } }))
+  const [chosen, setChosen] = useState<string>()
+  // The current month until the user picks another.
+  const selected = months.find((m) => m.month === chosen) ?? months.at(-1)
+  return (
+    <div className="flex flex-col gap-6 p-6">
+      <header className="flex items-center justify-between gap-4">
+        <h1 className="text-page-title">Money in & out</h1>
+        <div className="flex items-center gap-2">
+          {selected && (
+            <MonthSelect
+              months={months}
+              value={selected.month}
+              onChange={setChosen}
+            />
+          )}
+          <ImportDialog />
+        </div>
+      </header>
+      {isError && (
+        <LoadError
+          title="Money in & out couldn't load"
+          onRetry={() => void refetch()}
+        />
+      )}
+      {selected && (
+        <>
+          <MonthsChart
+            months={months}
+            selected={selected.month}
+            onSelect={setChosen}
+          />
+          <MonthFigures month={selected} />
+          <MonthTransactions month={selected.month} />
+        </>
+      )}
+    </div>
+  )
+}

@@ -63,11 +63,17 @@ export function WorkspaceLayout() {
               <SidebarGroupContent>
                 <SidebarMenu>
                   <SidebarMenuItem>
-                    {/* Not built yet: it takes / in a later slice. */}
-                    <SidebarMenuButton disabled>
-                      <WalletIcon />
-                      <span>Money in & out</span>
-                    </SidebarMenuButton>
+                    {/* `end`, or / would be current on every screen. */}
+                    <NavLink to="/" end>
+                      {({ isActive }) => (
+                        <SidebarMenuButton asChild isActive={isActive}>
+                          <span>
+                            <WalletIcon />
+                            <span>Money in & out</span>
+                          </span>
+                        </SidebarMenuButton>
+                      )}
+                    </NavLink>
                   </SidebarMenuItem>
                   <SidebarMenuItem>
                     <NavLink to="/imports">

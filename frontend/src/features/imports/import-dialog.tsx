@@ -22,8 +22,23 @@ import {
   listAccountsOptions,
   listAccountsQueryKey,
   listImportsQueryKey,
+  moneyInOutQueryKey,
+  monthTransactionsQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen"
 import { LoadError } from "@/components/load-error"
+
+/**
+ * The queries an Import changes: the Imports and every read of transactions, whatever its
+ * parameters, and nothing else. Their ids come from the generated keys; the placeholders only
+ * satisfy the key's type.
+ */
+function changedByImport() {
+  return [
+    listImportsQueryKey(),
+    moneyInOutQueryKey({ query: { today: "" } }),
+    monthTransactionsQueryKey({ query: { month: "" } }),
+  ].map(([key]) => key._id)
+}
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -269,7 +284,12 @@ function ImportForm() {
   const importFile = useDialogMutation({
     ...importFileMutation(),
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: listImportsQueryKey() }),
+      queryClient.invalidateQueries({
+        predicate: ({ queryKey }) =>
+          changedByImport().some(
+            (id) => (queryKey[0] as { _id?: string })._id === id
+          ),
+      }),
   })
   const [created, setCreated] = useState<Account[]>([])
   // Whether a create's success may choose its Account: not once the user has used the select since

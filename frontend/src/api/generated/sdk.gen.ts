@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateAccountData, CreateAccountResponses, ImportFileData, ImportFileResponses, ListAccountsData, ListAccountsResponses, ListImportsData, ListImportsResponses } from './types.gen';
+import type { CreateAccountData, CreateAccountResponses, ImportFileData, ImportFileResponses, ListAccountsData, ListAccountsResponses, ListImportsData, ListImportsResponses, MoneyInOutData, MoneyInOutResponses, MonthTransactionsData, MonthTransactionsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -40,3 +40,7 @@ export const importFile = <ThrowOnError extends boolean = false>(options: Option
 });
 
 export const listImports = <ThrowOnError extends boolean = false>(options?: Options<ListImportsData, ThrowOnError>): RequestResult<ListImportsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListImportsResponses, unknown, ThrowOnError>({ url: '/api/imports', ...options });
+
+export const moneyInOut = <ThrowOnError extends boolean = false>(options: Options<MoneyInOutData, ThrowOnError>): RequestResult<MoneyInOutResponses, unknown, ThrowOnError> => (options.client ?? client).get<MoneyInOutResponses, unknown, ThrowOnError>({ url: '/api/money-in-out', ...options });
+
+export const monthTransactions = <ThrowOnError extends boolean = false>(options: Options<MonthTransactionsData, ThrowOnError>): RequestResult<MonthTransactionsResponses, unknown, ThrowOnError> => (options.client ?? client).get<MonthTransactionsResponses, unknown, ThrowOnError>({ url: '/api/money-in-out/transactions', ...options });

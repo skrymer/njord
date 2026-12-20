@@ -14,7 +14,7 @@ test("the user creates an Account, imports a CommBank file into it and sees the 
   const run = Date.now()
   const accountName = `Smoke ${run}`
   const fileName = `smoke-${run}.csv`
-  await page.goto("/")
+  await page.goto("/imports")
 
   // When the user creates the Account in the import dialog and imports the file into it
   await page.getByRole("button", { name: "Import CSV" }).click()

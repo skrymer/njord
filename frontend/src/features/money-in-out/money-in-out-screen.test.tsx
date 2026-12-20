@@ -1,0 +1,173 @@
+import "../../../test/node-uploads"
+
+import { screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { format } from "date-fns"
+
+import {
+  handleMoneyInOut,
+  handleMonthTransactions,
+} from "@/api/generated/msw.gen"
+
+import { moneyThatGrowsOnImport } from "../../../test/mocks/handlers/money-in-out"
+import { server } from "../../../test/mocks/node"
+import { backendUnavailable } from "../../../test/mocks/responses"
+import { renderWithProviders } from "../../../test/render"
+import { MoneyInOutScreen } from "./money-in-out-screen"
+
+describe("the Money in & out screen", () => {
+  beforeEach(() => {
+    // Only the date: the queries' and Testing Library's timers run as usual.
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date(2026, 11, 20, 9, 30))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it("opens on the current month, with its Money in, Money out and Net", async () => {
+    // Given December 2026 has 5,020.00 in and 573.45 out
+    // When the screen opens on 20 December 2026
+    renderWithProviders(<MoneyInOutScreen />)
+
+    // Then the stat cards show December's figures, signed
+    const figures = await screen.findByRole("region", { name: "December 2026" })
+    expect(
+      within(figures).getByRole("group", { name: "Money in" })
+    ).toHaveTextContent("+5,020.00")
+    expect(
+      within(figures).getByRole("group", { name: "Money out" })
+    ).toHaveTextContent("−573.45")
+    expect(
+      within(figures).getByRole("group", { name: "Net" })
+    ).toHaveTextContent("+4,446.55")
+  })
+
+  it("offers the 12 months ending with the current one, and shows the one chosen", async () => {
+    // Given the screen open on 20 December 2026
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+
+    // When the user opens the month list and picks November
+    await user.click(await screen.findByRole("combobox", { name: "Month" }))
+    const options = screen.getAllByRole("option").map((o) => o.textContent)
+    await user.click(screen.getByRole("option", { name: "November 2026" }))
+
+    // Then it offered January to December 2026, newest first, and the cards show November
+    expect(options).toEqual(
+      [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(
+        (m) => `${format(new Date(2026, m - 1), "MMMM")} 2026`
+      )
+    )
+    const figures = await screen.findByRole("region", { name: "November 2026" })
+    expect(
+      within(figures).getByRole("group", { name: "Money out" })
+    ).toHaveTextContent("−80.00")
+    expect(
+      screen.queryByRole("region", { name: "December 2026" })
+    ).not.toBeInTheDocument()
+  })
+
+  it("lists the month's transactions across all Accounts, newest first as the backend sends them", async () => {
+    // Given December 2026 has rent from Saver and three transactions on Everyday
+    // When the screen opens on it
+    renderWithProviders(<MoneyInOutScreen />)
+
+    // Then each is a row with its date, description, Account and signed amount
+    const table = await screen.findByRole("table", {
+      name: "December 2026's transactions",
+    })
+    await within(table).findByRole("cell", { name: "Rent" })
+    const [header, ...rows] = within(table).getAllByRole("row")
+    expect(
+      within(header)
+        .getAllByRole("columnheader")
+        .map((cell) => cell.textContent)
+    ).toEqual(["Date", "Description", "Account", "Amount (AUD)"])
+    expect(
+      rows.map((row) =>
+        within(row)
+          .getAllByRole("cell")
+          .map((cell) => cell.textContent)
+      )
+    ).toEqual([
+      ["9 Dec", "Rent", "Saver", "−450.00"],
+      ["5 Dec", "Refund Acme", "Everyday", "+20.00"],
+      ["3 Dec", "Groceries", "Everyday", "−123.45"],
+      ["1 Dec", "Salary Acme Pty", "Everyday", "+5,000.00"],
+    ])
+  })
+
+  it("says the months couldn't load, and shows them once a retry succeeds", async () => {
+    // Given the months fail once, then answer
+    server.use(handleMoneyInOut(() => backendUnavailable(), { once: true }))
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+
+    // When the user sees the error and retries
+    const alert = await screen.findByRole("alert", {
+      name: "Money in & out couldn't load",
+    })
+    await user.click(within(alert).getByRole("button", { name: "Retry" }))
+
+    // Then December's figures show and the error is gone
+    expect(
+      await screen.findByRole("region", { name: "December 2026" })
+    ).toBeVisible()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  it("says a month's transactions couldn't load, and lists them once a retry succeeds", async () => {
+    // Given December's transactions fail once, then answer
+    server.use(
+      handleMonthTransactions(() => backendUnavailable(), { once: true })
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+
+    // When the user sees the error and retries
+    const alert = await screen.findByRole("alert", {
+      name: "December 2026's transactions couldn't load",
+    })
+    await user.click(within(alert).getByRole("button", { name: "Retry" }))
+
+    // Then the transactions are listed and the error is gone, the figures shown throughout
+    expect(await screen.findByRole("cell", { name: "Rent" })).toBeVisible()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    expect(screen.getByRole("region", { name: "December 2026" })).toBeVisible()
+  })
+
+  it("shows an Import's transactions in the cards and the table without a reload", async () => {
+    // Given a backend that adds three December rows to Everyday when a file is imported
+    server.use(...moneyThatGrowsOnImport())
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+    const table = await screen.findByRole("table", {
+      name: "December 2026's transactions",
+    })
+    await within(table).findByRole("cell", { name: "Rent" })
+
+    // When the user imports a file into Everyday from the screen and closes the dialog
+    await user.click(screen.getByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    await user.upload(
+      within(dialog).getByLabelText("CommBank CSV file"),
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+    await user.click(await screen.findByRole("option", { name: "Everyday" }))
+    await user.click(within(dialog).getByRole("button", { name: "Import" }))
+    await within(dialog).findByRole("status", { name: "Imported" })
+    await user.keyboard("{Escape}")
+
+    // Then December's Money out and the table include the new rows
+    const figures = screen.getByRole("region", { name: "December 2026" })
+    await waitFor(() =>
+      expect(
+        within(figures).getByRole("group", { name: "Money out" })
+      ).toHaveTextContent("−589.95")
+    )
+    expect(
+      within(table).getAllByRole("cell", { name: "Coffee Corner" })
+    ).toHaveLength(2)
+    expect(within(table).getAllByRole("row")).toHaveLength(8)
+  })
+})

@@ -48,7 +48,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 
-import { Amount } from "./amount"
+import { Amount } from "@/components/amount"
 import {
   type Direction,
   type SampleTransaction,

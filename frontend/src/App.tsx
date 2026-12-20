@@ -1,9 +1,10 @@
 import { lazy, Suspense, useState } from "react"
-import { createBrowserRouter, Navigate, RouterProvider } from "react-router"
+import { createBrowserRouter, RouterProvider } from "react-router"
 
 import { RouteError } from "@/components/route-error-boundary"
 import { WorkspaceLayout } from "@/features/workspace"
 import ImportsPage from "@/pages/imports-page"
+import MoneyInOutPage from "@/pages/money-in-out-page"
 
 // Its own chunk, loaded only when /design is opened.
 const DesignPage = lazy(() => import("@/pages/design-page"))
@@ -17,8 +18,7 @@ const createRouter = () =>
         {
           element: <WorkspaceLayout />,
           children: [
-            // Money in & out takes / once it is built; until then the workspace opens on Imports.
-            { index: true, element: <Navigate to="/imports" replace /> },
+            { index: true, element: <MoneyInOutPage /> },
             { path: "imports", element: <ImportsPage /> },
           ],
         },

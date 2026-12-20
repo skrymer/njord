@@ -13,12 +13,11 @@ it("opens on the workspace: a sidebar with the screens and the user's Accounts",
   window.history.pushState({}, "", "/")
   // When it renders
   renderWithProviders(<App />)
-  // Then the sidebar holds Money in & out (not built yet, so not a link) and links Imports, and
-  // lists the Accounts
+  // Then the sidebar links Money in & out and Imports, and lists the Accounts
   const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
   expect(
-    within(sidebar).getByRole("button", { name: "Money in & out" })
-  ).toBeDisabled()
+    within(sidebar).getByRole("link", { name: "Money in & out" })
+  ).toBeVisible()
   expect(within(sidebar).getByRole("link", { name: "Imports" })).toBeVisible()
   expect(await within(sidebar).findByText("Everyday")).toBeVisible()
 })
@@ -33,11 +32,13 @@ it("lists no Account in the sidebar while the Accounts can't load", async () => 
 
   // Then the sidebar holds the screens and no Account
   const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
+  await screen.findByRole("alert", { name: "The Accounts couldn't load" })
   expect(
     within(sidebar)
-      .getAllByRole("button")
-      .map((button) => button.textContent)
-  ).toEqual(["Money in & out"])
+      .getAllByRole("link")
+      .map((link) => link.textContent)
+  ).toEqual(["Money in & out", "Imports"])
+  expect(within(sidebar).queryAllByRole("button")).toEqual([])
 })
 
 it("says on the Imports screen that the Accounts couldn't load, and lists them once a retry succeeds", async () => {
@@ -97,16 +98,20 @@ it("marks nothing on the sidebar's Accounts heading once the Accounts load", asy
   expect(within(sidebar).queryAllByRole("img")).toEqual([])
 })
 
-it("opens on the Imports screen until Money in & out is built", async () => {
+it("opens on the Money in & out screen at /", async () => {
   // Given the app opened at /
   window.history.pushState({}, "", "/")
   // When it renders
   renderWithProviders(<App />)
-  // Then the Imports screen is shown, at /imports
+  // Then the Money in & out screen is shown, and its sidebar link is the current one
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Imports" })
+    await screen.findByRole("heading", { level: 1, name: "Money in & out" })
   ).toBeVisible()
-  expect(window.location.pathname).toBe("/imports")
+  expect(window.location.pathname).toBe("/")
+  const sidebar = screen.getByRole("navigation", { name: "Workspace" })
+  expect(
+    within(sidebar).getByRole("link", { name: "Money in & out" })
+  ).toHaveAttribute("aria-current", "page")
 })
 
 it("shows the design system at /design, section by section", async () => {
