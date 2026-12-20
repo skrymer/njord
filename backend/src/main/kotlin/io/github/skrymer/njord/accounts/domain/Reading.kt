@@ -15,16 +15,18 @@ sealed interface Reading {
     val transactions: List<ImportedTransaction>
 
     /** Why the file was refused, or null when it was read. */
-    val reason: String?
+    val refusal: Refusal?
+
+    /** The reason the user sees, or null when the file was read. */
+    val reason: String? get() = refusal?.reason
 
     data class Read(override val transactions: List<ImportedTransaction>) : Reading {
         override val status get() = ImportStatus.IMPORTED
-        override val reason get() = null
+        override val refusal get() = null
     }
 
-    data class Refused(val refusal: Refusal) : Reading {
+    data class Refused(override val refusal: Refusal) : Reading {
         override val status get() = ImportStatus.REFUSED
         override val transactions get() = emptyList<ImportedTransaction>()
-        override val reason get() = refusal.reason
     }
 }

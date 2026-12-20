@@ -35,6 +35,11 @@ const statusBadges: Record<
   REFUSED: { label: "Refused", variant: "destructive" },
 }
 
+function StatusBadge({ status }: { status: Import["status"] }) {
+  const { label, variant } = statusBadges[status]
+  return <Badge variant={variant}>{label}</Badge>
+}
+
 /** An Import's details, in a right-hand sheet its file name opens. */
 function ImportDetails({ item }: { item: Import }) {
   return (
@@ -83,9 +88,7 @@ function ImportsTable({ imports }: { imports: Import[] }) {
             </TableCell>
             <TableCell>
               <span className="flex items-center gap-2">
-                <Badge variant={statusBadges[item.status].variant}>
-                  {statusBadges[item.status].label}
-                </Badge>
+                <StatusBadge status={item.status} />
                 {item.reason && (
                   <InfoIcon
                     role="img"

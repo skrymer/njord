@@ -247,7 +247,7 @@ class CommBankImporterTest {
 
         // Then the whole file is refused at that row's amount, quoting it
         assertEquals(
-            Reading.Refused(Refusal(row = 3, field = "Amount", reason = """Row 3, Amount: "-4.5O" isn't a number""")),
+            refusedAt(3, "Amount", """Row 3, Amount: "-4.5O" isn't a number"""),
             reading,
         )
     }
@@ -265,7 +265,7 @@ class CommBankImporterTest {
 
         // Then the file is refused at that row's balance, quoting it
         assertEquals(
-            Reading.Refused(Refusal(row = 2, field = "Balance", reason = """Row 2, Balance: "" isn't a number""")),
+            refusedAt(2, "Balance", """Row 2, Balance: "" isn't a number"""),
             reading,
         )
     }
@@ -283,7 +283,7 @@ class CommBankImporterTest {
 
         // Then the file is refused at that row, for its fields
         assertEquals(
-            Reading.Refused(Refusal(row = 2, field = "Fields", reason = "Row 2 has 3 fields, not CommBank's 4")),
+            refusedAt(2, "Fields", "Row 2 has 3 fields, not CommBank's 4"),
             reading,
         )
     }
@@ -301,7 +301,7 @@ class CommBankImporterTest {
 
         // Then the file is refused at that row, for its fields
         assertEquals(
-            Reading.Refused(Refusal(row = 2, field = "Fields", reason = "Row 2 has 5 fields, not CommBank's 4")),
+            refusedAt(2, "Fields", "Row 2 has 5 fields, not CommBank's 4"),
             reading,
         )
     }
@@ -377,7 +377,7 @@ class CommBankImporterTest {
         // Then the reason quotes all of it
         assertEquals(40, value.length)
         assertEquals(
-            Reading.Refused(Refusal(row = 2, field = "Amount", reason = """Row 2, Amount: "$value" isn't a number""")),
+            refusedAt(2, "Amount", """Row 2, Amount: "$value" isn't a number"""),
             reading,
         )
     }
@@ -395,12 +395,10 @@ class CommBankImporterTest {
 
         // Then the reason quotes the date's first 39 characters and an ellipsis
         assertEquals(
-            Reading.Refused(
-                Refusal(
-                    row = 2,
-                    field = "Transaction Date",
-                    reason = """Row 2, Transaction Date: "Paid on the first of December, at the b…" isn't a date""",
-                ),
+            refusedAt(
+                2,
+                "Transaction Date",
+                """Row 2, Transaction Date: "Paid on the first of December, at the b…" isn't a date""",
             ),
             reading,
         )

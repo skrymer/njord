@@ -44,8 +44,7 @@ class Imports(
         val importer = importers.getValue(account.institution)
         val reading = importer.read(file.bytes)
         val import = imports.record(account, file, clock.instant(), reading)
-        val refusedAt = (reading as? Reading.Refused)?.refusal
-            ?.let { " refusedAt=row ${it.row}, ${it.field}" }.orEmpty()
+        val refusedAt = reading.refusal?.let { " refusedAt=row ${it.row}, ${it.field}" }.orEmpty()
         log.info(
             "Import into account {}: institution={} rows={} added={} status={}{} durationMs={}",
             account.id, account.institution, reading.transactions.size, import.added, import.status, refusedAt,

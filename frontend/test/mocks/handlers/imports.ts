@@ -42,10 +42,12 @@ async function importOf(request: Request, accountId: string, id: number) {
 }
 
 /**
- * A backend whose Imports grow: each new Import is listed first, newest first as the backend
- * lists them. For a test that imports a file and reads the list again.
+ * A backend whose Imports grow: each new Import, as [outcome] makes it, is listed first, newest
+ * first as the backend lists them. For a test that imports a file and reads the list again.
  */
-export function importsThatGrow() {
+export function importsThatGrow(
+  outcome: (imported: Import) => Import = (imported) => imported
+) {
   const imports: Import[] = [firstImport]
   return [
     handleListImports(() => HttpResponse.json(imports)),
@@ -56,8 +58,9 @@ export function importsThatGrow() {
         imports.length + 1
       )
       if (imported instanceof Response) return imported
-      imports.unshift(imported)
-      return HttpResponse.json(imported, { status: 201 })
+      const created = outcome(imported)
+      imports.unshift(created)
+      return HttpResponse.json(created, { status: 201 })
     }),
   ]
 }
@@ -82,26 +85,12 @@ export const refusedImport: Import = {
  * nothing added, and listed first, as the backend lists it.
  */
 export function importsThatRefuse() {
-  const imports: Import[] = [firstImport]
-  return [
-    handleListImports(() => HttpResponse.json(imports)),
-    handleImportFile(async ({ request, params }) => {
-      const imported = await importOf(
-        request,
-        params.accountId,
-        imports.length + 1
-      )
-      if (imported instanceof Response) return imported
-      const refused: Import = {
-        ...imported,
-        added: 0,
-        status: "REFUSED",
-        reason: otherBankReason,
-      }
-      imports.unshift(refused)
-      return HttpResponse.json(refused, { status: 201 })
-    }),
-  ]
+  return importsThatGrow((imported) => ({
+    ...imported,
+    added: 0,
+    status: "REFUSED",
+    reason: otherBankReason,
+  }))
 }
 
 export const importHandlers = [

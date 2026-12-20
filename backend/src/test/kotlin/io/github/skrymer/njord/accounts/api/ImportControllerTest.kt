@@ -206,10 +206,10 @@ class ImportControllerTest {
         assertThat(result).hasStatus(201)
         assertThat(result).bodyJson().isLenientlyEqualTo(
             """
-            {"fileName":"everyday.csv","account":{"id":$account},"added":0,"status":"REFUSED",
-             "reason":"Row 1: the header \"Date\",\"Memo\",\"Debit\",\"Total\" isn't CommBank's"}
+            {"fileName":"everyday.csv","account":{"id":$account},"added":0,"status":"REFUSED"}
             """.trimIndent(),
         )
+        assertThat(result).bodyJson().extractingPath("$.reason").isEqualTo(OTHER_BANK_REASON)
     }
 
     @Test

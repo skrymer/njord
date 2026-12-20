@@ -39,12 +39,7 @@ class CommBankImporter : Importer {
             throw Unreadable(Refusal(1, "Header", "Row 1: the file is empty, so it has no CommBank header"))
         }
         val lines = StrictUtf8.decode(file).removePrefix(BYTE_ORDER_MARK).lines()
-        val header = try {
-            fields(lines.first())
-        } catch (_: UncheckedIOException) {
-            null
-        }
-        if (header != HEADER) {
+        if (fieldsOrNull(lines.first()) != HEADER) {
             throw Unreadable(
                 Refusal(1, "Header", "Row 1: the header ${shortened(lines.first())} isn't CommBank's"),
             )
@@ -57,11 +52,9 @@ class CommBankImporter : Importer {
      * number), never anything else a row could throw.
      */
     private fun transactionOf(row: String, number: Int): ImportedTransaction {
-        val fields = try {
-            fields(row)
-        } catch (_: UncheckedIOException) {
-            throw Unreadable(Refusal(number, "Fields", "Row $number isn't CSV: it has text outside a field's quotes"))
-        }
+        val fields = fieldsOrNull(row) ?: throw Unreadable(
+            Refusal(number, "Fields", "Row $number isn't CSV: it has text outside a field's quotes"),
+        )
         if (fields.size != HEADER.size) {
             throw Unreadable(
                 Refusal(number, "Fields", "Row $number has ${fields.size} fields, not CommBank's ${HEADER.size}"),
@@ -98,9 +91,13 @@ class CommBankImporter : Importer {
     private fun shortened(value: String) =
         if (value.length > QUOTED_LENGTH) value.take(QUOTED_LENGTH - 1) + "…" else value
 
-    /** The fields of one row as standard CSV (RFC 4180), quoted or not. */
-    private fun fields(row: String): List<String> =
-        CSVFormat.RFC4180.parse(StringReader(row)).records.singleOrNull()?.toList().orEmpty()
+    /** The fields of one row as standard CSV (RFC 4180), quoted or not, or null when it isn't CSV. */
+    private fun fieldsOrNull(row: String): List<String>? =
+        try {
+            CSVFormat.RFC4180.parse(StringReader(row)).records.singleOrNull()?.toList().orEmpty()
+        } catch (_: UncheckedIOException) {
+            null
+        }
 
     private fun cents(amount: String) = Cents(BigDecimal(amount).movePointRight(2).longValueExact())
 
@@ -122,28 +119,16 @@ private class Unreadable(val refusal: Refusal) : RuntimeException()
 /** A file's text as UTF-8, never with a character replaced. */
 private object StrictUtf8 {
     /** The file's text, or its refusal at the first row with a byte that isn't UTF-8. */
-    fun decode(file: ByteArray): String =
-        try {
-            strictly(file)
+    fun decode(file: ByteArray): String {
+        val bytes = ByteBuffer.wrap(file)
+        return try {
+            Charsets.UTF_8.newDecoder().decode(bytes).toString()
         } catch (_: CharacterCodingException) {
-            val row = lines(file).indexOfFirst { line -> runCatching { strictly(line) }.isFailure } + 1
+            // The decoder stops at the bad byte, and a line break is the one byte 0x0A in UTF-8.
+            val row = (0 until bytes.position()).count { file[it] == '\n'.code.toByte() } + 1
             throw Unreadable(
                 Refusal(row, "Encoding", "Row $row has a byte that isn't UTF-8, so its text can't be read"),
             )
         }
-
-    private fun strictly(bytes: ByteArray) = Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
-
-    /** The file's lines as bytes: a line break is the one byte 0x0A in UTF-8, never part of another character. */
-    private fun lines(file: ByteArray): List<ByteArray> {
-        val lines = mutableListOf<ByteArray>()
-        var start = 0
-        file.forEachIndexed { index, byte ->
-            if (byte == '\n'.code.toByte()) {
-                lines += file.copyOfRange(start, index)
-                start = index + 1
-            }
-        }
-        return lines + file.copyOfRange(start, file.size)
     }
 }
