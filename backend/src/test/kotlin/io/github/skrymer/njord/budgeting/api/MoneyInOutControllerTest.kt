@@ -1,0 +1,185 @@
+package io.github.skrymer.njord.budgeting.api
+
+import com.jayway.jsonpath.JsonPath
+import io.github.skrymer.njord.accounts.importedTransaction
+import io.github.skrymer.njord.accounts.nextAccountName
+import io.github.skrymer.njord.accounts.service.AccountRepository
+import io.github.skrymer.njord.accounts.service.ImportRepository
+import io.github.skrymer.njord.accounts.storeAccount
+import io.github.skrymer.njord.accounts.storeImport
+import io.github.skrymer.njord.localapi.localCaller
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.test.web.servlet.assertj.MockMvcTester
+import java.time.LocalDate
+
+/**
+ * Money in and Money out per month, `GET /api/money-in-out`, which the Money in & out screen's chart and stat cards
+ * read. The tests share one database with every other test's rows, so each compares the summary before and after
+ * storing its own.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class MoneyInOutControllerTest {
+    @Autowired
+    lateinit var mvc: MockMvcTester
+
+    @Autowired
+    lateinit var accounts: AccountRepository
+
+    @Autowired
+    lateinit var imports: ImportRepository
+
+    @Test
+    fun `the summary is the 12 months ending with the client's, each with its Money in, Money out and Net`() {
+        // Given the client's day is 2 January 2027 (the server's clock is still in 2026)
+        val today = "2027-01-02"
+        val before = summary(today)
+
+        // When two Accounts' transactions are imported: January in and out on each, one in December, one too old
+        val everyday = accounts.storeAccount()
+        val saver = accounts.storeAccount()
+        imports.storeImport(
+            everyday,
+            importedTransaction(LocalDate.of(2027, 1, 1), 100_000),
+            importedTransaction(LocalDate.of(2026, 12, 31), -2_000),
+            importedTransaction(LocalDate.of(2026, 1, 31), -7_000),
+        )
+        imports.storeImport(saver, importedTransaction(LocalDate.of(2027, 1, 2), -30_000))
+        val after = summary(today)
+
+        // Then the months run from February 2026 to January 2027, and only December and January changed
+        assertThat(after.map { it.month }).isEqualTo((2..12).map { "2026-%02d".format(it) } + "2027-01")
+        val changes = after.zip(before) { now, then -> now - then }.filter { it.isChange() }
+        assertThat(changes).containsExactly(
+            Month("2026-12", moneyIn = 0, moneyOut = -2_000, net = -2_000),
+            Month("2027-01", moneyIn = 100_000, moneyOut = -30_000, net = 70_000),
+        )
+    }
+
+    @Test
+    fun `a month's transactions each have their date, description, Account, amount and the Uncategorised Category`() {
+        // Given an Account with a purchase in November 2026 and one in October
+        val account = accounts.storeAccount()
+        imports.storeImport(
+            account,
+            importedTransaction(LocalDate.of(2026, 11, 3), -450, description = "Coffee Corner"),
+            importedTransaction(LocalDate.of(2026, 10, 31), -8_000, description = "Fuel"),
+        )
+
+        // When November's transactions are listed
+        val result = mvc.get().uri("/api/money-in-out/transactions?month=2026-11").with(localCaller()).exchange()
+
+        // Then the Account's one November purchase is listed, Uncategorised
+        assertThat(result).hasStatus(200)
+        val body = result.response.contentAsString
+        val own: List<Map<String, Any>> = JsonPath.read(body, "$[?(@.account.id == ${account.id})]")
+        assertThat(own).hasSize(1)
+        assertThat(JsonPath.parse(own.single()).jsonString()).isEqualTo(
+            """{"id":${own.single()["id"]},"date":"2026-11-03","description":"Coffee Corner",""" +
+                """"account":{"id":${account.id},"name":"${account.name}","institution":"COMMBANK"},""" +
+                """"amountCents":-450,"category":"Uncategorised"}""",
+        )
+    }
+
+    @Test
+    fun `a month's transactions are newest first, then by Account name in any case, then in the bank's own order`() {
+        // Given a lowercase-named Account and another, with several September 2026 rows on the same day
+        val alpha = accounts.storeAccount(nextAccountName("alpha"))
+        val beta = accounts.storeAccount(nextAccountName("Beta"))
+        val tenth = LocalDate.of(2026, 9, 10)
+        imports.storeImport(
+            beta,
+            importedTransaction(tenth, -100, description = "B1"),
+            importedTransaction(tenth, -200, description = "B2"),
+            importedTransaction(LocalDate.of(2026, 9, 3), -300, description = "B3"),
+        )
+        imports.storeImport(alpha, importedTransaction(LocalDate.of(2026, 9, 20), -400, description = "A2"))
+        imports.storeImport(beta, importedTransaction(tenth, -500, description = "B4"))
+        imports.storeImport(alpha, importedTransaction(tenth, -600, description = "A1"))
+
+        // When September's transactions are listed
+        val result = mvc.get().uri("/api/money-in-out/transactions?month=2026-09").with(localCaller()).exchange()
+
+        // Then the newest day leads; on the 10th alpha comes before Beta, whose later Import leads its file order
+        assertThat(result).hasStatus(200)
+        val own: List<String> = JsonPath.read(
+            result.response.contentAsString,
+            "$[?(@.account.id in [${alpha.id}, ${beta.id}])].description",
+        )
+        assertThat(own).containsExactly("A2", "A1", "B4", "B1", "B2", "B3")
+    }
+
+    @Test
+    fun `a day that isn't a date is refused, naming the parameter and the form it takes`() {
+        // Given a client day that isn't a date
+        // When the summary is asked for with it
+        val result = mvc.get().uri("/api/money-in-out?today=2026-13-01").with(localCaller()).exchange()
+
+        // Then it is refused, saying what was wrong
+        assertThat(result).hasStatus(400)
+        assertThat(result).bodyJson().isLenientlyEqualTo(
+            """{"detail":"today must be a date as yyyy-MM-dd, not '2026-13-01'"}""",
+        )
+    }
+
+    @Test
+    fun `a month that isn't a month is refused, naming the parameter and the form it takes`() {
+        // Given a month that isn't one
+        // When its transactions are asked for
+        val result = mvc.get().uri("/api/money-in-out/transactions?month=2026-13").with(localCaller()).exchange()
+
+        // Then it is refused, saying what was wrong
+        assertThat(result).hasStatus(400)
+        assertThat(result).bodyJson().isLenientlyEqualTo(
+            """{"detail":"month must be a month as yyyy-MM, not '2026-13'"}""",
+        )
+    }
+
+    @Test
+    fun `a summary without the client's day is refused, since the server never guesses it`() {
+        // Given no client day
+        // When the summary is asked for
+        val result = mvc.get().uri("/api/money-in-out").with(localCaller()).exchange()
+
+        // Then it is refused, naming what is missing
+        assertThat(result).hasStatus(400)
+        assertThat(result).bodyJson().isLenientlyEqualTo("""{"detail":"today is required, as yyyy-MM-dd"}""")
+    }
+
+    @Test
+    fun `a month's transactions without the month are refused, naming what is missing`() {
+        // Given no month
+        // When the month's transactions are asked for
+        val result = mvc.get().uri("/api/money-in-out/transactions").with(localCaller()).exchange()
+
+        // Then it is refused, naming the month and its form
+        assertThat(result).hasStatus(400)
+        assertThat(result).bodyJson().isLenientlyEqualTo("""{"detail":"month is required, as yyyy-MM"}""")
+    }
+
+    private fun summary(today: String): List<Month> {
+        val result = mvc.get().uri("/api/money-in-out?today={today}", today).with(localCaller()).exchange()
+        assertThat(result).hasStatus(200)
+        val body = result.response.contentAsString
+        val months: List<Map<String, Any>> = JsonPath.read(body, "$")
+        return months.map {
+            Month(
+                it.getValue("month") as String,
+                (it.getValue("moneyInCents") as Number).toLong(),
+                (it.getValue("moneyOutCents") as Number).toLong(),
+                (it.getValue("netCents") as Number).toLong(),
+            )
+        }
+    }
+
+    private data class Month(val month: String, val moneyIn: Long, val moneyOut: Long, val net: Long) {
+        operator fun minus(other: Month) =
+            Month(month, moneyIn - other.moneyIn, moneyOut - other.moneyOut, net - other.net)
+
+        fun isChange() = moneyIn != 0L || moneyOut != 0L || net != 0L
+    }
+}

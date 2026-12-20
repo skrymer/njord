@@ -85,8 +85,24 @@ tasks.withType<Test> {
 // The API's OpenAPI description, which each test run writes to openapi.json from what the tests' backend serves at
 // /api/openapi: committed with the change, and the check and CI fail on a difference (skrymer-ai ADR 0040).
 tasks.test {
+	useJUnitPlatform { excludeTags("performance") }
 	systemProperty("openapi.document", "openapi.json")
 	outputs.file("openapi.json")
+}
+
+// The latency targets ADR 0001 records, measured over ten years of made-up data: kept out of the fast suite and pitest,
+// whose every mutant would reseed it, and run by check, so `./gradlew build`, `just check` and CI fail on a regression.
+val performanceTest by tasks.registering(Test::class) {
+	description = "Runs the tests tagged performance, which assert the API's latency targets."
+	group = LifecycleBasePlugin.VERIFICATION_GROUP
+	testClassesDirs = sourceSets["test"].output.classesDirs
+	classpath = sourceSets["test"].runtimeClasspath
+	useJUnitPlatform { includeTags("performance") }
+	shouldRunAfter(tasks.test)
+}
+
+tasks.check {
+	dependsOn(performanceTest)
 }
 
 // Without the time, build-info.properties changes only with the version, so an unchanged build stays up to date.
@@ -461,7 +477,7 @@ tasks.register<JavaExec>("mutationTest") {
 		"--reportDir", reportDir.absolutePath,
 		"--targetClasses", providers.gradleProperty("mutationTargets").getOrElse("io.github.skrymer.njord.*"),
 		"--targetTests", "io.github.skrymer.njord.*",
-		"--excludedGroups", "e2e",
+		"--excludedGroups", "e2e,performance",
 		"--excludedClasses", "io.github.skrymer.njord.*\$\$inlined\$*,io.github.skrymer.njord.jooq.*",
 		"--avoidCallsTo",
 		"kotlin.jvm.internal.Intrinsics,java.util.logging,org.apache.log4j,org.slf4j,org.apache.commons.logging",

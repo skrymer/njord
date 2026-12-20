@@ -1,0 +1,82 @@
+package io.github.skrymer.njord.budgeting.api
+
+import io.github.skrymer.njord.accounts.domain.Account
+import io.github.skrymer.njord.budgeting.domain.MonthInOut
+import io.github.skrymer.njord.budgeting.domain.MonthTransaction
+import io.github.skrymer.njord.budgeting.service.MoneyInOutService
+import org.springframework.format.annotation.DateTimeFormat
+import org.springframework.http.HttpStatus
+import org.springframework.http.ProblemDetail
+import org.springframework.web.bind.MissingServletRequestParameterException
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
+import java.time.LocalDate
+import java.time.YearMonth
+
+/** A month's Money in, Money out and Net, in cents; the month as `yyyy-MM`. */
+data class MonthInOutResponse(val month: String, val moneyInCents: Long, val moneyOutCents: Long, val netCents: Long) {
+    constructor(month: MonthInOut) : this(
+        month.month.toString(),
+        month.moneyIn.value,
+        month.moneyOut.value,
+        month.net.value,
+    )
+}
+
+@RestController
+@RequestMapping("/api/money-in-out")
+class MoneyInOutController(private val moneyInOut: MoneyInOutService) {
+    /** The 12 months ending with the client's [today], which it sends as its own local date. */
+    @GetMapping
+    fun moneyInOut(
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) today: LocalDate,
+    ): List<MonthInOutResponse> = moneyInOut.endingWith(today).map(::MonthInOutResponse)
+
+    /** Every Account's transactions in [month], sent as `yyyy-MM`. */
+    @GetMapping("/transactions")
+    fun monthTransactions(@RequestParam month: YearMonth): List<MonthTransactionResponse> =
+        moneyInOut.transactionsIn(month).map(::MonthTransactionResponse)
+
+    /** Refuses a `today` or `month` that doesn't parse, naming the form it takes. */
+    @ExceptionHandler
+    fun unreadable(error: MethodArgumentTypeMismatchException): ProblemDetail {
+        val form = if (error.requiredType == YearMonth::class.java) "a month as $MONTH" else "a date as $DATE"
+        val detail = "${error.name} must be $form, not '${error.value}'"
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail)
+    }
+
+    /** Refuses a request without its `today` or `month`: the server never supplies the client's day. */
+    @ExceptionHandler
+    fun missing(error: MissingServletRequestParameterException): ProblemDetail {
+        val form = if (error.methodParameter?.parameterType == YearMonth::class.java) MONTH else DATE
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "${error.parameterName} is required, as $form")
+    }
+
+    private companion object {
+        const val DATE = "yyyy-MM-dd"
+        const val MONTH = "yyyy-MM"
+    }
+}
+
+/** One of a month's transactions: its amount in cents, signed, and the name of its Category. */
+data class MonthTransactionResponse(
+    val id: Long,
+    val date: LocalDate,
+    val description: String,
+    val account: Account,
+    val amountCents: Long,
+    val category: String,
+) {
+    constructor(month: MonthTransaction) : this(
+        month.transaction.id,
+        month.transaction.transaction.date,
+        month.transaction.transaction.description,
+        month.transaction.account,
+        month.transaction.transaction.amount.value,
+        month.category.name,
+    )
+}

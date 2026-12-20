@@ -118,6 +118,65 @@
         },
         "tags" : [ "import-controller" ]
       }
+    },
+    "/api/money-in-out" : {
+      "get" : {
+        "operationId" : "moneyInOut",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "today",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MonthInOutResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "money-in-out-controller" ]
+      }
+    },
+    "/api/money-in-out/transactions" : {
+      "get" : {
+        "operationId" : "monthTransactions",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "month",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MonthTransactionResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "money-in-out-controller" ]
+      }
     }
   },
   "components" : {
@@ -169,6 +228,54 @@
           }
         },
         "required" : [ "account", "added", "fileName", "id", "importedAt", "status" ]
+      },
+      "MonthInOutResponse" : {
+        "type" : "object",
+        "properties" : {
+          "moneyInCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "moneyOutCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "month" : {
+            "type" : "string"
+          },
+          "netCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "moneyInCents", "moneyOutCents", "month", "netCents" ]
+      },
+      "MonthTransactionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "$ref" : "#/components/schemas/Account"
+          },
+          "amountCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "account", "amountCents", "category", "date", "description", "id" ]
       },
       "NewAccount" : {
         "type" : "object",

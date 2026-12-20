@@ -71,7 +71,8 @@ the wrong **Account**, or a gap in the history, shows up this way.
 **Category**:
 What an **Imported transaction** was for, such as groceries or rent; each has exactly one, a
 changeable assignment Budgeting owns. A **Categorisation rule** gives it on import, or it gets
-Uncategorised; pairing into a **Transfer** neither gives nor takes one.
+Uncategorised, which it keeps until a rule or the user gives it another; pairing into a **Transfer**
+neither gives nor takes one.
 _Avoid_: Tag, label
 
 **Categorisation rule**:
