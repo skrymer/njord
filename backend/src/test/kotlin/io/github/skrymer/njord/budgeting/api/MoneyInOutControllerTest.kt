@@ -7,8 +7,10 @@ import io.github.skrymer.njord.accounts.service.AccountRepository
 import io.github.skrymer.njord.accounts.service.ImportRepository
 import io.github.skrymer.njord.accounts.storeAccount
 import io.github.skrymer.njord.accounts.storeImport
+import io.github.skrymer.njord.jooq.tables.references.IMPORTED_TRANSACTION
 import io.github.skrymer.njord.localapi.localCaller
 import org.assertj.core.api.Assertions.assertThat
+import org.jooq.DSLContext
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -32,6 +34,9 @@ class MoneyInOutControllerTest {
 
     @Autowired
     lateinit var imports: ImportRepository
+
+    @Autowired
+    lateinit var dsl: DSLContext
 
     @Test
     fun `the summary is the 12 months ending with the client's, each with its Money in, Money out and Net`() {
@@ -73,13 +78,16 @@ class MoneyInOutControllerTest {
         // When November's transactions are listed
         val result = mvc.get().uri("/api/money-in-out/transactions?month=2026-11").with(localCaller()).exchange()
 
-        // Then the Account's one November purchase is listed, Uncategorised
+        // Then the Account's one November purchase is listed under its stored id, Uncategorised
         assertThat(result).hasStatus(200)
         val body = result.response.contentAsString
         val own: List<Map<String, Any>> = JsonPath.read(body, "$[?(@.account.id == ${account.id})]")
+        val november = dsl.select(IMPORTED_TRANSACTION.ID).from(IMPORTED_TRANSACTION)
+            .where(IMPORTED_TRANSACTION.ACCOUNT_ID.eq(account.id), IMPORTED_TRANSACTION.DESCRIPTION.eq("Coffee Corner"))
+            .fetchSingle(IMPORTED_TRANSACTION.ID)
         assertThat(own).hasSize(1)
         assertThat(JsonPath.parse(own.single()).jsonString()).isEqualTo(
-            """{"id":${own.single()["id"]},"date":"2026-11-03","description":"Coffee Corner",""" +
+            """{"id":$november,"date":"2026-11-03","description":"Coffee Corner",""" +
                 """"account":{"id":${account.id},"name":"${account.name}","institution":"COMMBANK"},""" +
                 """"amountCents":-450,"category":"Uncategorised"}""",
         )
