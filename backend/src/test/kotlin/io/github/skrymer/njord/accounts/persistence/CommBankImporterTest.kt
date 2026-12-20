@@ -9,6 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /** The CommBank Importer: NetBank's newer CSV layout, read into Imported transactions. */
@@ -455,7 +456,7 @@ class CommBankImporterTest {
 
             // Then its reason, at that row, quotes the value's first 39 characters and an ellipsis, not the rest
             assertTrue(value.length > 40, value)
-            val refusal = (reading as Reading.Refused).refusal
+            val refusal = assertIs<Reading.Refused>(reading).refusal
             assertEquals(row, refusal.row, value)
             assertContains(refusal.reason, value.take(39) + "…")
             assertFalse(value in refusal.reason, value)
@@ -539,7 +540,7 @@ class CommBankImporterTest {
     }
 
     /** The transactions the Importer reads from [file], which it must not refuse. */
-    private fun transactionsOf(file: ByteArray) = (CommBankImporter().read(file) as Reading.Read).transactions
+    private fun transactionsOf(file: ByteArray) = assertIs<Reading.Read>(CommBankImporter().read(file)).transactions
 
     /** A file's refusal at [row]'s [field], for [reason]. */
     private fun refusedAt(row: Int, field: String, reason: String) = Reading.Refused(Refusal(row, field, reason))
@@ -549,7 +550,7 @@ class CommBankImporterTest {
 
     /** That [reading] refuses the file at [row]'s [field], its reason quoting [quoted]. */
     private fun assertRefusedAt(reading: Reading, row: Int, field: String, quoted: String) {
-        val refusal = (reading as Reading.Refused).refusal
+        val refusal = assertIs<Reading.Refused>(reading).refusal
         assertEquals(row to field, refusal.row to refusal.field)
         assertContains(refusal.reason, quoted)
     }
