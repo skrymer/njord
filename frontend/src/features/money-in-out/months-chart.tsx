@@ -47,16 +47,7 @@ export function MonthsChart({
           config={chartConfig}
           className="aspect-auto h-56 w-full"
         >
-          <BarChart
-            data={data}
-            stackOffset="sign"
-            onClick={({ activeIndex }) => {
-              // None until the pointer has moved over a column.
-              if (activeIndex == null) return
-              const month = data[Number(activeIndex)]?.month
-              if (month) onSelect(month)
-            }}
-          >
+          <BarChart data={data} stackOffset="sign">
             <CartesianGrid vertical={false} />
             {/* Recharts tracks the column under the pointer through its tooltip. */}
             <ChartTooltip
@@ -85,6 +76,11 @@ export function MonthsChart({
                 stackId="month"
                 fill={`var(--color-${series})`}
                 maxBarSize={24}
+                // A month's column is its full-height slot, so a month with a small or no bar can be
+                // clicked; the chart's own click can't tell an axis or a margin from a column.
+                // Without a label of its own: Recharts copies each Cell's onto its slot.
+                background={{ fill: "transparent", "aria-label": undefined }}
+                onClick={({ payload }) => onSelect(payload.month)}
               >
                 {data.map(({ month }) => (
                   <Cell

@@ -122,6 +122,30 @@ class MoneyInOutControllerTest {
     }
 
     @Test
+    fun `a month's transactions run from its first day to its last, and no further`() {
+        // Given an Account with a transaction on each side of August 2026's first and last days
+        val account = accounts.storeAccount()
+        imports.storeImport(
+            account,
+            importedTransaction(LocalDate.of(2026, 9, 1), -100, description = "September 1"),
+            importedTransaction(LocalDate.of(2026, 8, 31), -200, description = "August 31"),
+            importedTransaction(LocalDate.of(2026, 8, 1), -300, description = "August 1"),
+            importedTransaction(LocalDate.of(2026, 7, 31), -400, description = "July 31"),
+        )
+
+        // When August's transactions are listed
+        val result = mvc.get().uri("/api/money-in-out/transactions?month=2026-08").with(localCaller()).exchange()
+
+        // Then its first and last days are listed, and the days either side aren't
+        assertThat(result).hasStatus(200)
+        val own: List<String> = JsonPath.read(
+            result.response.contentAsString,
+            "$[?(@.account.id == ${account.id})].description",
+        )
+        assertThat(own).containsExactly("August 31", "August 1")
+    }
+
+    @Test
     fun `a day that isn't a date is refused, naming the parameter and the form it takes`() {
         // Given a client day that isn't a date
         // When the summary is asked for with it
@@ -170,6 +194,20 @@ class MoneyInOutControllerTest {
         // When the summary is asked for with each
         // Then the first and last days yyyy holds are answered, and the days beyond them refused
         assertThat(listOf("0000-12-31", "0001-01-01", "9999-12-31", "+10000-01-01").map(statusOf))
+            .containsExactly(400, 200, 200, 400)
+    }
+
+    @Test
+    fun `a month's year runs from 0001 to 9999, the years yyyy holds`() {
+        // Given the months either side of each end of yyyy
+        val statusOf = { month: String ->
+            mvc.get().uri("/api/money-in-out/transactions?month={month}", month).with(localCaller()).exchange()
+                .response.status
+        }
+
+        // When each month's transactions are asked for
+        // Then the first and last months yyyy holds are answered, and the months beyond them refused
+        assertThat(listOf("0000-12", "0001-01", "9999-12", "+10000-01").map(statusOf))
             .containsExactly(400, 200, 200, 400)
     }
 

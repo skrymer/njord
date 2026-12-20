@@ -54,6 +54,24 @@ test("a screen left open past midnight into a new month moves on to it", async (
   await expect(month).toHaveText("January 2027")
 })
 
+test("a screen left open across two month-ends moves on at each", async ({
+  page,
+}) => {
+  // Given the screen open at 23:59 on 31 January 2027 in Sydney
+  await page.clock.install({ time: new Date("2027-01-31T12:59:00Z") })
+  await page.goto("/")
+  const month = page.getByRole("combobox", { name: "Month" })
+  await expect(month).toHaveText("January 2027")
+
+  // When midnight passes into February, and later into March
+  await page.clock.runFor(120_000)
+  await expect(month).toHaveText("February 2027")
+  await page.clock.fastForward(28 * 24 * 60 * 60_000)
+
+  // Then the screen has moved on to March 2027 too
+  await expect(month).toHaveText("March 2027")
+})
+
 test("the last day's months stay on screen while the new day's load", async ({
   page,
   network,
@@ -88,6 +106,32 @@ test("the last day's months stay on screen while the new day's load", async ({
   await expect(page.getByRole("combobox", { name: "Month" })).toHaveText(
     "January 2027"
   )
+})
+
+test("a click beside the columns leaves the selected month as it was", async ({
+  page,
+}) => {
+  // Given the screen on December, with the pointer having shown November's tooltip
+  await page.goto("/")
+  const month = page.getByRole("combobox", { name: "Month" })
+  await expect(month).toHaveText("December 2026")
+  const plot = (await chart(page).getByRole("application").boundingBox())!
+  const tick = (await chart(page)
+    .getByText("Nov", { exact: true })
+    .boundingBox())!
+  const y = plot.y + plot.height / 3
+  await page.mouse.move(tick.x + tick.width / 2, y)
+  await expect(chart(page).getByText("November 2026")).toBeVisible()
+
+  // When the user clicks on the amount axis, left of January, and in the margin right of December
+  await page.mouse.click(plot.x + 4, y)
+  await page.mouse.click(plot.x + plot.width - 2, y)
+
+  // Then December is still the month shown
+  await expect(month).toHaveText("December 2026")
+  await expect(
+    page.getByRole("region", { name: "December 2026" })
+  ).toBeVisible()
 })
 
 /** The fill opacity one of a month's columns is drawn at. */
