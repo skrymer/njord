@@ -19,7 +19,11 @@ import {
   otherBankReason,
 } from "../../../test/mocks/handlers/imports"
 import { server } from "../../../test/mocks/node"
-import { backendUnavailable, problem } from "../../../test/mocks/responses"
+import {
+  backendUnavailable,
+  gatewayFailure,
+  problem,
+} from "../../../test/mocks/responses"
 import { renderWithProviders } from "../../../test/render"
 import App from "../../App"
 import { ImportsScreen } from "./imports-screen"
@@ -330,6 +334,51 @@ describe("the import dialog", () => {
     expect(
       within(banner).queryByRole("button", { name: "Retry" })
     ).not.toBeInTheDocument()
+  })
+
+  it("offers Retry for a refusal that isn't the size limit, which may succeed once sent again", async () => {
+    // Given a backend that fails the import with a problem of its own
+    server.use(
+      handleImportFile(() => problem(500, "The database is restarting"))
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+
+    // When the user imports the file
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+
+    // Then the banner gives the reason, and offers Retry
+    const banner = await within(dialog).findByRole("alert")
+    expect(banner).toHaveTextContent("The database is restarting")
+    expect(
+      within(banner).queryByRole("button", { name: "Retry" })
+    ).toBeInTheDocument()
+  })
+
+  it("offers Retry when an import fails with a reply that isn't JSON", async () => {
+    // Given a gateway that answers the import in plain text
+    server.use(handleImportFile(() => gatewayFailure()))
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+
+    // When the user imports the file
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+
+    // Then the banner, rather than a crashed screen, says the backend didn't answer, and offers Retry
+    await waitFor(() =>
+      expect(within(dialog).queryByRole("alert")).toBeInTheDocument()
+    )
+    const banner = within(dialog).getByRole("alert")
+    expect(banner).toHaveTextContent("njord's backend didn't answer")
+    expect(
+      within(banner).queryByRole("button", { name: "Retry" })
+    ).toBeInTheDocument()
   })
 
   it("keeps naming the file that failed once the file field is cleared", async () => {

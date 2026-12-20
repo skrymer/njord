@@ -9,6 +9,14 @@ export function backendUnavailable() {
 }
 
 /**
+ * A proxy's failure in plain text, not JSON, as a gateway answers when njord's backend is down. The
+ * client throws a non-JSON body as its text, a string rather than an object.
+ */
+export function gatewayFailure() {
+  return HttpResponse.text("Bad Gateway", { status: 502 })
+}
+
+/**
  * A refusal as the backend's ProblemDetail words it. The API schema declares no refusals, so no type
  * checks this body: it is the one place its shape, which the screen reads its reason from, is written.
  * Without a detail it is a refusal Spring makes itself (a malformed id or body, a missing part),

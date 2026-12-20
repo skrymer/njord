@@ -260,6 +260,36 @@ class CommBankImporterTest {
     }
 
     @Test
+    fun `a NUL as the file's first byte refuses it at row 1, as text that can't be stored`() {
+        // Given a UTF-16 export with no byte-order mark: its first byte is a NUL, and every byte is valid UTF-8
+        val file = commBankFile(""""01/12/2026","Coffee Corner","-4.50","620.45"""").toByteArray(Charsets.UTF_16BE)
+
+        // When the Importer reads it
+        val reading = CommBankImporter().read(file)
+
+        // Then the file is refused at row 1 for the NUL, not for a header holding NULs
+        assertEquals(
+            refusedAt(1, "Encoding", "Row 1 has a NUL character, 0x00, so its text can't be stored"),
+            reading,
+        )
+    }
+
+    @Test
+    fun `a NUL as the file's first byte is the one refused, before a later byte that isn't UTF-8`() {
+        // Given a UTF-16 export with no byte-order mark: a NUL first, and its é a lone 0xE9 on row 2
+        val file = commBankFile(""""01/12/2026","Café","-4.50","620.45"""").toByteArray(Charsets.UTF_16BE)
+
+        // When the Importer reads it
+        val reading = CommBankImporter().read(file)
+
+        // Then the file is refused at row 1 for the NUL
+        assertEquals(
+            refusedAt(1, "Encoding", "Row 1 has a NUL character, 0x00, so its text can't be stored"),
+            reading,
+        )
+    }
+
+    @Test
     fun `a byte that isn't UTF-8 on a row before a NUL is the one refused`() {
         // Given a row holding the Windows-1252 é, the byte 0xE9, then a row whose description holds a NUL
         val file = """

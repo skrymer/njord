@@ -150,6 +150,33 @@ test("a Refused import is in the destructive tint: its badge, and its reason in 
     .toBe(destructive)
 })
 
+test("an Imported import's badge is filled in the secondary colour", async ({
+  page,
+  network,
+}) => {
+  // Given an Import the backend imported
+  network.use(handleListImports({ body: [firstImport] }))
+
+  // When the Imports screen opens
+  await page.goto("/imports")
+
+  // Then its badge's fill is the secondary colour
+  const secondary = await page.evaluate(() => {
+    const probe = document.createElement("div")
+    probe.style.backgroundColor = "var(--secondary)"
+    document.body.append(probe)
+    const colour = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    return colour
+  })
+  const badge = importRow(page, firstImport.fileName).getByText("Imported")
+  await expect
+    .poll(() =>
+      badge.evaluate((node) => getComputedStyle(node).backgroundColor)
+    )
+    .toBe(secondary)
+})
+
 test("an Import's details keep a long file name clear of their Close button", async ({
   page,
   network,
