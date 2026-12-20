@@ -99,6 +99,24 @@ describe("the Imports screen", () => {
     expect(details).toHaveTextContent(otherBankReason)
   })
 
+  it("opens an imported Import's details with no reason in them", async () => {
+    // Given an earlier Import the backend imported
+    server.use(handleListImports({ body: [firstImport] }))
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+
+    // When the user opens its row
+    await user.click(
+      await screen.findByRole("button", { name: "everyday-december.csv" })
+    )
+
+    // Then its details name the file and hold no reason
+    const details = await screen.findByRole("dialog", {
+      name: "everyday-december.csv",
+    })
+    expect(within(details).queryByRole("paragraph")).not.toBeInTheDocument()
+  })
+
   it("says the Imports couldn't load, and shows them once a retry succeeds", async () => {
     // Given the Imports API fails once, then answers
     server.use(handleListImports(() => backendUnavailable(), { once: true }))
