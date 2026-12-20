@@ -67,8 +67,9 @@ class ImportSizeLimitTest {
         // When the user imports it
         val response = importFile(account, file)
 
-        // Then it is refused as too large, and nothing is recorded
+        // Then it is refused as too large, with the same reason naming the limit, and nothing is recorded
         assertThat(response.statusCode()).isEqualTo(413)
+        assertThat(response.body()).contains(""""detail":"The file is larger than the 10 MB an Import takes"""")
         assertThat(dsl.fetchCount(IMPORT, IMPORT.ACCOUNT_ID.eq(account))).isZero()
     }
 
