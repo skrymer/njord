@@ -59,10 +59,24 @@ class ImportSizeLimitTest {
     }
 
     @Test
-    fun `a file of exactly 10 MB is taken, and its Import recorded`() {
-        // Given a CommBank Account, and a file of exactly 10 MB, which isn't CommBank's
+    fun `a file under 10 MB whose request is over 10 MB is refused as too large, and no Import is recorded`() {
+        // Given a CommBank Account, and a file whose multipart request is one byte over 10 MB
         val account = accounts.storeAccount().id
-        val file = ByteArray(TEN_MB) { 'x'.code.toByte() }
+        val file = ByteArray(TEN_MB - FRAMING + 1) { 'x'.code.toByte() }
+
+        // When the user imports it
+        val response = importFile(account, file)
+
+        // Then it is refused as too large, and nothing is recorded
+        assertThat(response.statusCode()).isEqualTo(413)
+        assertThat(dsl.fetchCount(IMPORT, IMPORT.ACCOUNT_ID.eq(account))).isZero()
+    }
+
+    @Test
+    fun `a file whose request is exactly 10 MB is taken, and its Import recorded`() {
+        // Given a CommBank Account, and a file whose multipart request is exactly 10 MB, which isn't CommBank's
+        val account = accounts.storeAccount().id
+        val file = ByteArray(TEN_MB - FRAMING) { 'x'.code.toByte() }
 
         // When the user imports it
         val response = importFile(account, file)
@@ -74,18 +88,10 @@ class ImportSizeLimitTest {
 
     /** Posts [file] as the dialog does, as multipart form data with the UI's token. */
     private fun importFile(account: Long, file: ByteArray): HttpResponse<String> {
-        val head = listOf(
-            "--$BOUNDARY",
-            """Content-Disposition: form-data; name="file"; filename="big.csv"""",
-            "Content-Type: text/csv",
-            "",
-            "",
-        ).joinToString(CRLF)
-        val body = head.toByteArray() + file + "$CRLF--$BOUNDARY--$CRLF".toByteArray()
         val request = HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/accounts/$account/imports"))
             .header("Authorization", "Bearer $TEST_UI_TOKEN")
             .header("Content-Type", "multipart/form-data; boundary=$BOUNDARY")
-            .POST(HttpRequest.BodyPublishers.ofByteArray(body))
+            .POST(HttpRequest.BodyPublishers.ofByteArray(multipartBody(file)))
             .build()
         return HttpClient.newHttpClient().use { it.send(request, HttpResponse.BodyHandlers.ofString()) }
     }
@@ -96,5 +102,20 @@ class ImportSizeLimitTest {
 
         /** Multipart's line break. */
         const val CRLF = "\r\n"
+
+        /** [file] as the request body's one multipart part. */
+        fun multipartBody(file: ByteArray): ByteArray {
+            val head = listOf(
+                "--$BOUNDARY",
+                """Content-Disposition: form-data; name="file"; filename="big.csv"""",
+                "Content-Type: text/csv",
+                "",
+                "",
+            ).joinToString(CRLF)
+            return head.toByteArray() + file + "$CRLF--$BOUNDARY--$CRLF".toByteArray()
+        }
+
+        /** The bytes a request adds around its file. */
+        val FRAMING = multipartBody(ByteArray(0)).size
     }
 }

@@ -66,6 +66,41 @@ class CommBankImporterTest {
     }
 
     @Test
+    fun `another bank's file is refused for its header even when a later row isn't CSV`() {
+        // Given another bank's header, then a row whose quotes don't match
+        val file = """
+            Date,Memo,Debit,Total
+            01/12/2026,"12" pizza",-4.50,620.45
+        """.trimIndent().toByteArray()
+
+        // When the Importer reads it
+        val reading = CommBankImporter().read(file)
+
+        // Then it is refused at row 1's header, the first row it couldn't read
+        assertEquals(refusedAt(1, "Header", """Row 1: the header "Date,Memo,Debit,Total" isn't CommBank's"""), reading)
+    }
+
+    @Test
+    fun `an unreadable row is refused before a later row that isn't CSV`() {
+        // Given a date the month doesn't have on row 2, then a row whose quotes don't match
+        val file = commBankFile(
+            """
+            31/11/2026,Coffee Corner,-4.50,620.45
+            01/12/2026,"12" pizza",-4.50,616.00
+            """.trimIndent(),
+        ).toByteArray()
+
+        // When the Importer reads it
+        val reading = CommBankImporter().read(file)
+
+        // Then it is refused at row 2's date, the first row it couldn't read
+        assertEquals(
+            refusedAt(2, "Transaction Date", """Row 2, Transaction Date: "31/11/2026" isn't a date"""),
+            reading,
+        )
+    }
+
+    @Test
     fun `a header that isn't CSV is refused as one that isn't CommBank's`() {
         // Given a file whose first line has text after a closing quote
         val file = """

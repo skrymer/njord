@@ -28,13 +28,13 @@ class CommBankImporter : Importer {
 
     override fun read(file: ByteArray): Reading =
         try {
-            Reading.Read(rowsOf(file).map(::transactionOf))
+            Reading.Read(rowsOf(file).map(::transactionOf).toList())
         } catch (unreadable: Unreadable) {
             Reading.Refused(unreadable.refusal)
         }
 
-    /** The file's rows after CommBank's header, blank lines left out. */
-    private fun rowsOf(file: ByteArray): List<Row> {
+    /** The file's rows after CommBank's header, blank lines left out, each read only as it's reached. */
+    private fun rowsOf(file: ByteArray): Sequence<Row> {
         if (file.isEmpty()) {
             throw Unreadable(Refusal(1, "Header", "Row 1: the file is empty, so it has no CommBank header"))
         }
@@ -57,18 +57,17 @@ class CommBankImporter : Importer {
      * [text]'s rows as standard CSV (RFC 4180), quoted or not, each numbered by the line it starts on, a
      * quoted line break included; a row that isn't CSV is refused with [notCsv] of its number.
      */
-    private fun rowsOf(text: String, notCsv: (Int) -> Refusal): List<Row> {
+    private fun rowsOf(text: String, notCsv: (Int) -> Refusal): Sequence<Row> = sequence {
         val parser = CSVFormat.RFC4180.parse(StringReader(text))
         val records = parser.iterator()
-        val rows = mutableListOf<Row>()
         while (true) {
             val number = parser.currentLineNumber.toInt() + 1
             val record = try {
-                if (records.hasNext()) records.next() else return rows
+                if (records.hasNext()) records.next() else break
             } catch (_: UncheckedIOException) {
                 throw Unreadable(notCsv(number))
             }
-            rows += Row(number, record.toList())
+            yield(Row(number, record.toList()))
         }
     }
 
