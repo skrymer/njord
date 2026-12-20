@@ -127,6 +127,33 @@ test("a Refused import is in the destructive tint: its badge, and its reason in 
     .toBe(destructive)
 })
 
+test("an Import's file name shows the focus ring once the keyboard reaches it", async ({
+  page,
+  network,
+}) => {
+  // Given an Import the backend refused, listed on the Imports screen
+  network.use(handleListImports({ body: [refusedImport] }))
+  await page.goto("/imports")
+  const trigger = importRow(page, "other-bank.csv").getByRole("button", {
+    name: "other-bank.csv",
+  })
+  /** Whether it draws an outline or a ring around itself. */
+  const ringed = () =>
+    trigger.evaluate((node) => {
+      const style = getComputedStyle(node)
+      return style.outlineStyle !== "none" || style.boxShadow !== "none"
+    })
+  expect(await ringed()).toBe(false)
+
+  // When the user tabs from Import CSV to the Import's file name
+  await page.getByRole("button", { name: "Import CSV" }).focus()
+  await page.keyboard.press("Tab")
+  await expect(trigger).toBeFocused()
+
+  // Then it draws the focus ring
+  await expect.poll(ringed).toBe(true)
+})
+
 test("a double-click on Create account creates one Account", async ({
   page,
   network,
