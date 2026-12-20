@@ -26,19 +26,6 @@ import {
   monthTransactionsQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen"
 import { LoadError } from "@/components/load-error"
-
-/**
- * The queries an Import changes: the Imports and every read of transactions, whatever its
- * parameters, and nothing else. Their ids come from the generated keys; the placeholders only
- * satisfy the key's type.
- */
-function changedByImport() {
-  return [
-    listImportsQueryKey(),
-    moneyInOutQueryKey({ query: { today: "" } }),
-    monthTransactionsQueryKey({ query: { month: "" } }),
-  ].map(([key]) => key._id)
-}
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -62,6 +49,18 @@ import {
 
 /** The one Institution an Account can be at, which the New account form shows and creates the Account at. */
 const INSTITUTION: Account["institution"] = "COMMBANK"
+
+/**
+ * The ids of the queries an Import changes: the Imports and every read of transactions, whatever
+ * its parameters, and nothing else. The placeholders only satisfy the generated key's type.
+ */
+const CHANGED_BY_IMPORT = new Set<string>(
+  [
+    listImportsQueryKey(),
+    moneyInOutQueryKey({ query: { today: "" } }),
+    monthTransactionsQueryKey({ query: { month: "" } }),
+  ].map(([key]) => key._id)
+)
 
 /** A file the backend refused: an outcome, not a failed request, so it says why rather than offering a Retry. */
 function RefusedOutcome({
@@ -286,9 +285,7 @@ function ImportForm() {
     onSuccess: () =>
       queryClient.invalidateQueries({
         predicate: ({ queryKey }) =>
-          changedByImport().some(
-            (id) => (queryKey[0] as { _id?: string })._id === id
-          ),
+          CHANGED_BY_IMPORT.has((queryKey[0] as { _id?: string })._id ?? ""),
       }),
   })
   const [created, setCreated] = useState<Account[]>([])

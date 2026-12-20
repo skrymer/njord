@@ -1,5 +1,5 @@
 import { useId } from "react"
-import { format, parse } from "date-fns"
+import { format } from "date-fns"
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts"
 
 import type { MonthInOutResponse } from "@/api/generated"
@@ -11,15 +11,12 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart"
 
+import { dateOf, monthName } from "./months"
+
 const chartConfig = {
   moneyIn: { label: "Money in", color: "var(--money-in)" },
   moneyOut: { label: "Money out", color: "var(--money-out)" },
 } satisfies ChartConfig
-
-/** A month as the API sends it, `yyyy-MM`, as a date. */
-function dateOf(month: string) {
-  return parse(month, "yyyy-MM", new Date())
-}
 
 /**
  * One column per month: money in stacked above the zero line, money out (negative) below it. The
@@ -65,9 +62,7 @@ export function MonthsChart({
             <ChartTooltip
               content={
                 <ChartTooltipContent
-                  labelFormatter={(month) =>
-                    format(dateOf(String(month)), "MMMM yyyy")
-                  }
+                  labelFormatter={(month) => monthName(String(month))}
                 />
               }
             />
@@ -94,7 +89,7 @@ export function MonthsChart({
                 {data.map(({ month }) => (
                   <Cell
                     key={month}
-                    aria-label={`${format(dateOf(month), "MMMM yyyy")}, ${chartConfig[series].label.toLowerCase()}`}
+                    aria-label={`${monthName(month)}, ${chartConfig[series].label.toLowerCase()}`}
                     fillOpacity={month === selected ? 1 : 0.35}
                   />
                 ))}

@@ -64,8 +64,7 @@ class MoneyInOutLatencyTest {
         val timings = timed("/api/money-in-out?today=2026-12-20")
 
         // Then it meets ADR 0001's dashboard targets
-        assertThat(percentile(timings, P95)).describedAs("p95 of %s", summary(timings)).isLessThan(P95_TARGET_MS)
-        assertThat(percentile(timings, P99)).describedAs("p99 of %s", summary(timings)).isLessThan(P99_TARGET_MS)
+        assertMeetsTargets(timings)
     }
 
     @Test
@@ -75,8 +74,13 @@ class MoneyInOutLatencyTest {
         val timings = timed("/api/money-in-out/transactions?month=2026-12")
 
         // Then it meets ADR 0001's dashboard targets
-        assertThat(percentile(timings, P95)).describedAs("p95 of %s", summary(timings)).isLessThan(P95_TARGET_MS)
-        assertThat(percentile(timings, P99)).describedAs("p99 of %s", summary(timings)).isLessThan(P99_TARGET_MS)
+        assertMeetsTargets(timings)
+    }
+
+    private fun assertMeetsTargets(timings: List<Double>) {
+        val summary = summary(timings)
+        assertThat(percentile(timings, P95)).describedAs("p95 of %s", summary).isLessThan(P95_TARGET_MS)
+        assertThat(percentile(timings, P99)).describedAs("p99 of %s", summary).isLessThan(P99_TARGET_MS)
     }
 
     /** Each call's time in milliseconds, after the warm-up calls, which aren't counted. */

@@ -14,7 +14,7 @@ import { everyday } from "./accounts"
 import { importsThatGrow } from "./imports"
 
 /** A second Account, so a month's transactions span more than one. */
-export const saver = {
+const saver = {
   id: 2,
   name: "Saver",
   institution: "COMMBANK",
@@ -38,7 +38,7 @@ function transaction(
 }
 
 /** The baseline user's transactions by month, newest first as the backend lists them. */
-export const transactionsByMonth: Record<string, MonthTransactionResponse[]> = {
+const transactionsByMonth: Record<string, MonthTransactionResponse[]> = {
   "2026-12": [
     transaction(14, "2026-12-09", "Rent", -45_000, saver),
     transaction(13, "2026-12-05", "Refund Acme", 2_000),
@@ -49,10 +49,7 @@ export const transactionsByMonth: Record<string, MonthTransactionResponse[]> = {
 }
 
 /** The baseline's totals for the months it has transactions in; every other month is zero. */
-export const totalsByMonth: Record<
-  string,
-  Omit<MonthInOutResponse, "month">
-> = {
+const totalsByMonth: Record<string, Omit<MonthInOutResponse, "month">> = {
   "2026-12": {
     moneyInCents: 502_000,
     moneyOutCents: -57_345,
@@ -64,7 +61,7 @@ export const totalsByMonth: Record<
 const zero = { moneyInCents: 0, moneyOutCents: 0, netCents: 0 }
 
 /** The 12 months, as `yyyy-MM`, ending with [today]'s, oldest first, as the backend takes them. */
-export function monthsEndingWith(today: string): string[] {
+function monthsEndingWith(today: string): string[] {
   const [year, month] = today.split("-").map(Number)
   return Array.from({ length: 12 }, (_, i) =>
     new Date(Date.UTC(year, month - 12 + i, 1)).toISOString().slice(0, 7)
@@ -76,7 +73,7 @@ export function monthsEndingWith(today: string): string[] {
  * transactions, from [transactions]. As the backend does, a request without its `today` or
  * `month` is refused (400), in its words.
  */
-export function moneyInOutOf(
+function moneyInOutOf(
   totals: () => Record<string, Omit<MonthInOutResponse, "month">>,
   transactions: () => Record<string, MonthTransactionResponse[]>
 ) {
@@ -100,7 +97,7 @@ export function moneyInOutOf(
 }
 
 /** December as it reads once an Import into Everyday has added its 3 rows. */
-export const decemberAfterImport = {
+const decemberAfterImport = {
   totals: { moneyInCents: 502_000, moneyOutCents: -58_995, netCents: 443_005 },
   transactions: [
     transaction(17, "2026-12-15", "Coffee Corner", -550),

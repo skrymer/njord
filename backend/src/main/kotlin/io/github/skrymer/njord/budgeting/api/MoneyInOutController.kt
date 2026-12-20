@@ -44,7 +44,7 @@ class MoneyInOutController(private val moneyInOut: MoneyInOutService) {
     /** Refuses a `today` or `month` that doesn't parse, naming the form it takes. */
     @ExceptionHandler
     fun unreadable(error: MethodArgumentTypeMismatchException): ProblemDetail {
-        val form = if (error.requiredType == YearMonth::class.java) "a month as $MONTH" else "a date as $DATE"
+        val form = if (isMonth(error.requiredType)) "a month as $MONTH" else "a date as $DATE"
         val detail = "${error.name} must be $form, not '${error.value}'"
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail)
     }
@@ -52,9 +52,11 @@ class MoneyInOutController(private val moneyInOut: MoneyInOutService) {
     /** Refuses a request without its `today` or `month`: the server never supplies the client's day. */
     @ExceptionHandler
     fun missing(error: MissingServletRequestParameterException): ProblemDetail {
-        val form = if (error.methodParameter?.parameterType == YearMonth::class.java) MONTH else DATE
+        val form = if (isMonth(error.methodParameter?.parameterType)) MONTH else DATE
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "${error.parameterName} is required, as $form")
     }
+
+    private fun isMonth(type: Class<*>?) = type == YearMonth::class.java
 
     private companion object {
         const val DATE = "yyyy-MM-dd"

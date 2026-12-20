@@ -2,8 +2,6 @@
 
 import type { Direction } from "@/components/amount"
 
-export type { Direction }
-
 export type SampleTransaction = {
   id: string
   date: string

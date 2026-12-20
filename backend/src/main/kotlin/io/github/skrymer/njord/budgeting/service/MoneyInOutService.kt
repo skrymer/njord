@@ -13,9 +13,9 @@ import java.time.YearMonth
 /** Money in and Money out for the months the Money in & out screen shows, and what made them up. */
 @Service
 class MoneyInOutService(private val transactions: ImportedTransactions) {
-    /** The [count] months ending with the client's [today], oldest first. */
-    fun endingWith(today: LocalDate, count: Int = MONTHS_SHOWN): List<MonthInOut> {
-        val months = Months.endingWith(today, count)
+    /** The 12 months ending with the client's [today], oldest first. */
+    fun endingWith(today: LocalDate): List<MonthInOut> {
+        val months = Months.endingWith(today, MONTHS_SHOWN)
         val dated = transactions.dated(months.first().atDay(1), months.last().atEndOfMonth())
         return MoneyInOut.per(months, dated.map { it.transaction })
     }

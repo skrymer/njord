@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { format, parse, parseISO } from "date-fns"
+import { format, parseISO } from "date-fns"
 
 import type { MonthInOutResponse } from "@/api/generated"
 import {
@@ -33,11 +33,7 @@ import {
 import { ImportDialog } from "@/features/imports"
 
 import { MonthsChart } from "./months-chart"
-
-/** A month as the API sends it, `yyyy-MM`, as the user reads it: "December 2026". */
-function monthName(month: string) {
-  return format(parse(month, "yyyy-MM", new Date()), "MMMM yyyy")
-}
+import { monthName } from "./months"
 
 /** A signed amount as its size and direction: below zero is out. */
 function SignedAmount({ cents, large }: { cents: number; large?: boolean }) {
