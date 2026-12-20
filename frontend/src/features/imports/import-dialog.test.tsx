@@ -19,7 +19,7 @@ import {
   otherBankReason,
 } from "../../../test/mocks/handlers/imports"
 import { server } from "../../../test/mocks/node"
-import { backendUnavailable } from "../../../test/mocks/responses"
+import { backendUnavailable, problem } from "../../../test/mocks/responses"
 import { renderWithProviders } from "../../../test/render"
 import App from "../../App"
 import { ImportsScreen } from "./imports-screen"
@@ -309,6 +309,27 @@ describe("the import dialog", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       "No Account 7"
     )
+  })
+
+  it("offers no Retry for a file over the size limit, since the same file is refused again", async () => {
+    // Given a backend that refuses the file for its size
+    const limit = "The file is larger than the 10 MB an Import takes"
+    server.use(handleImportFile(() => problem(413, limit)))
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+
+    // When the user imports the file
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+
+    // Then the banner gives the limit, and offers no Retry
+    const banner = await within(dialog).findByRole("alert")
+    expect(banner).toHaveTextContent(limit)
+    expect(
+      within(banner).queryByRole("button", { name: "Retry" })
+    ).not.toBeInTheDocument()
   })
 
   it("keeps naming the file that failed once the file field is cleared", async () => {

@@ -119,9 +119,16 @@ class CommBankImporter : Importer {
     /** [value] in quotes, [shortened]. */
     private fun quoted(value: String) = "\"${shortened(value)}\""
 
-    /** [value] shortened to 40 characters, ending in an ellipsis, so a reason stays a line long. */
+    /**
+     * [value] shortened to 40 characters, ending in an ellipsis, so a reason stays a line long; counted in code
+     * points, so an emoji's surrogate pair is never cut in half.
+     */
     private fun shortened(value: String) =
-        if (value.length > QUOTED_LENGTH) value.take(QUOTED_LENGTH - 1) + "…" else value
+        if (value.codePointCount(0, value.length) > QUOTED_LENGTH) {
+            value.substring(0, value.offsetByCodePoints(0, QUOTED_LENGTH - 1)) + "…"
+        } else {
+            value
+        }
 
     private fun cents(amount: String) = Cents(BigDecimal(amount).movePointRight(2).longValueExact())
 
@@ -143,20 +150,33 @@ private data class Row(val number: Int, val fields: List<String>)
 /** A row the Importer can't read: [CommBankImporter.read] turns it into its Refusal, so it never leaves. */
 private class Unreadable(val refusal: Refusal) : RuntimeException()
 
-/** A file's text as UTF-8, never with a character replaced. */
+/** A file's text as UTF-8, never with a character replaced, and holding nothing a database's text can't. */
 private object StrictUtf8 {
-    /** The file's text, or its refusal at the first row with a byte that isn't UTF-8. */
+    /**
+     * The file's text, or its refusal at the first row with a byte that isn't UTF-8 or a NUL, which is valid
+     * UTF-8 but no PostgreSQL text holds.
+     */
     fun decode(file: ByteArray): String {
+        val nul = file.indexOf(0)
         val bytes = ByteBuffer.wrap(file)
         return try {
-            Charsets.UTF_8.newDecoder().decode(bytes).toString()
+            val text = Charsets.UTF_8.newDecoder().decode(bytes).toString()
+            if (nul >= 0) throw Unreadable(refusalAt(file, nul))
+            text
         } catch (_: CharacterCodingException) {
-            // The decoder stops at the bad byte, so the text before it decodes, ending in the bad byte's row.
-            val row = String(file, 0, bytes.position(), Charsets.UTF_8).lines().size
-            val byte = "0x%02X".format(file[bytes.position()])
-            throw Unreadable(
-                Refusal(row, "Encoding", "Row $row has a byte that isn't UTF-8, so its text can't be read: $byte"),
-            )
+            // The decoder stops at the bad byte, so the text before it decodes; a NUL before it comes first.
+            throw Unreadable(refusalAt(file, if (nul in 0 until bytes.position()) nul else bytes.position()))
+        }
+    }
+
+    /** The refusal for the NUL or the byte that isn't UTF-8 at [position], at its row. */
+    private fun refusalAt(file: ByteArray, position: Int): Refusal {
+        val row = String(file, 0, position, Charsets.UTF_8).lines().size
+        val byte = "0x%02X".format(file[position])
+        return if (file[position] == 0.toByte()) {
+            Refusal(row, "Encoding", "Row $row has a NUL character, $byte, so its text can't be stored")
+        } else {
+            Refusal(row, "Encoding", "Row $row has a byte that isn't UTF-8, so its text can't be read: $byte")
         }
     }
 }

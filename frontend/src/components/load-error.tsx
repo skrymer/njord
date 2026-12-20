@@ -22,7 +22,7 @@ function reasonOf(error: unknown): string | undefined {
 
 /**
  * A screen's data that failed to load: says why when the backend gave a reason, and stays until
- * the user retries.
+ * the user retries; with no `onRetry`, for a request that can't succeed again, until they move on.
  */
 export function LoadError({
   title,
@@ -31,7 +31,7 @@ export function LoadError({
 }: {
   title: string
   error?: unknown
-  onRetry: () => void
+  onRetry?: () => void
 }) {
   const titleId = useId()
   return (
@@ -45,12 +45,14 @@ export function LoadError({
         {reasonOf(error) ??
           "njord's backend didn't answer. Retrying usually brings it back."}
       </AlertDescription>
-      <AlertAction>
-        {/* A plain button: a banner can sit inside a form, which a Retry must not submit. */}
-        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-          Retry
-        </Button>
-      </AlertAction>
+      {onRetry && (
+        <AlertAction>
+          {/* A plain button: a banner can sit inside a form, which a Retry must not submit. */}
+          <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+            Retry
+          </Button>
+        </AlertAction>
+      )}
     </Alert>
   )
 }

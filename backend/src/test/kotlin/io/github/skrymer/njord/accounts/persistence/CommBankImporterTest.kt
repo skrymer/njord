@@ -239,6 +239,43 @@ class CommBankImporterTest {
     }
 
     @Test
+    fun `a NUL character refuses the file, naming the first row that has one, as text that can't be stored`() {
+        // Given a good row, then one whose description holds a NUL, valid UTF-8 but no character text holds,
+        // then another good row
+        val file = """
+            "Transaction Date","Description","Amount","Balance"
+            "03/12/2026","Salary Acme Pty","2500.00","3120.45"
+            "01/12/2026","Sal${'\u0000'}ary","-4.50","620.45"
+            "30/11/2026","Rent","-450.00","624.95"
+        """.trimIndent().toByteArray()
+
+        // When the Importer reads it
+        val reading = CommBankImporter().read(file)
+
+        // Then the file is refused at that row, for its encoding
+        assertEquals(
+            refusedAt(3, "Encoding", "Row 3 has a NUL character, 0x00, so its text can't be stored"),
+            reading,
+        )
+    }
+
+    @Test
+    fun `a byte that isn't UTF-8 on a row before a NUL is the one refused`() {
+        // Given a row holding the Windows-1252 é, the byte 0xE9, then a row whose description holds a NUL
+        val file = """
+            "Transaction Date","Description","Amount","Balance"
+            "01/12/2026","Café","-4.50","620.45"
+            "30/11/2026","R${'\u0000'}ent","-450.00","624.95"
+        """.trimIndent().toByteArray(Charsets.ISO_8859_1)
+
+        // When the Importer reads it
+        val reading = CommBankImporter().read(file)
+
+        // Then the file is refused at the first of them, for the byte
+        assertRefusedAt(reading, row = 2, field = "Encoding", quoted = ": 0xE9")
+    }
+
+    @Test
     fun `a byte that isn't UTF-8 is named by its row in a file whose lines end in a carriage return alone`() {
         // Given a file saved with old Mac line endings, its third row holding the Windows-1252 byte 0xE9
         val file = listOf(
@@ -461,6 +498,19 @@ class CommBankImporterTest {
             assertContains(refusal.reason, value.take(39) + "…")
             assertFalse(value in refusal.reason, value)
         }
+    }
+
+    @Test
+    fun `a quoted value is shortened by its characters, never cutting one in half`() {
+        // Given a date of 38 letters, an emoji (two UTF-16 units) and two more letters: 41 characters
+        val value = "a".repeat(38) + "😀" + "zz"
+        val file = commBankFile(""""$value","Coffee Corner","-4.50","620.45"""").toByteArray()
+
+        // When the Importer reads it
+        val reading = CommBankImporter().read(file)
+
+        // Then the reason quotes its first 39 characters, the emoji whole, and an ellipsis
+        assertRefusedAt(reading, row = 2, field = "Transaction Date", quoted = "\"${"a".repeat(38)}😀…\"")
     }
 
     @Test

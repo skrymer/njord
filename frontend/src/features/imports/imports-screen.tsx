@@ -48,7 +48,8 @@ function ImportDetails({ item }: { item: Import }) {
         {item.fileName}
       </SheetTrigger>
       <SheetContent className="data-[side=right]:sm:max-w-md">
-        <SheetHeader>
+        {/* Right padding clear of the sheet's Close (X), which sits over the header's top-right corner. */}
+        <SheetHeader className="pr-12">
           <SheetTitle className="wrap-anywhere">{item.fileName}</SheetTitle>
         </SheetHeader>
         {item.reason && (
