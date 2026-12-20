@@ -6,7 +6,13 @@ import {
 } from "@/api/generated/msw.gen"
 
 import { accountsThatGrow } from "../test/mocks/handlers/accounts"
-import { firstImport, importsThatGrow } from "../test/mocks/handlers/imports"
+import {
+  firstImport,
+  importsThatGrow,
+  importsThatRefuse,
+  otherBankReason,
+  refusedImport,
+} from "../test/mocks/handlers/imports"
 import { backendUnavailable } from "../test/mocks/responses"
 import { expect, test } from "./support/network"
 
@@ -43,6 +49,163 @@ async function expectTextWithin(element: Locator, dialog: Locator) {
   const dialogBox = (await dialog.boundingBox())!
   expect(textRight).toBeLessThanOrEqual(dialogBox.x + dialogBox.width)
 }
+
+test("a refused file says why in the dialog, and its Import lists the reason in its details", async ({
+  page,
+  network,
+}) => {
+  // Given a backend that refuses every file as another bank's export
+  network.use(...importsThatRefuse())
+  await page.goto("/imports")
+
+  // When the user imports other-bank.csv into Everyday
+  const dialog = await openImportDialog(page)
+  await pickFile(dialog, "other-bank.csv")
+  await chooseAccount(page, dialog, "Everyday")
+  await dialog.getByRole("button", { name: "Import" }).click()
+
+  // Then the dialog says it was refused, why, and that nothing was added, with no Retry
+  const outcome = dialog.getByRole("status", { name: "Refused" })
+  await expect(outcome).toContainText(otherBankReason)
+  await expect(outcome).toContainText("Nothing was added to Everyday")
+  await expect(dialog.getByRole("button", { name: "Retry" })).toHaveCount(0)
+
+  // And once closed, the Imports screen lists it as Refused, its reason in the row's details
+  await outcome.getByRole("button", { name: "Close" }).click()
+  const row = page
+    .getByRole("table", { name: "Imports" })
+    .getByRole("row")
+    .filter({ hasText: "other-bank.csv" })
+  await expect(row).toContainText("Refused")
+  await row.getByRole("button", { name: "other-bank.csv" }).click()
+  const details = page.getByRole("dialog", { name: "other-bank.csv" })
+  await expect(details).toContainText(otherBankReason)
+})
+
+test("a refused file's reason runs the width of its outcome, not squeezed beside the buttons", async ({
+  page,
+  network,
+}) => {
+  // Given a backend that refuses every file as another bank's export
+  network.use(...importsThatRefuse())
+  await page.goto("/imports")
+
+  // When the user imports other-bank.csv into Everyday
+  const dialog = await openImportDialog(page)
+  await pickFile(dialog, "other-bank.csv")
+  await chooseAccount(page, dialog, "Everyday")
+  await dialog.getByRole("button", { name: "Import" }).click()
+
+  // Then the reason takes most of the outcome's width
+  const outcome = dialog.getByRole("status", { name: "Refused" })
+  const reason = outcome.getByText(otherBankReason)
+  await expect(reason).toBeVisible()
+  const outcomeBox = (await outcome.boundingBox())!
+  const reasonBox = (await reason.boundingBox())!
+  expect(reasonBox.width).toBeGreaterThan(outcomeBox.width * 0.6)
+})
+
+/** A theme colour, such as `destructive`, as the browser computes it, to compare with an element's. */
+async function themeColour(page: Page, token: string) {
+  return page.evaluate((name) => {
+    const probe = document.createElement("div")
+    probe.style.color = `var(--${name})`
+    document.body.append(probe)
+    const colour = getComputedStyle(probe).color
+    probe.remove()
+    return colour
+  }, token)
+}
+
+/** The Imports row whose file is [fileName]. */
+function importRow(page: Page, fileName: string) {
+  return page
+    .getByRole("table", { name: "Imports" })
+    .getByRole("row")
+    .filter({ hasText: fileName })
+}
+
+test("a Refused import is in the destructive tint: its badge, and its reason in the details", async ({
+  page,
+  network,
+}) => {
+  // Given an Import the backend refused
+  network.use(handleListImports({ body: [refusedImport] }))
+
+  // When the Imports screen opens
+  await page.goto("/imports")
+
+  // Then its badge is in the destructive colour
+  const destructive = await themeColour(page, "destructive")
+  const colourOf = (element: Locator) =>
+    element.evaluate((node) => getComputedStyle(node).color)
+  const row = importRow(page, "other-bank.csv")
+  await expect.poll(() => colourOf(row.getByText("Refused"))).toBe(destructive)
+
+  // And once the user opens its details, so is its reason
+  await row.getByRole("button", { name: "other-bank.csv" }).click()
+  const details = page.getByRole("dialog", { name: "other-bank.csv" })
+  await expect
+    .poll(() => colourOf(details.getByText(otherBankReason)))
+    .toBe(destructive)
+})
+
+test("an Import's details keep a long file name clear of their Close button", async ({
+  page,
+  network,
+}) => {
+  // Given a refused Import whose file name runs to 255 characters
+  const fileName = `${"f".repeat(251)}.csv`
+  network.use(handleListImports({ body: [{ ...refusedImport, fileName }] }))
+  await page.goto("/imports")
+
+  // When the user opens its details
+  await importRow(page, fileName)
+    .getByRole("button", { name: fileName })
+    .click()
+
+  // Then the title, wrapped, never runs under the Close button
+  const details = page.getByRole("dialog", { name: fileName })
+  const title = details.getByRole("heading", { name: fileName })
+  await expect(title).toBeVisible()
+  const titleBox = (await title.boundingBox())!
+  const closeBox = (await details
+    .getByRole("button", { name: "Close" })
+    .boundingBox())!
+  const overlaps =
+    titleBox.x < closeBox.x + closeBox.width &&
+    closeBox.x < titleBox.x + titleBox.width &&
+    titleBox.y < closeBox.y + closeBox.height &&
+    closeBox.y < titleBox.y + titleBox.height
+  expect(overlaps).toBe(false)
+})
+
+test("an Import's file name shows the focus ring once the keyboard reaches it", async ({
+  page,
+  network,
+}) => {
+  // Given an Import the backend refused, listed on the Imports screen
+  network.use(handleListImports({ body: [refusedImport] }))
+  await page.goto("/imports")
+  const trigger = importRow(page, "other-bank.csv").getByRole("button", {
+    name: "other-bank.csv",
+  })
+  /** Whether it draws an outline or a ring around itself. */
+  const ringed = () =>
+    trigger.evaluate((node) => {
+      const style = getComputedStyle(node)
+      return style.outlineStyle !== "none" || style.boxShadow !== "none"
+    })
+  expect(await ringed()).toBe(false)
+
+  // When the user tabs from Import CSV to the Import's file name
+  await page.getByRole("button", { name: "Import CSV" }).focus()
+  await page.keyboard.press("Tab")
+  await expect(trigger).toBeFocused()
+
+  // Then it draws the focus ring
+  await expect.poll(ringed).toBe(true)
+})
 
 test("a double-click on Create account creates one Account", async ({
   page,

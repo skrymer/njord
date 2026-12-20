@@ -3,8 +3,8 @@ package io.github.skrymer.njord.accounts.persistence
 import io.github.skrymer.njord.accounts.domain.Account
 import io.github.skrymer.njord.accounts.domain.Import
 import io.github.skrymer.njord.accounts.domain.ImportStatus
-import io.github.skrymer.njord.accounts.domain.ImportedTransaction
 import io.github.skrymer.njord.accounts.domain.ImportFile
+import io.github.skrymer.njord.accounts.domain.Reading
 import io.github.skrymer.njord.accounts.service.ImportRepository
 import io.github.skrymer.njord.jooq.tables.references.ACCOUNT
 import io.github.skrymer.njord.jooq.tables.references.IMPORT
@@ -16,20 +16,16 @@ import java.time.ZoneOffset
 
 @Repository
 class JooqImportRepository(private val dsl: DSLContext) : ImportRepository {
-    override fun record(
-        account: Account,
-        file: ImportFile,
-        at: Instant,
-        status: ImportStatus,
-        transactions: List<ImportedTransaction>,
-    ): Import {
+    override fun record(account: Account, file: ImportFile, at: Instant, reading: Reading): Import {
+        val transactions = reading.transactions
         val id = dsl.insertInto(IMPORT)
             .set(IMPORT.ACCOUNT_ID, account.id)
             .set(IMPORT.FILE_NAME, file.name)
             .set(IMPORT.FILE, file.bytes)
             .set(IMPORT.IMPORTED_AT, at.atOffset(ZoneOffset.UTC))
             .set(IMPORT.ADDED, transactions.size)
-            .set(IMPORT.STATUS, status.name)
+            .set(IMPORT.STATUS, reading.status.name)
+            .set(IMPORT.REASON, reading.reason)
             .returningResult(IMPORT.ID)
             .fetchSingle { checkNotNull(it.value1()) { "A stored import has an id" } }
         dsl.batchInsert(
@@ -44,7 +40,7 @@ class JooqImportRepository(private val dsl: DSLContext) : ImportRepository {
                 }
             },
         ).execute()
-        return Import(id, at, file.name, account, transactions.size, status)
+        return Import(id, at, file.name, account, transactions.size, reading.status, reading.reason)
     }
 
     /** Every Import's summary, without the stored file, which a list never shows. */
@@ -62,6 +58,7 @@ class JooqImportRepository(private val dsl: DSLContext) : ImportRepository {
                     row.into(ACCOUNT).toAccount(),
                     import.added,
                     ImportStatus.valueOf(import.status),
+                    import.reason,
                 )
             }
 }

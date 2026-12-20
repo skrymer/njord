@@ -15,9 +15,15 @@ import { everyday } from "../../../test/mocks/handlers/accounts"
 import {
   firstImport,
   importsThatGrow,
+  importsThatRefuse,
+  otherBankReason,
 } from "../../../test/mocks/handlers/imports"
 import { server } from "../../../test/mocks/node"
-import { backendUnavailable } from "../../../test/mocks/responses"
+import {
+  backendUnavailable,
+  gatewayFailure,
+  problem,
+} from "../../../test/mocks/responses"
 import { renderWithProviders } from "../../../test/render"
 import App from "../../App"
 import { ImportsScreen } from "./imports-screen"
@@ -51,6 +57,87 @@ describe("the import dialog", () => {
     expect(
       await within(dialog).findByRole("status", { name: "Imported" })
     ).toHaveTextContent("statement.csv: 3 rows added to Everyday")
+  })
+
+  it("says a refused file was refused, why, and that nothing was added", async () => {
+    // Given a backend that refuses every file as another bank's export
+    server.use(...importsThatRefuse())
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+
+    // When the user imports one into Everyday
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "other-bank.csv", { type: "text/csv" })
+    )
+
+    // Then the dialog says it was refused, with the reason, and that nothing was added
+    const outcome = await within(dialog).findByRole("status", {
+      name: "Refused",
+    })
+    expect(outcome).toHaveTextContent(otherBankReason)
+    expect(outcome).toHaveTextContent("Nothing was added to Everyday")
+    expect(
+      within(dialog).queryByRole("status", { name: "Imported" })
+    ).not.toBeInTheDocument()
+  })
+
+  it("goes back to the form from a refusal on Choose another file, keeping the Account and clearing the file", async () => {
+    // Given a file refused on its way into Everyday
+    server.use(...importsThatRefuse())
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "other-bank.csv", { type: "text/csv" })
+    )
+    await within(dialog).findByRole("status", { name: "Refused" })
+
+    // When the user chooses another file
+    await user.click(
+      within(dialog).getByRole("button", { name: "Choose another file" })
+    )
+
+    // Then the refusal gives way to the form, Everyday still chosen, no file picked, so Import waits
+    expect(
+      within(dialog).queryByRole("status", { name: "Refused" })
+    ).not.toBeInTheDocument()
+    expect(
+      within(dialog).getByRole("combobox", { name: "Account" })
+    ).toHaveTextContent("Everyday")
+    expect(
+      within(dialog).getByLabelText<HTMLInputElement>("CommBank CSV file").files
+    ).toHaveLength(0)
+    expect(
+      within(dialog).getByRole("button", { name: "Import" })
+    ).toBeDisabled()
+  })
+
+  it("offers Close beside a refusal, and no Retry, since the same file is refused again", async () => {
+    // Given a file refused on its way into Everyday
+    server.use(...importsThatRefuse())
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "other-bank.csv", { type: "text/csv" })
+    )
+    const outcome = await within(dialog).findByRole("status", {
+      name: "Refused",
+    })
+    expect(
+      within(dialog).queryByRole("button", { name: "Retry" })
+    ).not.toBeInTheDocument()
+
+    // When the user closes it from the outcome's own Close, beside Choose another file
+    await user.click(within(outcome).getByRole("button", { name: "Close" }))
+
+    // Then the dialog is gone
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Import CSV" })
+      ).not.toBeInTheDocument()
+    )
   })
 
   it("keeps its form's submit to itself, so the browser never reloads the page", async () => {
@@ -226,6 +313,72 @@ describe("the import dialog", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       "No Account 7"
     )
+  })
+
+  it("offers no Retry for a file over the size limit, since the same file is refused again", async () => {
+    // Given a backend that refuses the file for its size
+    const limit = "The file is larger than the 10 MB an Import takes"
+    server.use(handleImportFile(() => problem(413, limit)))
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+
+    // When the user imports the file
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+
+    // Then the banner gives the limit, and offers no Retry
+    const banner = await within(dialog).findByRole("alert")
+    expect(banner).toHaveTextContent(limit)
+    expect(
+      within(banner).queryByRole("button", { name: "Retry" })
+    ).not.toBeInTheDocument()
+  })
+
+  it("offers Retry for a refusal that isn't the size limit, which may succeed once sent again", async () => {
+    // Given a backend that fails the import with a problem of its own
+    server.use(
+      handleImportFile(() => problem(500, "The database is restarting"))
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+
+    // When the user imports the file
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+
+    // Then the banner gives the reason, and offers Retry
+    const banner = await within(dialog).findByRole("alert")
+    expect(banner).toHaveTextContent("The database is restarting")
+    expect(
+      within(banner).queryByRole("button", { name: "Retry" })
+    ).toBeInTheDocument()
+  })
+
+  it("offers Retry when an import fails with a reply that isn't JSON", async () => {
+    // Given a gateway that answers the import in plain text
+    server.use(handleImportFile(() => gatewayFailure()))
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+
+    // When the user imports the file
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+
+    // Then the banner, rather than a crashed screen, says the backend didn't answer, and offers Retry
+    await waitFor(() =>
+      expect(within(dialog).queryByRole("alert")).toBeInTheDocument()
+    )
+    const banner = within(dialog).getByRole("alert")
+    expect(banner).toHaveTextContent("njord's backend didn't answer")
+    expect(
+      within(banner).queryByRole("button", { name: "Retry" })
+    ).toBeInTheDocument()
   })
 
   it("keeps naming the file that failed once the file field is cleared", async () => {

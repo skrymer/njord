@@ -19,12 +19,16 @@ _Avoid_: Wallet
 One run that brings a file or a sync window from an **Institution** into njord, committed whole or
 not at all. The user can undo a whole **Import**, never a single row: it removes the **Imported
 transactions** it added (not those an earlier **Import** brought in) and unpairs their **Transfers**.
+A file refused before any **Importer** reads it, such as one over njord's size limit, is no
+**Import**: it is refused at once and kept nowhere.
 _Avoid_: Upload, sync job
 
 **Importer**:
 The adapter that reads one **Institution**'s format and yields **Imported transactions**. It
 refuses a whole file whose header isn't its format's or that has any row it can't read, naming
-the row, and imports none of it.
+the row, and imports none of it. A row that isn't in its format's text encoding is one it can't
+read: it is never stored with characters replaced. A file with its format's header and no rows is no refusal: the
+**Import** adds nothing, as an export of a period with no transactions does.
 _Avoid_: Parser, connector
 
 **Imported transaction**:
@@ -49,6 +53,12 @@ _Avoid_: Internal payment
 **Opening balance**:
 What an **Account** held just before its oldest **Imported transaction**: that transaction's
 reported balance less its amount. It moves back when an older file is imported.
+
+**Refused import**:
+An **Import** whose file its **Importer** refused. It keeps the file and the **Importer**'s reason,
+which names the row and the field and quotes the value it couldn't read, shortened. It adds no
+**Imported transactions**, and has nothing to undo.
+_Avoid_: Failed import, rejected upload
 
 **Flagged import**:
 An **Import** whose reconciliation against the **Institution**'s reported balance or holdings did

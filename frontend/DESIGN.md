@@ -75,6 +75,16 @@ everywhere a number can sit above another.
   that the backend didn't answer), with Retry; the form stays below it, so a retry needs nothing
   re-entered. Anywhere else the failure shows (a sidebar heading), it is only a mark, never a
   second banner. Chosen by UI prototype, 2026-12-16: at the top it stands out more.
+- **Sheet:** a table row's details open in a right-hand sheet, 448px wide (`max-w-md`), never in
+  a dialog or an expanding row. On the Imports screen every row opens one, Imported or Refused,
+  and a **Refused import**'s reason sits there, in `destructive` text; the row itself shows only
+  the Refused badge and a muted info mark. Chosen by UI prototype, 2026-12-20: a sheet also has
+  room for a successful run's details, and the 384px default wrapped the reason too often.
+- **Refused outcome:** a file the backend refused is an outcome, not a failed request, so it is
+  no error banner: it replaces the dialog's form, as Imported does, with the reason and that
+  nothing was added, and offers "Choose another file" (back to the form, Account kept, file
+  cleared) beside Close. No Retry: the same file is refused again. Chosen by UI prototype,
+  2026-12-20.
 - **Navigation:** a left sidebar with the bounded contexts (Transactions, Budgets, Investments,
   Imports, Settings).
 

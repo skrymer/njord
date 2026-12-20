@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { format } from "date-fns"
+import { InfoIcon } from "lucide-react"
 
 import type { Import } from "@/api/generated"
 import {
@@ -11,6 +12,13 @@ import { ImportDialog } from "./import-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
 import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet"
+import {
   Table,
   TableBody,
   TableCell,
@@ -19,7 +27,38 @@ import {
   TableRow,
 } from "@/components/ui/table"
 
-const statusLabels: Record<Import["status"], string> = { IMPORTED: "Imported" }
+const statusBadges: Record<
+  Import["status"],
+  { label: string; variant: "secondary" | "destructive" }
+> = {
+  IMPORTED: { label: "Imported", variant: "secondary" },
+  REFUSED: { label: "Refused", variant: "destructive" },
+}
+
+function StatusBadge({ status }: { status: Import["status"] }) {
+  const { label, variant } = statusBadges[status]
+  return <Badge variant={variant}>{label}</Badge>
+}
+
+/** An Import's details, in a right-hand sheet its file name opens. */
+function ImportDetails({ item }: { item: Import }) {
+  return (
+    <Sheet>
+      <SheetTrigger className="max-w-full truncate text-left hover:underline">
+        {item.fileName}
+      </SheetTrigger>
+      <SheetContent className="data-[side=right]:sm:max-w-md">
+        {/* Right padding clear of the sheet's Close (X), which sits over the header's top-right corner. */}
+        <SheetHeader className="pr-12">
+          <SheetTitle className="wrap-anywhere">{item.fileName}</SheetTitle>
+        </SheetHeader>
+        {item.reason && (
+          <p className="px-4 wrap-anywhere text-destructive">{item.reason}</p>
+        )}
+      </SheetContent>
+    </Sheet>
+  )
+}
 
 function ImportsTable({ imports }: { imports: Import[] }) {
   return (
@@ -40,7 +79,7 @@ function ImportsTable({ imports }: { imports: Import[] }) {
               {format(new Date(item.importedAt), "d MMM yyyy, HH:mm")}
             </TableCell>
             <TableCell className="max-w-0 truncate" title={item.fileName}>
-              {item.fileName}
+              <ImportDetails item={item} />
             </TableCell>
             <TableCell className="max-w-0 truncate" title={item.account.name}>
               {item.account.name}
@@ -49,7 +88,16 @@ function ImportsTable({ imports }: { imports: Import[] }) {
               {item.added}
             </TableCell>
             <TableCell>
-              <Badge variant="secondary">{statusLabels[item.status]}</Badge>
+              <span className="flex items-center gap-2">
+                <StatusBadge status={item.status} />
+                {item.reason && (
+                  <InfoIcon
+                    role="img"
+                    aria-label="Its reason is in the details"
+                    className="size-4 text-muted-foreground"
+                  />
+                )}
+              </span>
             </TableCell>
           </TableRow>
         ))}

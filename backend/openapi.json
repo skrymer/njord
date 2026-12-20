@@ -160,9 +160,12 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          },
           "status" : {
             "type" : "string",
-            "enum" : [ "IMPORTED" ]
+            "enum" : [ "IMPORTED", "REFUSED" ]
           }
         },
         "required" : [ "account", "added", "fileName", "id", "importedAt", "status" ]
