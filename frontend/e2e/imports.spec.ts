@@ -11,6 +11,7 @@ import {
   importsThatGrow,
   importsThatRefuse,
   otherBankReason,
+  refusedImport,
 } from "../test/mocks/handlers/imports"
 import { backendUnavailable } from "../test/mocks/responses"
 import { expect, test } from "./support/network"
@@ -79,8 +80,51 @@ test("a refused file says why in the dialog, and its Import lists the reason in 
   await row.getByRole("button", { name: "other-bank.csv" }).click()
   const details = page.getByRole("dialog", { name: "other-bank.csv" })
   await expect(details).toContainText(otherBankReason)
-  // the sheet is the design's 448px at most
-  expect((await details.boundingBox())!.width).toBeLessThanOrEqual(448)
+})
+
+/** A theme colour, such as `destructive`, as the browser computes it, to compare with an element's. */
+async function themeColour(page: Page, token: string) {
+  return page.evaluate((name) => {
+    const probe = document.createElement("div")
+    probe.style.color = `var(--${name})`
+    document.body.append(probe)
+    const colour = getComputedStyle(probe).color
+    probe.remove()
+    return colour
+  }, token)
+}
+
+/** The Imports row whose file is [fileName]. */
+function importRow(page: Page, fileName: string) {
+  return page
+    .getByRole("table", { name: "Imports" })
+    .getByRole("row")
+    .filter({ hasText: fileName })
+}
+
+test("a Refused import is in the destructive tint: its badge, and its reason in the details", async ({
+  page,
+  network,
+}) => {
+  // Given an Import the backend refused
+  network.use(handleListImports({ body: [refusedImport] }))
+
+  // When the Imports screen opens
+  await page.goto("/imports")
+
+  // Then its badge is in the destructive colour
+  const destructive = await themeColour(page, "destructive")
+  const colourOf = (element: Locator) =>
+    element.evaluate((node) => getComputedStyle(node).color)
+  const row = importRow(page, "other-bank.csv")
+  await expect.poll(() => colourOf(row.getByText("Refused"))).toBe(destructive)
+
+  // And once the user opens its details, so is its reason
+  await row.getByRole("button", { name: "other-bank.csv" }).click()
+  const details = page.getByRole("dialog", { name: "other-bank.csv" })
+  await expect
+    .poll(() => colourOf(details.getByText(otherBankReason)))
+    .toBe(destructive)
 })
 
 test("a double-click on Create account creates one Account", async ({

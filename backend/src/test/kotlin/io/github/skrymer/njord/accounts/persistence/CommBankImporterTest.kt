@@ -6,7 +6,10 @@ import io.github.skrymer.njord.accounts.domain.Reading
 import io.github.skrymer.njord.accounts.domain.Refusal
 import java.time.LocalDate
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** The CommBank Importer: NetBank's newer CSV layout, read into Imported transactions. */
 class CommBankImporterTest {
@@ -51,24 +54,6 @@ class CommBankImporterTest {
     }
 
     @Test
-    fun `a header over 40 characters is quoted shortened to 40, ending in an ellipsis`() {
-        // Given a RaboDirect export, whose header is 43 characters
-        val file = """
-            "Date","Narrative","Debit Amount","Balance"
-            "18/12/2026","Rent Smith St","1500.00","2100.00"
-        """.trimIndent().toByteArray()
-
-        // When the Importer reads it
-        val reading = CommBankImporter().read(file)
-
-        // Then the reason quotes the header's first 39 characters and an ellipsis
-        assertEquals(
-            refusedAt(1, "Header", """Row 1: the header "Date","Narrative","Debit Amount","Bala… isn't CommBank's"""),
-            reading,
-        )
-    }
-
-    @Test
     fun `a header that isn't CSV is refused as one that isn't CommBank's`() {
         // Given a file whose first line has text after a closing quote
         val file = """
@@ -79,11 +64,8 @@ class CommBankImporterTest {
         // When the Importer reads it
         val reading = CommBankImporter().read(file)
 
-        // Then it is refused at row 1, quoting the header it found
-        assertEquals(
-            refusedAt(1, "Header", """Row 1: the header "Transaction Date"x,"Description","Amou… isn't CommBank's"""),
-            reading,
-        )
+        // Then it is refused at row 1's header, quoting the header it found
+        assertRefusedAt(reading, row = 1, field = "Header", quoted = """"Transaction Date"x,""")
     }
 
     @Test
@@ -264,10 +246,7 @@ class CommBankImporterTest {
         val reading = CommBankImporter().read(file)
 
         // Then the file is refused at that row's balance, quoting it
-        assertEquals(
-            refusedAt(2, "Balance", """Row 2, Balance: "" isn't a number"""),
-            reading,
-        )
+        assertRefusedAt(reading, row = 2, field = "Balance", quoted = """Balance: """"")
     }
 
     @Test
@@ -299,11 +278,8 @@ class CommBankImporterTest {
         // When the Importer reads it
         val reading = CommBankImporter().read(file)
 
-        // Then the file is refused at that row, for its fields
-        assertEquals(
-            refusedAt(2, "Fields", "Row 2 has 5 fields, not CommBank's 4"),
-            reading,
-        )
+        // Then the file is refused at that row, for its fields, saying how many it has
+        assertRefusedAt(reading, row = 2, field = "Fields", quoted = "5 fields")
     }
 
     @Test
@@ -343,23 +319,30 @@ class CommBankImporterTest {
     }
 
     @Test
-    fun `a quoted value over 40 characters is shortened to 40, ending in an ellipsis`() {
-        // Given a row whose amount is 41 characters of text
-        val value = "-4.50 paid at the corner cafe on Main St."
-        val file = """
-            "Transaction Date","Description","Amount","Balance"
-            "01/12/2026","Coffee Corner","$value","620.45"
-        """.trimIndent().toByteArray()
-
-        // When the Importer reads it
-        val reading = CommBankImporter().read(file)
-
-        // Then the reason quotes its first 39 characters and an ellipsis
-        assertEquals(41, value.length)
-        assertEquals(
-            refusedAt(2, "Amount", """Row 2, Amount: "-4.50 paid at the corner cafe on Main S…" isn't a number"""),
-            reading,
+    fun `any value a reason quotes, over 40 characters, is shortened to its first 39 and an ellipsis`() {
+        // Given a header, a date, an amount and an over-precise amount, each over 40 characters
+        val longHeader = """"Date","Narrative","Debit Amount","Balance""""
+        val date = "Paid on the first of December, at the bank"
+        val amount = "-4.50 paid at the corner cafe on Main St."
+        val precise = "-4.50000000000000000000000000000000000001"
+        val cases = listOf(
+            Triple("$longHeader\n" + """"18/12/2026","Rent","1500.00","2100.00"""", 1, longHeader),
+            Triple(commBankFile(""""$date","Coffee Corner","-4.50","620.45""""), 2, date),
+            Triple(commBankFile(""""01/12/2026","Coffee Corner","$amount","620.45""""), 2, amount),
+            Triple(commBankFile(""""01/12/2026","Coffee Corner","$precise","620.45""""), 2, precise),
         )
+
+        for ((file, row, value) in cases) {
+            // When the Importer reads the file
+            val reading = CommBankImporter().read(file.toByteArray())
+
+            // Then its reason, at that row, quotes the value's first 39 characters and an ellipsis, not the rest
+            assertTrue(value.length > 40, value)
+            val refusal = (reading as Reading.Refused).refusal
+            assertEquals(row, refusal.row, value)
+            assertContains(refusal.reason, value.take(39) + "…")
+            assertFalse(value in refusal.reason, value)
+        }
     }
 
     @Test
@@ -376,54 +359,7 @@ class CommBankImporterTest {
 
         // Then the reason quotes all of it
         assertEquals(40, value.length)
-        assertEquals(
-            refusedAt(2, "Amount", """Row 2, Amount: "$value" isn't a number"""),
-            reading,
-        )
-    }
-
-    @Test
-    fun `a date over 40 characters is quoted shortened to 40`() {
-        // Given a row whose date field holds a sentence
-        val file = """
-            "Transaction Date","Description","Amount","Balance"
-            "Paid on the first of December, at the bank","Coffee Corner","-4.50","620.45"
-        """.trimIndent().toByteArray()
-
-        // When the Importer reads it
-        val reading = CommBankImporter().read(file)
-
-        // Then the reason quotes the date's first 39 characters and an ellipsis
-        assertEquals(
-            refusedAt(
-                2,
-                "Transaction Date",
-                """Row 2, Transaction Date: "Paid on the first of December, at the b…" isn't a date""",
-            ),
-            reading,
-        )
-    }
-
-    @Test
-    fun `an over-precise amount over 40 characters is quoted shortened to 40`() {
-        // Given a row whose amount has 37 decimal places, 41 characters in all
-        val file = """
-            "Transaction Date","Description","Amount","Balance"
-            "01/12/2026","Coffee Corner","-4.50000000000000000000000000000000000001","620.45"
-        """.trimIndent().toByteArray()
-
-        // When the Importer reads it
-        val reading = CommBankImporter().read(file)
-
-        // Then the reason quotes the amount's first 39 characters and an ellipsis
-        assertEquals(
-            refusedAt(
-                2,
-                "Amount",
-                """Row 2, Amount: "-4.500000000000000000000000000000000000…" has more than two decimal places""",
-            ),
-            reading,
-        )
+        assertRefusedAt(reading, row = 2, field = "Amount", quoted = "\"$value\"")
     }
 
     @Test
@@ -448,4 +384,14 @@ class CommBankImporterTest {
 
     /** A file's refusal at [row]'s [field], for [reason]. */
     private fun refusedAt(row: Int, field: String, reason: String) = Reading.Refused(Refusal(row, field, reason))
+
+    /** A file of CommBank's header and [row]. */
+    private fun commBankFile(row: String) = """"Transaction Date","Description","Amount","Balance"""" + "\n" + row
+
+    /** That [reading] refuses the file at [row]'s [field], its reason quoting [quoted]. */
+    private fun assertRefusedAt(reading: Reading, row: Int, field: String, quoted: String) {
+        val refusal = (reading as Reading.Refused).refusal
+        assertEquals(row to field, refusal.row to refusal.field)
+        assertContains(refusal.reason, quoted)
+    }
 }

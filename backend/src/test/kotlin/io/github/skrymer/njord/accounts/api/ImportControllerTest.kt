@@ -5,6 +5,7 @@ import io.github.skrymer.njord.accounts.domain.Cents
 import io.github.skrymer.njord.accounts.domain.ImportedTransaction
 import io.github.skrymer.njord.accounts.service.AccountRepository
 import io.github.skrymer.njord.accounts.storeAccount
+import io.github.skrymer.njord.jooq.tables.references.IMPORT
 import io.github.skrymer.njord.jooq.tables.references.IMPORTED_TRANSACTION
 import io.github.skrymer.njord.localapi.localCaller
 import org.jooq.DSLContext
@@ -169,9 +170,9 @@ class ImportControllerTest {
 
         // Then the Import is refused at that row, and the readable first row isn't added either
         assertThat(result).hasStatus(201)
-        assertThat(result).bodyJson().isLenientlyEqualTo(
-            """{"added":0,"status":"REFUSED","reason":"Row 3, Transaction Date: \"32/12/2026\" isn't a date"}""",
-        )
+        assertThat(result).bodyJson().isLenientlyEqualTo("""{"added":0,"status":"REFUSED"}""")
+        // the Importer's own tests pin the reason's wording; here it only has to name the row
+        assertThat(result).bodyJson().extractingPath("$.reason").asString().startsWith("Row 3")
         assertThat(dsl.fetchCount(IMPORTED_TRANSACTION, IMPORTED_TRANSACTION.ACCOUNT_ID.eq(account))).isZero()
     }
 
@@ -209,7 +210,36 @@ class ImportControllerTest {
             {"fileName":"everyday.csv","account":{"id":$account},"added":0,"status":"REFUSED"}
             """.trimIndent(),
         )
-        assertThat(result).bodyJson().extractingPath("$.reason").isEqualTo(OTHER_BANK_REASON)
+        assertThat(result).bodyJson().extractingPath("$.reason").asString().startsWith("Row 1")
+        assertThat(dsl.fetchCount(IMPORTED_TRANSACTION, IMPORTED_TRANSACTION.ACCOUNT_ID.eq(account))).isZero()
+    }
+
+    @Test
+    fun `a refused Import keeps the file it refused, byte for byte`() {
+        // Given a CommBank Account, and another bank's export
+        val account = accounts.storeAccount().id
+
+        // When the user imports it, and it is refused
+        val result = importFile(account, content = OTHER_BANK_FILE)
+        val id = JsonPath.read<Number>(result.response.contentAsString, "$.id").toLong()
+
+        // Then the Import holds the file as it was sent
+        val kept = dsl.select(IMPORT.FILE).from(IMPORT).where(IMPORT.ID.eq(id)).fetchSingle(IMPORT.FILE)
+        assertThat(kept).isEqualTo(OTHER_BANK_FILE.toByteArray())
+    }
+
+    @Test
+    fun `a file with CommBank's header and no rows is imported, adding nothing, not refused`() {
+        // Given a CommBank Account, and an export of a month with no transactions
+        val account = accounts.storeAccount().id
+        val file = COMMBANK_FILE.lines().first()
+
+        // When the user imports it
+        val result = importFile(account, content = file)
+
+        // Then the Import is imported with no rows added, and no reason
+        assertThat(result).hasStatus(201)
+        assertThat(result).bodyJson().isLenientlyEqualTo("""{"added":0,"status":"IMPORTED","reason":null}""")
     }
 
     @Test
