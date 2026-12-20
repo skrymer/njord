@@ -7,7 +7,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { CircleCheckIcon, FileUpIcon } from "lucide-react"
+import { CircleCheckIcon, CircleXIcon, FileUpIcon } from "lucide-react"
 
 import type {
   Account,
@@ -28,6 +28,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -47,8 +48,46 @@ import {
 /** The one Institution an Account can be at, which the New account form shows and creates the Account at. */
 const INSTITUTION: Account["institution"] = "COMMBANK"
 
-function Outcome({ outcome }: { outcome: Import }) {
+/** A file the backend refused: an outcome, not a failed request, so it says why rather than offering a Retry. */
+function RefusedOutcome({
+  outcome,
+  onChooseAnother,
+}: {
+  outcome: Import
+  onChooseAnother: () => void
+}) {
   const titleId = useId()
+  return (
+    <Alert role="status" aria-labelledby={titleId}>
+      <CircleXIcon className="text-destructive" />
+      <AlertTitle id={titleId}>Refused</AlertTitle>
+      <AlertDescription className="wrap-anywhere">
+        <p className="text-destructive">{outcome.reason}</p>
+        <p>Nothing was added to {outcome.account.name}</p>
+      </AlertDescription>
+      <Button type="button" variant="outline" onClick={onChooseAnother}>
+        Choose another file
+      </Button>
+      <DialogClose asChild>
+        <Button type="button">Close</Button>
+      </DialogClose>
+    </Alert>
+  )
+}
+
+function Outcome({
+  outcome,
+  onChooseAnother,
+}: {
+  outcome: Import
+  onChooseAnother: () => void
+}) {
+  const titleId = useId()
+  if (outcome.status === "REFUSED") {
+    return (
+      <RefusedOutcome outcome={outcome} onChooseAnother={onChooseAnother} />
+    )
+  }
   return (
     <Alert role="status" aria-labelledby={titleId}>
       <CircleCheckIcon className="text-success" />
@@ -242,7 +281,16 @@ function ImportForm() {
   const account = accounts.find(({ id }) => String(id) === accountId)
 
   if (importFile.data) {
-    return <Outcome outcome={importFile.data} />
+    return (
+      <Outcome
+        outcome={importFile.data}
+        // The form comes back with the Account kept; its file field remounts empty, so the file goes too.
+        onChooseAnother={() => {
+          setFile(undefined)
+          importFile.reset()
+        }}
+      />
+    )
   }
   return (
     <form

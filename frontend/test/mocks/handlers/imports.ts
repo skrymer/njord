@@ -62,6 +62,48 @@ export function importsThatGrow() {
   ]
 }
 
+/** The reason the backend gives for another bank's export, refused at its header. */
+export const otherBankReason =
+  'Row 1: the header "Date","Memo","Debit","Total" isn\'t CommBank\'s'
+
+/** An earlier Import of another bank's export into Everyday, which the backend refused. */
+export const refusedImport: Import = {
+  ...firstImport,
+  id: 3,
+  importedAt: "2026-12-12T08:00:00Z",
+  fileName: "other-bank.csv",
+  added: 0,
+  status: "REFUSED",
+  reason: otherBankReason,
+}
+
+/**
+ * A backend that refuses every file as another bank's export: the Import is created, Refused, with
+ * nothing added, and listed first, as the backend lists it.
+ */
+export function importsThatRefuse() {
+  const imports: Import[] = [firstImport]
+  return [
+    handleListImports(() => HttpResponse.json(imports)),
+    handleImportFile(async ({ request, params }) => {
+      const imported = await importOf(
+        request,
+        params.accountId,
+        imports.length + 1
+      )
+      if (imported instanceof Response) return imported
+      const refused: Import = {
+        ...imported,
+        added: 0,
+        status: "REFUSED",
+        reason: otherBankReason,
+      }
+      imports.unshift(refused)
+      return HttpResponse.json(refused, { status: 201 })
+    }),
+  ]
+}
+
 export const importHandlers = [
   handleListImports({ body: [firstImport] }),
   handleImportFile(async ({ request, params }) => {

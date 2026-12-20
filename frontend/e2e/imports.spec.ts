@@ -6,7 +6,12 @@ import {
 } from "@/api/generated/msw.gen"
 
 import { accountsThatGrow } from "../test/mocks/handlers/accounts"
-import { firstImport, importsThatGrow } from "../test/mocks/handlers/imports"
+import {
+  firstImport,
+  importsThatGrow,
+  importsThatRefuse,
+  otherBankReason,
+} from "../test/mocks/handlers/imports"
 import { backendUnavailable } from "../test/mocks/responses"
 import { expect, test } from "./support/network"
 
@@ -43,6 +48,40 @@ async function expectTextWithin(element: Locator, dialog: Locator) {
   const dialogBox = (await dialog.boundingBox())!
   expect(textRight).toBeLessThanOrEqual(dialogBox.x + dialogBox.width)
 }
+
+test("a refused file says why in the dialog, and its Import lists the reason in its details", async ({
+  page,
+  network,
+}) => {
+  // Given a backend that refuses every file as another bank's export
+  network.use(...importsThatRefuse())
+  await page.goto("/imports")
+
+  // When the user imports other-bank.csv into Everyday
+  const dialog = await openImportDialog(page)
+  await pickFile(dialog, "other-bank.csv")
+  await chooseAccount(page, dialog, "Everyday")
+  await dialog.getByRole("button", { name: "Import" }).click()
+
+  // Then the dialog says it was refused, why, and that nothing was added, with no Retry
+  const outcome = dialog.getByRole("status", { name: "Refused" })
+  await expect(outcome).toContainText(otherBankReason)
+  await expect(outcome).toContainText("Nothing was added to Everyday")
+  await expect(dialog.getByRole("button", { name: "Retry" })).toHaveCount(0)
+
+  // And once closed, the Imports screen lists it as Refused, its reason in the row's details
+  await outcome.getByRole("button", { name: "Close" }).click()
+  const row = page
+    .getByRole("table", { name: "Imports" })
+    .getByRole("row")
+    .filter({ hasText: "other-bank.csv" })
+  await expect(row).toContainText("Refused")
+  await row.getByRole("button", { name: "other-bank.csv" }).click()
+  const details = page.getByRole("dialog", { name: "other-bank.csv" })
+  await expect(details).toContainText(otherBankReason)
+  // the sheet is the design's 448px at most
+  expect((await details.boundingBox())!.width).toBeLessThanOrEqual(448)
+})
 
 test("a double-click on Create account creates one Account", async ({
   page,

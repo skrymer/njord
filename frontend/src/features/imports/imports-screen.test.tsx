@@ -2,6 +2,11 @@ import { screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import { handleListImports } from "@/api/generated/msw.gen"
+import {
+  firstImport,
+  otherBankReason,
+  refusedImport,
+} from "../../../test/mocks/handlers/imports"
 import { server } from "../../../test/mocks/node"
 import { backendUnavailable } from "../../../test/mocks/responses"
 import { renderWithProviders } from "../../../test/render"
@@ -34,6 +39,62 @@ describe("the Imports screen", () => {
       "42",
       "Imported",
     ])
+  })
+
+  it("shows a Refused import as Refused, with nothing added", async () => {
+    // Given an earlier Import the backend refused
+    server.use(handleListImports({ body: [refusedImport] }))
+
+    // When the screen opens
+    renderWithProviders(<ImportsScreen />)
+
+    // Then its row says Refused, with 0 added
+    const row = (
+      await screen.findByRole("cell", { name: "other-bank.csv" })
+    ).closest("tr")!
+    expect(
+      within(row)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent)
+        .slice(3)
+    ).toEqual(["0", "Refused"])
+  })
+
+  it("marks a Refused import's row as having its reason in the details, and an imported one not", async () => {
+    // Given an Import the backend refused, and one it imported
+    server.use(handleListImports({ body: [refusedImport, firstImport] }))
+
+    // When the screen opens
+    renderWithProviders(<ImportsScreen />)
+
+    // Then only the refused row carries the mark
+    const rowOf = async (fileName: string) =>
+      (await screen.findByRole("cell", { name: fileName })).closest("tr")!
+    const mark = { name: "Its reason is in the details" }
+    expect(
+      within(await rowOf("other-bank.csv")).getByRole("img", mark)
+    ).toBeInTheDocument()
+    expect(
+      within(await rowOf("everyday-december.csv")).queryByRole("img", mark)
+    ).not.toBeInTheDocument()
+  })
+
+  it("opens a Refused import's details from its row, saying why it was refused", async () => {
+    // Given an earlier Import the backend refused
+    server.use(handleListImports({ body: [refusedImport] }))
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+
+    // When the user opens its row
+    await user.click(
+      await screen.findByRole("button", { name: "other-bank.csv" })
+    )
+
+    // Then its details name the file and give the backend's reason
+    const details = await screen.findByRole("dialog", {
+      name: "other-bank.csv",
+    })
+    expect(details).toHaveTextContent(otherBankReason)
   })
 
   it("says the Imports couldn't load, and shows them once a retry succeeds", async () => {

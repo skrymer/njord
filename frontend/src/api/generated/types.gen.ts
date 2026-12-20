@@ -16,7 +16,8 @@ export type Import = {
     fileName: string;
     id: number;
     importedAt: string;
-    status: 'IMPORTED';
+    reason?: string | null;
+    status: 'IMPORTED' | 'REFUSED';
 };
 
 export type NewAccount = {
