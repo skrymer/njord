@@ -39,8 +39,7 @@ class ImportsTest {
                 account: io.github.skrymer.njord.accounts.domain.Account,
                 file: ImportFile,
                 at: java.time.Instant,
-                status: io.github.skrymer.njord.accounts.domain.ImportStatus,
-                transactions: List<io.github.skrymer.njord.accounts.domain.ImportedTransaction>,
+                reading: io.github.skrymer.njord.accounts.domain.Reading,
             ) = error("not used")
 
             override fun newestFirst() = error("not used")

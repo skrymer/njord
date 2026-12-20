@@ -3,10 +3,9 @@ package io.github.skrymer.njord.accounts.service
 import io.github.skrymer.njord.accounts.domain.Account
 import io.github.skrymer.njord.accounts.domain.Import
 import io.github.skrymer.njord.accounts.domain.ImportFile
-import io.github.skrymer.njord.accounts.domain.ImportStatus
-import io.github.skrymer.njord.accounts.domain.ImportedTransaction
 import io.github.skrymer.njord.accounts.domain.Institution
 import io.github.skrymer.njord.accounts.domain.NoSuchAccount
+import io.github.skrymer.njord.accounts.domain.Reading
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -16,14 +15,8 @@ import java.time.Instant
 
 /** Where Imports and the Imported transactions they add are kept. */
 interface ImportRepository {
-    /** Stores [file] as an Import into [account], with its [transactions], and returns it. */
-    fun record(
-        account: Account,
-        file: ImportFile,
-        at: Instant,
-        status: ImportStatus,
-        transactions: List<ImportedTransaction>,
-    ): Import
+    /** Stores [file] as an Import into [account], ending as its [reading] says, and returns it. */
+    fun record(account: Account, file: ImportFile, at: Instant, reading: Reading): Import
 
     fun newestFirst(): List<Import>
 }
@@ -49,11 +42,14 @@ class Imports(
         val started = clock.millis()
         val account = accounts.find(accountId) ?: throw NoSuchAccount(accountId)
         val importer = importers.getValue(account.institution)
-        val transactions = importer.read(file.bytes)
-        val import = imports.record(account, file, clock.instant(), ImportStatus.IMPORTED, transactions)
+        val reading = importer.read(file.bytes)
+        val import = imports.record(account, file, clock.instant(), reading)
+        val refusedAt = (reading as? Reading.Refused)?.refusal
+            ?.let { " refusedAt=row ${it.row}, ${it.field}" }.orEmpty()
         log.info(
-            "Import into account {}: institution={} rows={} added={} status={} durationMs={}",
-            account.id, account.institution, transactions.size, import.added, import.status, clock.millis() - started,
+            "Import into account {}: institution={} rows={} added={} status={}{} durationMs={}",
+            account.id, account.institution, reading.transactions.size, import.added, import.status, refusedAt,
+            clock.millis() - started,
         )
         return import
     }
