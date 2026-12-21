@@ -1,6 +1,6 @@
 import "../../../test/node-uploads"
 
-import { screen, waitFor, within } from "@testing-library/react"
+import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { format } from "date-fns"
 
@@ -22,6 +22,22 @@ describe("the Money in & out screen", () => {
     vi.setSystemTime(new Date(2026, 11, 20, 9, 30))
   })
   afterEach(() => vi.useRealTimers())
+
+  it("moves on to the new month within a minute of midnight", async () => {
+    // Given the screen open at 23:59:30 on 31 December 2026
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] })
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 30))
+    renderWithProviders(<MoneyInOutScreen />)
+    await screen.findByRole("region", { name: "December 2026" })
+
+    // When a minute passes, into 1 January 2027
+    act(() => vi.advanceTimersByTime(60_000))
+
+    // Then the screen shows January 2027
+    expect(
+      await screen.findByRole("region", { name: "January 2027" })
+    ).toBeVisible()
+  })
 
   it("opens on the current month, with its Money in, Money out and Net", async () => {
     // Given December 2026 has 5,020.00 in and 573.45 out

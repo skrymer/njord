@@ -72,6 +72,40 @@ test("a screen left open across two month-ends moves on at each", async ({
   await expect(month).toHaveText("March 2027")
 })
 
+test("a screen left open while the computer sleeps past midnight moves on soon after it wakes", async ({
+  page,
+}) => {
+  // Given the screen open at noon on 31 December 2026 in Sydney
+  await page.clock.install({ time: new Date("2026-12-31T01:00:00Z") })
+  await page.goto("/")
+  const month = page.getByRole("combobox", { name: "Month" })
+  await expect(month).toHaveText("December 2026")
+
+  // When the computer sleeps until 10:00 on 2 January, its timers paused, and then wakes for a minute
+  await page.clock.setSystemTime(new Date("2027-01-01T23:00:00Z"))
+  await page.clock.runFor(60_000)
+
+  // Then the screen has moved on to January 2027
+  await expect(month).toHaveText("January 2027")
+})
+
+test("a screen whose clock is set back an hour before midnight still moves on at midnight", async ({
+  page,
+}) => {
+  // Given the screen open at 23:59 on 31 December 2026 in Sydney
+  await page.clock.install({ time: new Date("2026-12-31T12:59:00Z") })
+  await page.goto("/")
+  const month = page.getByRole("combobox", { name: "Month" })
+  await expect(month).toHaveText("December 2026")
+
+  // When the clock is set back to 22:59, and two hours pass
+  await page.clock.setSystemTime(new Date("2026-12-31T11:59:00Z"))
+  await page.clock.runFor(2 * 60 * 60_000)
+
+  // Then the screen has moved on to January 2027
+  await expect(month).toHaveText("January 2027")
+})
+
 test("the last day's months stay on screen while the new day's load", async ({
   page,
   network,

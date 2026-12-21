@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
-import { format, parseISO, startOfTomorrow } from "date-fns"
+import { format, parseISO } from "date-fns"
 
 import type { MonthInOutResponse } from "@/api/generated"
 import {
@@ -155,16 +155,20 @@ function MonthTransactions({ month }: { month: string }) {
   )
 }
 
-/** The user's local day as `yyyy-MM-dd`, read again at each local midnight, so a screen left open moves on. */
+/**
+ * The user's local day as `yyyy-MM-dd`, read again every minute, so a screen left open moves on.
+ * Not one timer set for midnight: its delay pauses while the computer sleeps, and a clock or zone
+ * change can fire it while the old day still shows.
+ */
 function useToday() {
   const [today, setToday] = useState(() => format(new Date(), "yyyy-MM-dd"))
   useEffect(() => {
-    const timer = setTimeout(
+    const timer = setInterval(
       () => setToday(format(new Date(), "yyyy-MM-dd")),
-      startOfTomorrow().getTime() - Date.now()
+      60_000
     )
-    return () => clearTimeout(timer)
-  }, [today])
+    return () => clearInterval(timer)
+  }, [])
   return today
 }
 
