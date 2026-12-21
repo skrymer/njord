@@ -224,6 +224,23 @@ test("the chart draws money in and money out in their own colours, over horizont
   )
 })
 
+test("a month's clickable slot behind its columns is drawn clear", async ({
+  page,
+}) => {
+  // Given the screen on December
+  await page.goto("/")
+
+  // When the chart is drawn
+  const slots = chart(page).locator("path.recharts-bar-background-rectangle")
+  await expect(slots.first()).toBeAttached()
+
+  // Then no month's slot paints over the plot
+  for (const fill of await slots.evaluateAll((paths) =>
+    paths.map((path) => getComputedStyle(path).fill)
+  ))
+    expect(fill).toBe("rgba(0, 0, 0, 0)")
+})
+
 test("figures take their direction's colour, a zero is muted, and the cards' figures are the large ones", async ({
   page,
 }) => {
