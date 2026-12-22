@@ -272,6 +272,32 @@ test("clicking a month's column selects it: drawn solid, the others faded, and t
     .toBe("0.35")
 })
 
+test("clicking the empty column of a month with no transactions selects it", async ({
+  page,
+}) => {
+  // Given the screen on December, and October 2026 with no transactions
+  await page.goto("/")
+  await expect(
+    page.getByRole("region", { name: "December 2026" })
+  ).toBeVisible()
+
+  // When the user clicks October's empty column
+  const plot = (await chart(page).getByRole("application").boundingBox())!
+  const tick = (await chart(page)
+    .getByText("Oct", { exact: true })
+    .boundingBox())!
+  const [x, y] = [tick.x + tick.width / 2, plot.y + plot.height / 3]
+  await page.mouse.move(x, y)
+  await expect(chart(page).getByText("October 2026")).toBeVisible()
+  await page.mouse.click(x, y)
+
+  // Then October is the month shown
+  await expect(page.getByRole("combobox", { name: "Month" })).toHaveText(
+    "October 2026"
+  )
+  await expect(page.getByRole("region", { name: "October 2026" })).toBeVisible()
+})
+
 /** The colour a theme variable resolves to, as the browser computes colours. */
 function colourOf(page: Page, variable: string) {
   return page.evaluate((name) => {

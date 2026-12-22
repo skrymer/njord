@@ -155,90 +155,91 @@ function MonthTransactions({ month }: { month: string }) {
     isError,
     refetch,
   } = useQuery(monthTransactionsOptions({ query: { month } }))
-  if (isError) {
-    return (
-      <LoadError
-        title={`${monthName(month)}'s transactions couldn't load`}
-        onRetry={() => void refetch()}
-      />
-    )
-  }
   return (
-    <Card className="gap-0 py-0">
-      <Table aria-label={`${monthName(month)}'s transactions`}>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-20">Date</TableHead>
-            <TableHead>Description</TableHead>
-            <TableHead className="w-40">Account</TableHead>
-            <TableHead className="w-32 text-right">Amount (AUD)</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {isPending && (
+    <>
+      {/* Above the rows, which stay: they are what the cards' figures add up. */}
+      {isError && (
+        <LoadError
+          title={`${monthName(month)}'s transactions couldn't load`}
+          onRetry={() => void refetch()}
+        />
+      )}
+      <Card className="gap-0 py-0">
+        <Table aria-label={`${monthName(month)}'s transactions`}>
+          <TableHeader>
             <TableRow>
-              <TableCell colSpan={4}>
-                <div
-                  role="status"
-                  aria-label={`Loading ${monthName(month)}'s transactions`}
-                  className="flex flex-col gap-2 py-1"
+              <TableHead className="w-20">Date</TableHead>
+              <TableHead>Description</TableHead>
+              <TableHead className="w-40">Account</TableHead>
+              <TableHead className="w-32 text-right">Amount (AUD)</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isPending && (
+              <TableRow>
+                <TableCell colSpan={4}>
+                  <div
+                    role="status"
+                    aria-label={`Loading ${monthName(month)}'s transactions`}
+                    className="flex flex-col gap-2 py-1"
+                  >
+                    {[0, 1, 2].map((row) => (
+                      <div
+                        key={row}
+                        className="flex items-center justify-between gap-4"
+                      >
+                        <Skeleton className="h-4 w-48" />
+                        <Skeleton className="h-4 w-16" />
+                      </div>
+                    ))}
+                  </div>
+                </TableCell>
+              </TableRow>
+            )}
+            {!isPending && !isError && transactions.length === 0 && (
+              <TableRow>
+                {/* No Import CSV here: the screen's header has the view's one. */}
+                <TableCell colSpan={4}>
+                  <Empty className="border-0">
+                    <EmptyHeader>
+                      <EmptyMedia variant="icon">
+                        <InboxIcon />
+                      </EmptyMedia>
+                      <EmptyTitle>No transactions this month</EmptyTitle>
+                      <EmptyDescription>
+                        Import a CommBank CSV to see where the money went.
+                      </EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
+                </TableCell>
+              </TableRow>
+            )}
+            {transactions.map((transaction) => (
+              <TableRow key={transaction.id}>
+                <TableCell className="text-figure text-muted-foreground">
+                  {format(parseISO(transaction.date), "d MMM")}
+                </TableCell>
+                <TableCell
+                  className="max-w-0 truncate"
+                  title={transaction.description}
                 >
-                  {[0, 1, 2].map((row) => (
-                    <div
-                      key={row}
-                      className="flex items-center justify-between gap-4"
-                    >
-                      <Skeleton className="h-4 w-48" />
-                      <Skeleton className="h-4 w-16" />
-                    </div>
-                  ))}
-                </div>
-              </TableCell>
-            </TableRow>
-          )}
-          {!isPending && transactions.length === 0 && (
-            <TableRow>
-              {/* No Import CSV here: the screen's header has the view's one. */}
-              <TableCell colSpan={4}>
-                <Empty className="border-0">
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                      <InboxIcon />
-                    </EmptyMedia>
-                    <EmptyTitle>No transactions this month</EmptyTitle>
-                    <EmptyDescription>
-                      Import a CommBank CSV to see where the money went.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              </TableCell>
-            </TableRow>
-          )}
-          {transactions.map((transaction) => (
-            <TableRow key={transaction.id}>
-              <TableCell className="text-figure text-muted-foreground">
-                {format(parseISO(transaction.date), "d MMM")}
-              </TableCell>
-              <TableCell
-                className="max-w-0 truncate"
-                title={transaction.description}
-              >
-                {transaction.description}
-              </TableCell>
-              <TableCell
-                className="max-w-0 truncate"
-                title={transaction.account.name}
-              >
-                {transaction.account.name}
-              </TableCell>
-              <TableCell className="text-right">
-                <SignedAmount cents={transaction.amountCents} />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </Card>
+                  {transaction.description}
+                </TableCell>
+                <TableCell
+                  className="max-w-0 truncate"
+                  title={transaction.account.name}
+                >
+                  {transaction.account.name}
+                </TableCell>
+                <TableCell className="text-right">
+                  <SignedAmount cents={transaction.amountCents} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </Card>
+    </>
   )
 }
 

@@ -238,12 +238,48 @@ describe("the Money in & out screen", () => {
     const alert = await screen.findByRole("alert", {
       name: "December 2026's transactions couldn't load",
     })
+    // An unread month is not an empty one
+    expect(
+      screen.queryByText("No transactions this month")
+    ).not.toBeInTheDocument()
     await user.click(within(alert).getByRole("button", { name: "Retry" }))
 
     // Then the transactions are listed and the error is gone, the figures shown throughout
     expect(await screen.findByRole("cell", { name: "Rent" })).toBeVisible()
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
     expect(screen.getByRole("region", { name: "December 2026" })).toBeVisible()
+  })
+
+  it("keeps a month's rows on screen, under the error, when reading them again fails", async () => {
+    // Given December's transactions listed, and a backend that fails to read them again
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+    const table = await screen.findByRole("table", {
+      name: "December 2026's transactions",
+    })
+    await within(table).findByRole("cell", { name: "Rent" })
+    server.use(handleMonthTransactions(() => backendUnavailable()))
+
+    // When an Import reads every screen's data again
+    await user.click(screen.getByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    await user.upload(
+      within(dialog).getByLabelText("CommBank CSV file"),
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+    await user.click(await screen.findByRole("option", { name: "Everyday" }))
+    await user.click(within(dialog).getByRole("button", { name: "Import" }))
+    await within(dialog).findByRole("status", { name: "Imported" })
+    await user.keyboard("{Escape}")
+
+    // Then the error says so, and the rows behind December's figures stay listed below it
+    expect(
+      await screen.findByRole("alert", {
+        name: "December 2026's transactions couldn't load",
+      })
+    ).toBeVisible()
+    expect(within(table).getByRole("cell", { name: "Rent" })).toBeVisible()
   })
 
   it("shows an Import's transactions in the cards and the table without a reload", async () => {

@@ -116,7 +116,8 @@ export function ImportsScreen() {
   const accounts = useQuery(listAccountsOptions())
   return (
     <div className="flex flex-col gap-6 p-6">
-      {accounts.isError && (
+      {/* Only with none to show: a failed re-read, as after an Import, keeps the last ones and the sidebar's mark. */}
+      {accounts.isError && !accounts.data && (
         <LoadError
           title="The Accounts couldn't load"
           onRetry={() => void accounts.refetch()}

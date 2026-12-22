@@ -1,6 +1,15 @@
 import { useId } from "react"
 import { format } from "date-fns"
-import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts"
+import {
+  Bar,
+  BarChart,
+  type BarShapeProps,
+  CartesianGrid,
+  Cell,
+  Rectangle,
+  XAxis,
+  YAxis,
+} from "recharts"
 
 import type { MonthInOutResponse } from "@/api/generated"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -80,6 +89,8 @@ export function MonthsChart({
                 // clicked; the chart's own click can't tell an axis or a margin from a column.
                 // Without a label of its own: Recharts copies each Cell's onto its slot.
                 background={{ fill: "transparent", "aria-label": undefined }}
+                // Recharts drops a zero-height bar, and its slot with it, unless the shape is our own.
+                shape={(props: BarShapeProps) => <Rectangle {...props} />}
                 onClick={({ payload }) => onSelect(payload.month)}
               >
                 {data.map(({ month }) => (

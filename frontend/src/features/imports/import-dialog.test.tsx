@@ -520,6 +520,41 @@ describe("the import dialog", () => {
     expect(await within(sidebar).findByText("Savings")).toBeVisible()
   })
 
+  it("says a file was imported with no Accounts banner when the Accounts fail to read again, only the sidebar's mark", async () => {
+    // Given the app on the Imports screen, and a backend whose Accounts fail once a file is imported
+    let imported = false
+    server.use(
+      handleImportFile(() => {
+        imported = true
+        return undefined // on to the baseline's answer
+      }),
+      handleListAccounts(() => (imported ? backendUnavailable() : undefined))
+    )
+    window.history.pushState({}, "", "/imports")
+    const user = userEvent.setup()
+    renderWithProviders(<App />)
+    const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
+    await within(sidebar).findByText("Everyday")
+
+    // When the user imports a file into Everyday
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+    await within(dialog).findByRole("status", { name: "Imported" })
+    await user.keyboard("{Escape}")
+
+    // Then the failed re-read shows as the sidebar's mark, and no banner says the Accounts couldn't load
+    expect(
+      await within(sidebar).findByRole("img", {
+        name: "The Accounts couldn't load",
+      })
+    ).toBeVisible()
+    expect(
+      screen.queryByRole("alert", { name: "The Accounts couldn't load" })
+    ).not.toBeInTheDocument()
+  })
+
   it("says a file was imported without waiting for the reads it starts again", async () => {
     // Given a backend that holds the Accounts' read once a file is imported
     let imported = false
