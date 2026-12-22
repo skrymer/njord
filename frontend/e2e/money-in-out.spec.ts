@@ -1,6 +1,9 @@
 import type { Page } from "@playwright/test"
 
-import { handleMoneyInOut } from "@/api/generated/msw.gen"
+import {
+  handleMoneyInOut,
+  handleMonthTransactions,
+} from "@/api/generated/msw.gen"
 
 import { moneyThatGrowsOnImport } from "../test/mocks/handlers/money-in-out"
 import { expect, test } from "./support/network"
@@ -140,6 +143,62 @@ test("the last day's months stay on screen while the new day's load", async ({
   await expect(page.getByRole("combobox", { name: "Month" })).toHaveText(
     "January 2027"
   )
+})
+
+test("while the months load, the screen shows their shape: three cards, the chart and the table's rows", async ({
+  page,
+  network,
+}) => {
+  // Given a backend that holds the months until let go
+  let letGo!: () => void
+  const held = new Promise<void>((resolve) => (letGo = resolve))
+  network.use(
+    handleMoneyInOut(async () => {
+      await held
+      return undefined // on to the baseline
+    })
+  )
+
+  // When the screen opens
+  await page.goto("/")
+
+  // Then it shows a placeholder for each card's caption and figure, one for the chart, and one
+  // for each of three rows' description and amount
+  const loading = page.getByRole("status", { name: "Loading Money in & out" })
+  await expect(loading.locator('[data-slot="skeleton"]')).toHaveCount(
+    3 * 2 + 1 + 3 * 2
+  )
+  letGo()
+  await expect(loading).toBeHidden()
+})
+
+test("while a month's transactions load, its table shows three rows' shape under its header", async ({
+  page,
+  network,
+}) => {
+  // Given a backend that holds December's transactions until let go
+  let letGo!: () => void
+  const held = new Promise<void>((resolve) => (letGo = resolve))
+  network.use(
+    handleMonthTransactions(async () => {
+      await held
+      return undefined // on to the baseline
+    })
+  )
+
+  // When the screen opens on December
+  await page.goto("/")
+
+  // Then the table shows a placeholder for each of three rows' description and amount
+  const table = page.getByRole("table", {
+    name: "December 2026's transactions",
+  })
+  const loading = table.getByRole("status", {
+    name: "Loading December 2026's transactions",
+  })
+  await expect(loading.locator('[data-slot="skeleton"]')).toHaveCount(3 * 2)
+  letGo()
+  await expect(loading).toBeHidden()
 })
 
 test("a click beside the columns leaves the selected month as it was", async ({
