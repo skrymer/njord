@@ -39,6 +39,22 @@ describe("the Money in & out screen", () => {
     ).toBeVisible()
   })
 
+  it("stops reading the day once the screen is left", async () => {
+    // Given the screen open, reading the day every minute
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] })
+    vi.setSystemTime(new Date(2026, 11, 20, 9, 30))
+    const { unmount } = renderWithProviders(<MoneyInOutScreen />)
+    await screen.findByRole("region", { name: "December 2026" })
+    // jsdom's animation frames run on an interval of their own, so count from here
+    const open = vi.getTimerCount()
+
+    // When the user leaves it
+    unmount()
+
+    // Then its own timer is stopped
+    expect(vi.getTimerCount()).toBe(open - 1)
+  })
+
   it("opens on the current month, with its Money in, Money out and Net", async () => {
     // Given December 2026 has 5,020.00 in and 573.45 out
     // When the screen opens on 20 December 2026
