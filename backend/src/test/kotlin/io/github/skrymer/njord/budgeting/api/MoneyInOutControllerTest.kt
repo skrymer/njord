@@ -185,16 +185,29 @@ class MoneyInOutControllerTest {
     }
 
     @Test
-    fun `a client day's year runs from 0001 to 9999, the years yyyy holds`() {
-        // Given the days either side of each end of yyyy
+    fun `a client day's 12 months run within 0001 to 9999, the years yyyy holds`() {
+        // Given the days either side of each end: the first whose 12 months begin in 0001, and the last day yyyy holds
         val statusOf = { today: String ->
             mvc.get().uri("/api/money-in-out?today={today}", today).with(localCaller()).exchange().response.status
         }
 
         // When the summary is asked for with each
-        // Then the first and last days yyyy holds are answered, and the days beyond them refused
-        assertThat(listOf("0000-12-31", "0001-01-01", "9999-12-31", "+10000-01-01").map(statusOf))
+        // Then the days whose 12 months yyyy holds are answered, and the days beyond them refused
+        assertThat(listOf("0001-11-30", "0001-12-01", "9999-12-31", "+10000-01-01").map(statusOf))
             .containsExactly(400, 200, 200, 400)
+    }
+
+    @Test
+    fun `a client day whose 12 months reach back before year 1 is refused, saying why`() {
+        // Given a day in year 1 whose 12 months begin in year 0
+        // When the summary is asked for with it
+        val result = mvc.get().uri("/api/money-in-out?today=0001-03-01").with(localCaller()).exchange()
+
+        // Then it is refused, since none of its months before 0001 could be opened
+        assertThat(result).hasStatus(400)
+        assertThat(result).bodyJson().isLenientlyEqualTo(
+            """{"detail":"today's 12 months must begin in year 0001 or later, not in '0000-04'"}""",
+        )
     }
 
     @Test

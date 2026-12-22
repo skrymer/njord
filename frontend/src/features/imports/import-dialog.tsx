@@ -267,8 +267,9 @@ function ImportForm() {
   const queryClient = useQueryClient()
   const importFile = useDialogMutation({
     ...importFileMutation(),
-    // Every query: an Import changes every read of transactions, whichever feature it is in.
-    onSuccess: () => queryClient.invalidateQueries(),
+    // Every query: an Import changes every read of transactions, whichever feature it is in. Not
+    // awaited: the Import has succeeded whether or not they can be read again.
+    onSuccess: () => void queryClient.invalidateQueries(),
   })
   const [created, setCreated] = useState<Account[]>([])
   // Whether a create's success may choose its Account: not once the user has used the select since

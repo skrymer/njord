@@ -520,6 +520,35 @@ describe("the import dialog", () => {
     expect(await within(sidebar).findByText("Savings")).toBeVisible()
   })
 
+  it("says a file was imported without waiting for the reads it starts again", async () => {
+    // Given a backend that holds the Accounts' read once a file is imported
+    let imported = false
+    const never = new Promise<never>(() => {})
+    server.use(
+      handleImportFile(() => {
+        imported = true
+        return undefined // on to the baseline
+      }),
+      handleListAccounts(async () => {
+        if (imported) await never
+        return undefined // on to the baseline
+      })
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+
+    // When the user imports a file into Everyday
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+
+    // Then the dialog says it was imported while the Accounts are still being read again
+    expect(
+      await within(dialog).findByRole("status", { name: "Imported" })
+    ).toBeVisible()
+  })
+
   it("lists the new Import first on the Imports screen once the dialog closes", async () => {
     // Given the Imports screen, with the user's one earlier Import
     server.use(...importsThatGrow())

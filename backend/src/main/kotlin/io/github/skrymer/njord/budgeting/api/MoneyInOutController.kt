@@ -36,7 +36,13 @@ class MoneyInOutController(private val moneyInOut: MoneyInOutService) {
         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) today: LocalDate,
     ): List<MonthInOutResponse> {
         if (today.year !in YEARS) throw OutsideForm("today must be a date as $DATE, not '$today'")
-        return moneyInOut.endingWith(today).map(::MonthInOutResponse)
+        val months = moneyInOut.endingWith(today)
+        // Each month the summary hands out can be asked for in turn, so none may fall before 0001.
+        val first = months.first().month
+        if (first.year !in YEARS) {
+            throw OutsideForm("today's ${months.size} months must begin in year 0001 or later, not in '$first'")
+        }
+        return months.map(::MonthInOutResponse)
     }
 
     /** Every Account's transactions in [month], sent as `yyyy-MM`. */

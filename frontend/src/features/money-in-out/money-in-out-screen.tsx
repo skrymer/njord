@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
 import {
   Table,
   TableBody,
@@ -104,6 +105,7 @@ function MonthSelect({
 function MonthTransactions({ month }: { month: string }) {
   const {
     data: transactions = [],
+    isPending,
     isError,
     refetch,
   } = useQuery(monthTransactionsOptions({ query: { month } }))
@@ -127,6 +129,18 @@ function MonthTransactions({ month }: { month: string }) {
           </TableRow>
         </TableHeader>
         <TableBody>
+          {isPending && (
+            <TableRow>
+              <TableCell colSpan={4}>
+                <span className="flex items-center gap-2 text-caption text-muted-foreground">
+                  <Spinner
+                    aria-label={`Loading ${monthName(month)}'s transactions`}
+                  />
+                  Loading transactions
+                </span>
+              </TableCell>
+            </TableRow>
+          )}
           {transactions.map((transaction) => (
             <TableRow key={transaction.id}>
               <TableCell className="text-figure text-muted-foreground">

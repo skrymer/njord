@@ -112,6 +112,36 @@ describe("the Money in & out screen", () => {
     ])
   })
 
+  it("says a month's transactions are loading until they come, rather than showing it empty", async () => {
+    // Given a backend that holds December's transactions until let go
+    let letGo!: () => void
+    const held = new Promise<void>((resolve) => (letGo = resolve))
+    server.use(
+      handleMonthTransactions(async () => {
+        await held
+        return undefined // on to the baseline
+      })
+    )
+
+    // When the screen opens on December
+    renderWithProviders(<MoneyInOutScreen />)
+
+    // Then its table says the transactions are loading, and lists them once they come
+    const table = await screen.findByRole("table", {
+      name: "December 2026's transactions",
+    })
+    expect(
+      within(table).getByRole("status", {
+        name: "Loading December 2026's transactions",
+      })
+    ).toBeVisible()
+    letGo()
+    expect(
+      await within(table).findByRole("cell", { name: "Rent" })
+    ).toBeVisible()
+    expect(within(table).queryByRole("status")).not.toBeInTheDocument()
+  })
+
   it("says the months couldn't load, and shows them once a retry succeeds", async () => {
     // Given the months fail once, then answer
     server.use(handleMoneyInOut(() => backendUnavailable(), { once: true }))
