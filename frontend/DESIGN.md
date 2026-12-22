@@ -73,8 +73,9 @@ everywhere a number can sit above another.
 - **Error banner:** a request that failed shows one `destructive` banner at the top of its dialog
   or screen, saying what failed and, below it, the backend's reason when it gave one (otherwise
   that the backend didn't answer), with Retry; the form stays below it, so a retry needs nothing
-  re-entered. Anywhere else the failure shows (a sidebar heading), it is only a mark, never a
-  second banner. Chosen by UI prototype, 2026-12-16: at the top it stands out more.
+  re-entered. Anywhere else the failure shows (a sidebar heading), it is a mark with its own
+  Retry, never a second banner. Chosen by UI prototype, 2026-12-16: at the top it stands out more.
+  The mark's own Retry ruled on #13, 2026-12-23: not every screen has that data's banner.
 - **Loading:** data still on its way shows a skeleton in the shape of what will come (the stat
   cards, the chart, the table's rows), in `muted`, never a blank screen or an empty table that
   looks like no data. The skeleton is one `status` named for what is loading ("Loading Money in &

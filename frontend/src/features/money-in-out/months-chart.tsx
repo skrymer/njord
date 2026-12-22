@@ -12,6 +12,7 @@ import {
 } from "recharts"
 
 import type { MonthInOutResponse } from "@/api/generated"
+import { Amount } from "@/components/amount"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   type ChartConfig,
@@ -63,6 +64,18 @@ export function MonthsChart({
               content={
                 <ChartTooltipContent
                   labelFormatter={(month) => monthName(String(month))}
+                  // The figures as the cards show them: Amounts, signed and coloured by direction.
+                  formatter={(value, series) => (
+                    <div className="flex flex-1 items-center justify-between gap-4 leading-none">
+                      <span className="text-muted-foreground">
+                        {chartConfig[series as keyof typeof chartConfig].label}
+                      </span>
+                      <Amount
+                        cents={Math.abs(Math.round(Number(value) * 100))}
+                        direction={series === "moneyOut" ? "out" : "in"}
+                      />
+                    </div>
+                  )}
                 />
               }
             />

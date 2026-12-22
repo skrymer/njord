@@ -298,6 +298,28 @@ test("clicking the empty column of a month with no transactions selects it", asy
   await expect(page.getByRole("region", { name: "October 2026" })).toBeVisible()
 })
 
+test("hovering a month's column shows its figures as the cards do, signed", async ({
+  page,
+}) => {
+  // Given the screen on December 2026
+  await page.goto("/")
+  await expect(
+    page.getByRole("region", { name: "December 2026" })
+  ).toBeVisible()
+
+  // When the user hovers December's column
+  const plot = (await chart(page).getByRole("application").boundingBox())!
+  const tick = (await chart(page)
+    .getByText("Dec", { exact: true })
+    .boundingBox())!
+  await page.mouse.move(tick.x + tick.width / 2, plot.y + plot.height / 3)
+
+  // Then the tooltip shows its Money in and Money out signed, as Amounts
+  await expect(chart(page).getByText("December 2026")).toBeVisible()
+  await expect(chart(page).getByText("+5,020.00")).toBeVisible()
+  await expect(chart(page).getByText("−573.45")).toBeVisible()
+})
+
 /** The colour a theme variable resolves to, as the browser computes colours. */
 function colourOf(page: Page, variable: string) {
   return page.evaluate((name) => {

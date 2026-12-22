@@ -67,7 +67,7 @@ function ErrorBanner() {
   return (
     <Block
       title="Error banner"
-      use="A request that failed: one banner at the top of the dialog or screen, saying what failed, with Retry. The form stays below it. Elsewhere, such as the sidebar, only a mark."
+      use="A request that failed: one banner at the top of the dialog or screen, saying what failed, with Retry. The form stays below it. Elsewhere, such as the sidebar, a mark with its own Retry."
       wide
     >
       <div className="grid gap-3 lg:grid-cols-3">

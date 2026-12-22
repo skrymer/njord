@@ -30,7 +30,7 @@ it("lists no Account in the sidebar while the Accounts can't load", async () => 
   // When the app opens
   renderWithProviders(<App />)
 
-  // Then the sidebar holds the screens and no Account
+  // Then the sidebar holds the screens and no Account, only the Accounts' Retry
   const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
   await screen.findByRole("alert", { name: "The Accounts couldn't load" })
   expect(
@@ -38,7 +38,11 @@ it("lists no Account in the sidebar while the Accounts can't load", async () => 
       .getAllByRole("link")
       .map((link) => link.textContent)
   ).toEqual(["Money in & out", "Imports"])
-  expect(within(sidebar).queryAllByRole("button")).toEqual([])
+  expect(
+    within(sidebar)
+      .queryAllByRole("button")
+      .map((button) => button.getAttribute("aria-label"))
+  ).toEqual(["Retry the Accounts"])
 })
 
 it("says on the Imports screen that the Accounts couldn't load, and lists them once a retry succeeds", async () => {
@@ -64,6 +68,27 @@ it("says on the Imports screen that the Accounts couldn't load, and lists them o
   await user.click(screen.getByRole("button", { name: "Retry" }))
   const sidebar = screen.getByRole("navigation", { name: "Workspace" })
   expect(await within(sidebar).findByText("Everyday")).toBeVisible()
+})
+
+it("retries the Accounts from the sidebar's mark, on a screen with no Accounts banner", async () => {
+  // Given a backend that fails the first read of the Accounts and answers the next
+  let reads = 0
+  server.use(
+    handleListAccounts(() => (reads++ === 0 ? backendUnavailable() : undefined))
+  )
+  window.history.pushState({}, "", "/")
+  const user = userEvent.setup()
+
+  // When the app opens on Money in & out and the user retries from the sidebar
+  renderWithProviders(<App />)
+  const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
+  await user.click(
+    await within(sidebar).findByRole("button", { name: "Retry the Accounts" })
+  )
+
+  // Then the sidebar lists them, its mark gone
+  expect(await within(sidebar).findByText("Everyday")).toBeVisible()
+  expect(within(sidebar).queryAllByRole("img")).toEqual([])
 })
 
 it("marks the sidebar's Accounts heading while the Accounts can't load", async () => {
