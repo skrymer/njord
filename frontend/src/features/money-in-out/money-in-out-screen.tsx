@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { format, parseISO } from "date-fns"
+import { InboxIcon } from "lucide-react"
 
 import type { MonthInOutResponse } from "@/api/generated"
 import {
@@ -11,10 +12,18 @@ import { Amount } from "@/components/amount"
 import { LoadError } from "@/components/load-error"
 import {
   Card,
+  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
 import {
   Select,
   SelectContent,
@@ -22,7 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Spinner } from "@/components/ui/spinner"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
   TableBody,
@@ -35,6 +44,43 @@ import { ImportDialog } from "@/features/imports"
 
 import { MonthsChart } from "./months-chart"
 import { monthName } from "./months"
+
+/** The screen's shape while its months load: the cards, the chart and the table's rows. */
+function MonthsLoading() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading Money in & out"
+      className="flex flex-col gap-6"
+    >
+      <div className="grid gap-4 lg:grid-cols-3">
+        {["in", "out", "net"].map((card) => (
+          <Card key={card} size="sm">
+            <CardHeader>
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-8 w-36" />
+            </CardHeader>
+          </Card>
+        ))}
+      </div>
+      <Card>
+        <CardContent>
+          <Skeleton className="h-56 w-full" />
+        </CardContent>
+      </Card>
+      <Card size="sm">
+        <CardContent className="flex flex-col gap-2">
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="flex items-center justify-between gap-4">
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="h-4 w-16" />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
 
 /** A signed amount as its size and direction: below zero is out. */
 function SignedAmount({ cents, large }: { cents: number; large?: boolean }) {
@@ -132,12 +178,39 @@ function MonthTransactions({ month }: { month: string }) {
           {isPending && (
             <TableRow>
               <TableCell colSpan={4}>
-                <span className="flex items-center gap-2 text-caption text-muted-foreground">
-                  <Spinner
-                    aria-label={`Loading ${monthName(month)}'s transactions`}
-                  />
-                  Loading transactions
-                </span>
+                <div
+                  role="status"
+                  aria-label={`Loading ${monthName(month)}'s transactions`}
+                  className="flex flex-col gap-2 py-1"
+                >
+                  {[0, 1, 2].map((row) => (
+                    <div
+                      key={row}
+                      className="flex items-center justify-between gap-4"
+                    >
+                      <Skeleton className="h-4 w-48" />
+                      <Skeleton className="h-4 w-16" />
+                    </div>
+                  ))}
+                </div>
+              </TableCell>
+            </TableRow>
+          )}
+          {!isPending && transactions.length === 0 && (
+            <TableRow>
+              {/* No Import CSV here: the screen's header has the view's one. */}
+              <TableCell colSpan={4}>
+                <Empty className="border-0">
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <InboxIcon />
+                    </EmptyMedia>
+                    <EmptyTitle>No transactions this month</EmptyTitle>
+                    <EmptyDescription>
+                      Import a CommBank CSV to see where the money went.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
               </TableCell>
             </TableRow>
           )}
@@ -191,6 +264,7 @@ export function MoneyInOutScreen() {
   const today = useToday()
   const {
     data: months = [],
+    isPending,
     isError,
     refetch,
   } = useQuery({
@@ -216,6 +290,7 @@ export function MoneyInOutScreen() {
           <ImportDialog />
         </div>
       </header>
+      {isPending && <MonthsLoading />}
       {isError && (
         <LoadError
           title="Money in & out couldn't load"

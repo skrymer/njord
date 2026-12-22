@@ -364,7 +364,7 @@ test("an Import's transactions show in the figures and the table without a reloa
   await expect(table.getByRole("row")).toHaveCount(8)
 })
 
-test("a month with no transactions shows zero figures and an empty table", async ({
+test("a month with no transactions shows zero figures and says it has none", async ({
   page,
 }) => {
   // Given October 2026 has no transactions
@@ -374,14 +374,12 @@ test("a month with no transactions shows zero figures and an empty table", async
   await page.getByRole("combobox", { name: "Month" }).click()
   await page.getByRole("option", { name: "October 2026" }).click()
 
-  // Then its figures are zero and its table lists nothing
+  // Then its figures are zero and its table says it has no transactions
   const figures = page.getByRole("region", { name: "October 2026" })
   for (const name of ["Money in", "Money out", "Net"]) {
     await expect(figures.getByRole("group", { name })).toHaveText(`${name}0.00`)
   }
-  await expect(
-    page
-      .getByRole("table", { name: "October 2026's transactions" })
-      .getByRole("row")
-  ).toHaveCount(1)
+  const table = page.getByRole("table", { name: "October 2026's transactions" })
+  await expect(table.getByText("No transactions this month")).toBeVisible()
+  await expect(table.getByRole("row")).toHaveCount(2)
 })

@@ -128,6 +128,33 @@ describe("the Money in & out screen", () => {
     ])
   })
 
+  it("says the months are loading until they come, rather than showing a blank screen", async () => {
+    // Given a backend that holds the months until let go
+    let letGo!: () => void
+    const held = new Promise<void>((resolve) => (letGo = resolve))
+    server.use(
+      handleMoneyInOut(async () => {
+        await held
+        return undefined // on to the baseline
+      })
+    )
+
+    // When the screen opens
+    renderWithProviders(<MoneyInOutScreen />)
+
+    // Then it says the months are loading, and shows December's figures once they come
+    expect(
+      await screen.findByRole("status", { name: "Loading Money in & out" })
+    ).toBeVisible()
+    letGo()
+    expect(
+      await screen.findByRole("region", { name: "December 2026" })
+    ).toBeVisible()
+    expect(
+      screen.queryByRole("status", { name: "Loading Money in & out" })
+    ).not.toBeInTheDocument()
+  })
+
   it("says a month's transactions are loading until they come, rather than showing it empty", async () => {
     // Given a backend that holds December's transactions until let go
     let letGo!: () => void
@@ -142,7 +169,8 @@ describe("the Money in & out screen", () => {
     // When the screen opens on December
     renderWithProviders(<MoneyInOutScreen />)
 
-    // Then its table says the transactions are loading, and lists them once they come
+    // Then its table says the transactions are loading, not that there are none, and lists them
+    // once they come
     const table = await screen.findByRole("table", {
       name: "December 2026's transactions",
     })
@@ -151,11 +179,32 @@ describe("the Money in & out screen", () => {
         name: "Loading December 2026's transactions",
       })
     ).toBeVisible()
+    expect(
+      within(table).queryByText("No transactions this month")
+    ).not.toBeInTheDocument()
     letGo()
     expect(
       await within(table).findByRole("cell", { name: "Rent" })
     ).toBeVisible()
     expect(within(table).queryByRole("status")).not.toBeInTheDocument()
+  })
+
+  it("says a month has no transactions, rather than listing nothing", async () => {
+    // Given October 2026 has no transactions
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+
+    // When the user chooses it
+    await user.click(await screen.findByRole("combobox", { name: "Month" }))
+    await user.click(screen.getByRole("option", { name: "October 2026" }))
+
+    // Then its table says so
+    const table = await screen.findByRole("table", {
+      name: "October 2026's transactions",
+    })
+    expect(
+      await within(table).findByText("No transactions this month")
+    ).toBeVisible()
   })
 
   it("says the months couldn't load, and shows them once a retry succeeds", async () => {

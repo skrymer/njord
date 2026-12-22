@@ -172,9 +172,9 @@ function Loading() {
   return (
     <Block
       title="Skeleton"
-      use="The shape of what's loading, for longer than a blink."
+      use="Data on its way: the shape of what will come, as one status named for it, never a blank screen or an empty table. A table loading on its own shows skeleton rows under its header."
     >
-      <Card size="sm">
+      <Card size="sm" role="status" aria-label="Loading the balance">
         <CardHeader>
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-8 w-36" />
