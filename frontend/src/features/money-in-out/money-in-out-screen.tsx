@@ -263,16 +263,15 @@ function useToday() {
 /** The Money in & out screen: the last 12 months, ending with the user's current month. */
 export function MoneyInOutScreen() {
   const today = useToday()
-  const {
-    data: months = [],
-    isPending,
-    isError,
-    refetch,
-  } = useQuery({
+  const { data, isPending, isError, refetch } = useQuery({
     ...moneyInOutOptions({ query: { today } }),
     // The last day's months stay on screen while the new day's load.
     placeholderData: keepPreviousData,
   })
+  // And under the error when they fail: a failed query hands back no data, placeholder or not.
+  const [lastLoaded, setLastLoaded] = useState(data)
+  if (data && data !== lastLoaded) setLastLoaded(data)
+  const months = data ?? lastLoaded ?? []
   const [chosen, setChosen] = useState<string>()
   // The current month until the user picks another.
   const selected = months.find((m) => m.month === chosen) ?? months.at(-1)

@@ -39,6 +39,30 @@ describe("the Money in & out screen", () => {
     ).toBeVisible()
   })
 
+  it("keeps the last day's months on screen, under the error, when the new day's fail to load", async () => {
+    // Given the screen open at 23:59:30 on 31 December 2026, and a backend that fails 1 January 2027
+    server.use(
+      handleMoneyInOut(({ request }) =>
+        new URL(request.url).searchParams.get("today") === "2027-01-01"
+          ? backendUnavailable()
+          : undefined
+      )
+    )
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] })
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 30))
+    renderWithProviders(<MoneyInOutScreen />)
+    await screen.findByRole("region", { name: "December 2026" })
+
+    // When a minute passes, into 1 January 2027
+    act(() => vi.advanceTimersByTime(60_000))
+
+    // Then the error says so, and December's figures stay below it
+    expect(
+      await screen.findByRole("alert", { name: "Money in & out couldn't load" })
+    ).toBeVisible()
+    expect(screen.getByRole("region", { name: "December 2026" })).toBeVisible()
+  })
+
   it("stops reading the day once the screen is left", async () => {
     // Given the screen open, reading the day every minute
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] })
