@@ -8,6 +8,7 @@ import {
 } from "lucide-react"
 
 import { LoadError } from "@/components/load-error"
+import { SkeletonRows } from "@/components/skeleton-rows"
 
 import {
   Alert,
@@ -180,12 +181,7 @@ function Loading() {
           <Skeleton className="h-8 w-36" />
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
-          {[0, 1, 2].map((row) => (
-            <div key={row} className="flex items-center justify-between gap-4">
-              <Skeleton className="h-4 w-48" />
-              <Skeleton className="h-4 w-16" />
-            </div>
-          ))}
+          <SkeletonRows />
         </CardContent>
       </Card>
     </Block>

@@ -10,6 +10,7 @@ import {
 } from "@/api/generated/@tanstack/react-query.gen"
 import { Amount } from "@/components/amount"
 import { LoadError } from "@/components/load-error"
+import { SkeletonRows } from "@/components/skeleton-rows"
 import {
   Card,
   CardContent,
@@ -70,12 +71,7 @@ function MonthsLoading() {
       </Card>
       <Card size="sm">
         <CardContent className="flex flex-col gap-2">
-          {[0, 1, 2].map((row) => (
-            <div key={row} className="flex items-center justify-between gap-4">
-              <Skeleton className="h-4 w-48" />
-              <Skeleton className="h-4 w-16" />
-            </div>
-          ))}
+          <SkeletonRows />
         </CardContent>
       </Card>
     </div>
@@ -183,15 +179,7 @@ function MonthTransactions({ month }: { month: string }) {
                     aria-label={`Loading ${monthName(month)}'s transactions`}
                     className="flex flex-col gap-2 py-1"
                   >
-                    {[0, 1, 2].map((row) => (
-                      <div
-                        key={row}
-                        className="flex items-center justify-between gap-4"
-                      >
-                        <Skeleton className="h-4 w-48" />
-                        <Skeleton className="h-4 w-16" />
-                      </div>
-                    ))}
+                    <SkeletonRows />
                   </div>
                 </TableCell>
               </TableRow>
