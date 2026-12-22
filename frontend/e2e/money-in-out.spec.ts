@@ -365,6 +365,28 @@ test("the chart draws money in and money out in their own colours, over horizont
   )
 })
 
+test("a month's money in rises from the zero line and its money out hangs below it", async ({
+  page,
+}) => {
+  // Given the screen on December, with money in and money out
+  await page.goto("/")
+  const plot = chart(page).getByRole("application")
+
+  // When the chart is drawn
+  const boxOf = (label: string) =>
+    plot.getByLabel(label, { exact: true }).boundingBox()
+  // Polled: Recharts animates the columns in, and a column not yet drawn has no box.
+  const gapAtZero = async () => {
+    const moneyIn = await boxOf("December 2026, money in")
+    const moneyOut = await boxOf("December 2026, money out")
+    if (!moneyIn || !moneyOut) return undefined
+    return Math.round(moneyOut.y - (moneyIn.y + moneyIn.height))
+  }
+
+  // Then money out starts where money in ends, at the zero line, and runs down
+  await expect.poll(gapAtZero).toBe(0)
+})
+
 test("a month's clickable slot behind its columns is drawn clear", async ({
   page,
 }) => {
