@@ -125,6 +125,30 @@ function importRow(page: Page, fileName: string) {
     .filter({ hasText: fileName })
 }
 
+test("an Imported import's badge is the quiet secondary one", async ({
+  page,
+  network,
+}) => {
+  // Given an Import the backend imported
+  network.use(handleListImports({ body: [firstImport] }))
+
+  // When the Imports screen opens
+  await page.goto("/imports")
+
+  // Then its badge is in the secondary colours
+  const badge = importRow(page, "everyday-december.csv").getByText("Imported")
+  const secondary = await themeColour(page, "secondary")
+  const secondaryForeground = await themeColour(page, "secondary-foreground")
+  await expect
+    .poll(() =>
+      badge.evaluate((node) => getComputedStyle(node).backgroundColor)
+    )
+    .toBe(secondary)
+  await expect
+    .poll(() => badge.evaluate((node) => getComputedStyle(node).color))
+    .toBe(secondaryForeground)
+})
+
 test("a Refused import is in the destructive tint: its badge, and its reason in the details", async ({
   page,
   network,
