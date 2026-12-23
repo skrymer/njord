@@ -184,6 +184,21 @@ describe("the SPA's page", () => {
     )
   })
 
+  it("gets it in a head written in upper case", () => {
+    // Given an index whose head is in upper case, with an attribute
+
+    // When it is served with a nonce
+    const html = withStyleNonce(
+      '<!doctype html><HTML><HEAD data-x="1"><title>x</title></HEAD></HTML>',
+      "bm9uY2U="
+    )
+
+    // Then the meta is that head's first child
+    expect(html).toBe(
+      '<!doctype html><HTML><HEAD data-x="1"><meta property="csp-nonce" nonce="bm9uY2U="><title>x</title></HEAD></HTML>'
+    )
+  })
+
   it("gets it after the doctype when it has no head, and never gives it to a script or style element", () => {
     // Given an index with no head, with a script and a style
 
@@ -196,6 +211,30 @@ describe("the SPA's page", () => {
     // Then the meta follows the doctype, and the script and style get no nonce
     expect(html).toBe(
       '<!DOCTYPE html><meta property="csp-nonce" nonce="bm9uY2U="><script src=/a.js></script><style>p{}</style>'
+    )
+  })
+
+  it("gets it after a doctype that whitespace comes before, so the page keeps standards mode", () => {
+    // Given an index with no head, a blank line before its doctype
+
+    // When it is served with a nonce
+    const html = withStyleNonce("\n <!doctype html><p>x</p>", "bm9uY2U=")
+
+    // Then the meta follows the doctype, never comes before it
+    expect(html).toBe(
+      '\n <!doctype html><meta property="csp-nonce" nonce="bm9uY2U="><p>x</p>'
+    )
+  })
+
+  it("gets it at the very start with neither head nor doctype, before any script reads it", () => {
+    // Given an index that is a script alone
+
+    // When it is served with a nonce
+    const html = withStyleNonce("<script src=/a.js></script>", "bm9uY2U=")
+
+    // Then the meta comes before the script
+    expect(html).toBe(
+      '<meta property="csp-nonce" nonce="bm9uY2U="><script src=/a.js></script>'
     )
   })
 })

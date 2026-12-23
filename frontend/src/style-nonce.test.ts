@@ -1,4 +1,4 @@
-import { getNonce } from "get-nonce"
+import { getNonce, setNonce } from "get-nonce"
 import { applyStyleNonce } from "./style-nonce"
 
 describe("the page's style nonce", () => {
@@ -27,5 +27,16 @@ describe("the page's style nonce", () => {
     // Then there is none either time
     expect(none).toBeUndefined()
     expect(empty).toBeUndefined()
+  })
+
+  it("stays as get-nonce already holds it on a page that names none", () => {
+    // Given a nonce get-nonce already holds, and a page with no csp-nonce meta
+    setNonce("ZWFybGllcg==")
+
+    // When it is applied
+    applyStyleNonce()
+
+    // Then get-nonce still holds that one
+    expect(getNonce()).toBe("ZWFybGllcg==")
   })
 })
