@@ -58,17 +58,23 @@ type MonthRow = ReturnType<typeof rowOf>
 /** All the months' Net, with which way it went, then their Money in and Money out. */
 function ChartTotals({ totals }: { totals: TotalInOutResponse }) {
   const { moneyInCents, moneyOutCents, netCents } = totals
-  const Trend = netCents < 0 ? TrendingDownIcon : TrendingUpIcon
   return (
     <div className="flex flex-wrap items-center gap-3">
       <div role="group" aria-label="Net" className="flex items-center gap-3">
         <span className="text-body text-muted-foreground">Net</span>
         <SignedAmount cents={netCents} large />
-        {netCents !== 0 && (
-          <Trend
+        {netCents > 0 && (
+          <TrendingUpIcon
             role="img"
-            aria-label={netCents < 0 ? "Down" : "Up"}
-            className={netCents < 0 ? "text-money-out" : "text-money-in"}
+            aria-label="Up"
+            className="text-money-in"
+          />
+        )}
+        {netCents < 0 && (
+          <TrendingDownIcon
+            role="img"
+            aria-label="Down"
+            className="text-money-out"
           />
         )}
       </div>
