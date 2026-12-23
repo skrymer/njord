@@ -5,6 +5,7 @@ import {
   handleMonthTransactions,
 } from "@/api/generated/msw.gen"
 
+import { everyday } from "../test/mocks/handlers/accounts"
 import { moneyThatGrowsOnImport } from "../test/mocks/handlers/money-in-out"
 import { expect, test } from "./support/network"
 
@@ -511,4 +512,37 @@ test("a month with no transactions shows zero figures and says it has none", asy
   const table = page.getByRole("table", { name: "October 2026's transactions" })
   await expect(table.getByText("No transactions this month")).toBeVisible()
   await expect(table.getByRole("row")).toHaveCount(2)
+})
+
+test("a long month's table keeps its header in view while its rows scroll", async ({
+  page,
+  network,
+}) => {
+  // Given December has 40 transactions, more than the window shows
+  network.use(
+    handleMonthTransactions({
+      body: Array.from({ length: 40 }, (_, i) => ({
+        id: 100 + i,
+        date: `2026-12-${String(28 - Math.floor(i / 2)).padStart(2, "0")}`,
+        description: `Groceries ${40 - i}`,
+        account: everyday,
+        amountCents: -(1_000 + i),
+        category: "Uncategorised",
+      })),
+    })
+  )
+  await page.goto("/")
+  const table = page.getByRole("table", {
+    name: "December 2026's transactions",
+  })
+  const lastRow = table.getByRole("row", { name: /Groceries 1 / })
+
+  // When the user scrolls to its last row
+  await lastRow.scrollIntoViewIfNeeded()
+
+  // Then its column names are still in view above the rows
+  await expect(lastRow).toBeInViewport()
+  await expect(
+    table.getByRole("columnheader", { name: "Date" })
+  ).toBeInViewport()
 })

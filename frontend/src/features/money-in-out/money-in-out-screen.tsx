@@ -160,9 +160,10 @@ function MonthTransactions({ month }: { month: string }) {
           onRetry={() => void refetch()}
         />
       )}
-      <Card className="gap-0 py-0">
+      {/* A scroll container round the table would hold its sticky header: the page scrolls. */}
+      <Card className="gap-0 overflow-clip py-0 [&_[data-slot=table-container]]:overflow-visible">
         <Table aria-label={`${monthName(month)}'s transactions`}>
-          <TableHeader>
+          <TableHeader className="sticky top-0 z-10 bg-card">
             <TableRow>
               <TableHead className="w-20">Date</TableHead>
               <TableHead>Description</TableHead>
