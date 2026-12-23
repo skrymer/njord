@@ -113,7 +113,7 @@ test("the design page shows the app's own chart, and a click on a month selects 
   const chart = page.getByRole("region", { name: "Last 12 months" }).first()
 
   // When the user clicks a month of its chart
-  await chart.locator("label").filter({ hasText: "March 2026" }).click()
+  await chart.getByRole("radio", { name: "March 2026" }).click()
 
   // Then that month is the selected one
   await expect(

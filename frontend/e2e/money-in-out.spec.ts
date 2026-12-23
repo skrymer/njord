@@ -54,7 +54,19 @@ function mark(page: Page, label: string) {
 
 /** A month's column in the chart: its full-height share of the plot, its name included. */
 function column(page: Page, month: string) {
+  return chart(page).getByRole("radio", { name: month })
+}
+
+/** What draws the band and the focus ring of a month's column. */
+function columnLabel(page: Page, month: string) {
   return chart(page).locator("label").filter({ hasText: month })
+}
+
+/** An answer [held] back until [letGo] is called. */
+function hold() {
+  let letGo!: () => void
+  const held = new Promise<void>((resolve) => (letGo = resolve))
+  return { held, letGo }
 }
 
 test("the chart's 12 months end with the user's local month, not UTC's", async ({
@@ -154,8 +166,7 @@ test("the last day's months stay on screen while the new day's load", async ({
   // new day's months until let go
   let asked!: () => void
   const askedForNewDay = new Promise<void>((resolve) => (asked = resolve))
-  let letGo!: () => void
-  const held = new Promise<void>((resolve) => (letGo = resolve))
+  const { held, letGo } = hold()
   network.use(
     handleMoneyInOut(async ({ request }) => {
       if (new URL(request.url).searchParams.get("today") !== "2027-01-01")
@@ -187,8 +198,7 @@ test("while the months load, the screen shows their shape: three cards, the char
   network,
 }) => {
   // Given a backend that holds the months until let go
-  let letGo!: () => void
-  const held = new Promise<void>((resolve) => (letGo = resolve))
+  const { held, letGo } = hold()
   network.use(
     handleMoneyInOut(async () => {
       await held
@@ -216,8 +226,7 @@ for (const width of [1024, 1280]) {
     network,
   }) => {
     // Given a screen waiting for its months, a placeholder where the chart will be
-    let letGo!: () => void
-    const held = new Promise<void>((resolve) => (letGo = resolve))
+    const { held, letGo } = hold()
     network.use(
       handleMoneyInOut(async () => {
         await held
@@ -248,8 +257,7 @@ test("clicking another month's column swaps the table's rows in one go, with no 
   network,
 }) => {
   // Given December's rows on screen, a backend that holds November's until let go, and a stopped clock
-  let letGo!: () => void
-  const held = new Promise<void>((resolve) => (letGo = resolve))
+  const { held, letGo } = hold()
   network.use(
     handleMonthTransactions(async ({ request }) => {
       if (new URL(request.url).searchParams.get("month") === "2026-11")
@@ -288,8 +296,7 @@ test("while a month's transactions load, its table shows three rows' shape under
   network,
 }) => {
   // Given a backend that holds December's transactions until let go
-  let letGo!: () => void
-  const held = new Promise<void>((resolve) => (letGo = resolve))
+  const { held, letGo } = hold()
   network.use(
     handleMonthTransactions(async () => {
       await held
@@ -340,7 +347,7 @@ test("a click beside the columns leaves the selected month as it was", async ({
 
 /** The colour of the band behind a month's column. */
 function bandOf(page: Page, month: string) {
-  return column(page, month).evaluate(
+  return columnLabel(page, month).evaluate(
     (label) => getComputedStyle(label).backgroundColor
   )
 }
@@ -400,7 +407,7 @@ test("a click anywhere in a month's column selects it, from its top corner to it
 
 /** Whether a month's column has a ring round it: the mark of keyboard focus. */
 function hasRing(page: Page, month: string) {
-  return column(page, month).evaluate(
+  return columnLabel(page, month).evaluate(
     (label) => getComputedStyle(label).boxShadow !== "none"
   )
 }
