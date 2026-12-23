@@ -378,6 +378,59 @@ describe("the Money in & out screen", () => {
     expect(within(table).getByRole("cell", { name: "Rent" })).toBeVisible()
   })
 
+  it("reads only the chosen month again on the screen's retry, leaving a month seen earlier as it was", async () => {
+    // Given November seen, then December, and a backend that fails November from now on
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+    await user.click(await screen.findByRole("combobox", { name: "Month" }))
+    await user.click(screen.getByRole("option", { name: "November 2026" }))
+    await screen.findByRole("cell", { name: "Fuel" })
+    await user.click(screen.getByRole("combobox", { name: "Month" }))
+    await user.click(screen.getByRole("option", { name: "December 2026" }))
+    const table = await screen.findByRole("table", {
+      name: "December 2026's transactions",
+    })
+    await within(table).findByRole("cell", { name: "Rent" })
+    let november: "fails" | "never answers" = "fails"
+    server.use(
+      handleMonthTransactions(async ({ request }) => {
+        if (new URL(request.url).searchParams.get("month") !== "2026-11")
+          return undefined
+        if (november === "fails") return backendUnavailable()
+        await new Promise(() => {})
+      }),
+      handleMoneyInOut(() => backendUnavailable(), { once: true }),
+      handleMonthTransactions(() => backendUnavailable(), { once: true })
+    )
+
+    // When an Import fails the months and December, and the user retries from the screen's error
+    await user.click(screen.getByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    await user.upload(
+      within(dialog).getByLabelText("CommBank CSV file"),
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+    await user.click(await screen.findByRole("option", { name: "Everyday" }))
+    await user.click(within(dialog).getByRole("button", { name: "Import" }))
+    await within(dialog).findByRole("status", { name: "Imported" })
+    await user.keyboard("{Escape}")
+    const alert = await screen.findByRole("alert", {
+      name: "Money in & out couldn't load",
+    })
+    await user.click(within(alert).getByRole("button", { name: "Retry" }))
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    )
+    november = "never answers"
+
+    // Then November, opened again, shows its rows with no error while it reads them again
+    await user.click(screen.getByRole("combobox", { name: "Month" }))
+    await user.click(screen.getByRole("option", { name: "November 2026" }))
+    expect(await screen.findByRole("cell", { name: "Fuel" })).toBeVisible()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
   it("shows an Import's transactions in the cards and the table without a reload", async () => {
     // Given a backend that adds three December rows to Everyday when a file is imported
     server.use(...moneyThatGrowsOnImport())

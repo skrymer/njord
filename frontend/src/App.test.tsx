@@ -1,7 +1,9 @@
+import "../test/node-uploads"
+
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
-import { handleListAccounts } from "@/api/generated/msw.gen"
+import { handleListAccounts, handleMoneyInOut } from "@/api/generated/msw.gen"
 
 import { server } from "../test/mocks/node"
 import { backendUnavailable } from "../test/mocks/responses"
@@ -88,6 +90,44 @@ it("retries the Accounts from the sidebar's mark, on a screen with no Accounts b
 
   // Then the sidebar lists them, its mark gone
   expect(await within(sidebar).findByText("Everyday")).toBeVisible()
+  expect(within(sidebar).queryAllByRole("img")).toEqual([])
+})
+
+it("leaves the sidebar's Accounts as they were when Money in & out's error is retried", async () => {
+  // Given December listed, then an Import whose re-read of the months fails
+  window.history.pushState({}, "", "/")
+  const user = userEvent.setup()
+  renderWithProviders(<App />)
+  const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
+  await within(sidebar).findByText("Everyday")
+  await screen.findByRole("cell", { name: "Rent" })
+  server.use(handleMoneyInOut(() => backendUnavailable(), { once: true }))
+  await user.click(screen.getByRole("button", { name: "Import CSV" }))
+  const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+  await user.upload(
+    within(dialog).getByLabelText("CommBank CSV file"),
+    new File(["x"], "statement.csv", { type: "text/csv" })
+  )
+  await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+  await user.click(await screen.findByRole("option", { name: "Everyday" }))
+  await user.click(within(dialog).getByRole("button", { name: "Import" }))
+  await within(dialog).findByRole("status", { name: "Imported" })
+  await user.keyboard("{Escape}")
+  const alert = await screen.findByRole("alert", {
+    name: "Money in & out couldn't load",
+  })
+  await within(sidebar).findByText("Everyday")
+
+  // When the Accounts would now fail, and the user retries from the screen's error
+  server.use(handleListAccounts(() => backendUnavailable()))
+  await user.click(within(alert).getByRole("button", { name: "Retry" }))
+  await waitFor(() =>
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  )
+  await screen.findByRole("cell", { name: "Rent" })
+
+  // Then the sidebar still lists the Accounts, with no mark
+  expect(within(sidebar).getByText("Everyday")).toBeVisible()
   expect(within(sidebar).queryAllByRole("img")).toEqual([])
 })
 
