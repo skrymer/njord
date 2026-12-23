@@ -344,6 +344,31 @@ describe("the Money in & out screen", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument()
   })
 
+  it("keeps the rows for a month picked just as they have been on screen for 0.3 seconds", async () => {
+    // Given December's rows just back on screen from November's, October in the open month list, and a backend that never answers for it
+    server.use(neverAnswering("2026-10"))
+    await openOnDecember()
+    pick("November 2026")
+    await screen.findByRole("cell", { name: "Fuel" })
+    stopClock()
+    pick("December 2026")
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Month" }), {
+      key: "ArrowDown",
+    })
+    const october = screen.getByRole("option", { name: "October 2026" })
+
+    // When the user picks October as 300 ms are up, before the screen draws again
+    act(() => {
+      vi.advanceTimersByTime(300)
+      fireEvent.keyDown(october, { key: "Enter" })
+    })
+
+    // Then October's figures show over December's rows, with no placeholder
+    expect(screen.getByRole("region", { name: "October 2026" })).toBeVisible()
+    expect(screen.getByRole("cell", { name: "Rent" })).toBeVisible()
+    expect(screen.queryByRole("status")).not.toBeInTheDocument()
+  })
+
   it("gives each month picked its own 0.3 seconds before its rows say they are loading", async () => {
     // Given December's rows on screen, and November picked 200 ms ago, which never answers, nor does October
     server.use(neverAnswering("2026-11", "2026-10"))
