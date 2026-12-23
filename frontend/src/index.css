@@ -26,6 +26,7 @@
   --font-sans: "Geist Variable", system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
   --color-money-in: var(--money-in);
+  --drop-shadow-glow: 0 0 6px var(--primary);
   --color-money-out: var(--money-out);
   --color-warning: var(--warning);
   --color-success: var(--success);

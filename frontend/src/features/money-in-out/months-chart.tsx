@@ -209,8 +209,9 @@ export function MonthsChart({
       <CardContent>
         <ChartContainer
           config={chartConfig}
-          // The marks let a click through to the month's column behind them.
-          className="aspect-auto h-80 w-full [&_.recharts-surface]:pointer-events-none"
+          // The marks let a click through to the month's column behind them, and no layer they are on
+          // shows the browser's outline.
+          className="aspect-auto h-80 w-full [&_.recharts-surface]:pointer-events-none [&_[class*='recharts-zIndex-layer']]:outline-hidden"
         >
           {/* The months' radio buttons are its keyboard, not Recharts' own layer. */}
           <ComposedChart
@@ -335,7 +336,7 @@ export function MonthsChart({
               type="monotone"
               stroke="var(--color-net)"
               strokeWidth={3}
-              className="drop-shadow-[0_0_6px_var(--color-net)]"
+              className="drop-shadow-glow"
               isAnimationActive={false}
               activeDot={false}
               dot={({ cx, cy, payload }: DotItemDotProps) => {
