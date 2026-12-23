@@ -271,10 +271,12 @@ test("while a month's transactions load, its table shows three rows' shape under
 test("a click beside the columns leaves the selected month as it was", async ({
   page,
 }) => {
-  // Given the screen on December
+  // Given the screen on December, with the pointer having shown November's figures
   await page.goto("/")
   const month = page.getByRole("combobox", { name: "Month" })
   await expect(month).toHaveText("December 2026")
+  await column(page, "November 2026").hover()
+  await expect(tooltip(page).getByText("November 2026")).toBeVisible()
   const january = (await column(page, "January 2026").boundingBox())!
   const december = (await column(page, "December 2026").boundingBox())!
 
@@ -424,7 +426,9 @@ test("clicking the empty column of a month with no transactions selects it", asy
     page.getByRole("region", { name: "December 2026" })
   ).toBeVisible()
 
-  // When the user clicks the middle of October's empty column
+  // When the user points at the middle of October's empty column, which shows its figures, and clicks
+  await column(page, "October 2026").hover()
+  await expect(tooltip(page).getByText("October 2026")).toBeVisible()
   await column(page, "October 2026").click()
 
   // Then October is the month shown
