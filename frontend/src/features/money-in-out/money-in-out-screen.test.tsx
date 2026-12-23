@@ -533,6 +533,36 @@ describe("the Money in & out screen", () => {
     ).toBeVisible()
   })
 
+  it("says a month's rows are loading as soon as the user leaves a month that failed to load", async () => {
+    // Given December's rows were on screen, then November's transactions fail, and a backend that never answers for October
+    server.use(
+      neverAnswering("2026-10"),
+      handleMonthTransactions(({ request }) =>
+        new URL(request.url).searchParams.get("month") === "2026-11"
+          ? backendUnavailable()
+          : undefined
+      )
+    )
+    await openOnDecember()
+    pick("November 2026")
+    await screen.findByRole("alert", {
+      name: "November 2026's transactions couldn't load",
+    })
+
+    // When the user picks October
+    stopClock()
+    pick("October 2026")
+
+    // Then the table says October's are loading, with neither December's rows nor November's failure
+    expect(
+      screen.getByRole("status", {
+        name: "Loading October 2026's transactions",
+      })
+    ).toBeVisible()
+    expect(screen.queryByRole("cell", { name: "Rent" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
   it("keeps a month's rows on screen, under the error, when reading them again fails", async () => {
     // Given December's transactions listed, and a backend that fails to read them again
     const user = userEvent.setup()

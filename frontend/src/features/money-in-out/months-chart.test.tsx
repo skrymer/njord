@@ -20,6 +20,16 @@ function netOf(moneyIn: number, moneyOut: number) {
   return within(screen.getByRole("group", { name: "Net" }))
 }
 
+it("names its bars and its line in a legend", () => {
+  // Given months with money in and money out
+  // When their chart shows
+  netOf(614_000, 461_050)
+
+  // Then the legend names Money in, Money out and Net
+  const names = screen.getAllByRole("listitem").map((item) => item.textContent)
+  expect(names).toEqual(["Money in", "Money out", "Net"])
+})
+
 it("points the trend arrow up, in money in's colour, when the months earned more than they spent", () => {
   // Given months with 6,140.00 in and 4,610.50 out
   // When their chart shows

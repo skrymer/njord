@@ -863,19 +863,6 @@ test("the chart is drawn whole at once, with nothing sliding in", async ({
   expect(first).toEqual({ "line-curve": "whole", "area-area": "whole" })
 })
 
-test("the chart's legend names its bars and its line", async ({ page }) => {
-  // Given the screen
-  // When it opens
-  await page.goto("/")
-
-  // Then the legend names Money in, Money out and Net
-  await expect(chart(page).getByRole("listitem")).toHaveText([
-    "Money in",
-    "Money out",
-    "Net",
-  ])
-})
-
 test("figures take their direction's colour, a zero is muted, and the cards' figures are the large ones", async ({
   page,
 }) => {
