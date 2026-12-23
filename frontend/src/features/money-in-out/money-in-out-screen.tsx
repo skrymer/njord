@@ -7,7 +7,10 @@ import {
 import { format, parseISO } from "date-fns"
 import { InboxIcon } from "lucide-react"
 
-import type { MonthInOutResponse } from "@/api/generated"
+import type {
+  MonthInOutResponse,
+  MonthTransactionResponse,
+} from "@/api/generated"
 import {
   moneyInOutOptions,
   monthTransactionsOptions,
@@ -144,18 +147,24 @@ function MonthSelect({
 /** How long the last month's rows may stand in for another month's, in milliseconds. */
 const STAND_IN_LIMIT = 300
 
-/** Whether [waiting] has gone on for [limit] milliseconds. */
-function useWaitedFor(limit: number, waiting: boolean) {
-  const [passed, setPassed] = useState(false)
+/**
+ * The rows on screen when a month started loading, to stay in its table until its own [rows] come,
+ * so it doesn't flicker. None after an empty month or a failed one, nor once they have stood in for
+ * [STAND_IN_LIMIT].
+ */
+function useStandInRows(
+  month: string,
+  rows: MonthTransactionResponse[] | undefined,
+  isPending: boolean
+) {
+  const [shown, setShown] = useState(rows)
+  if (!isPending && rows !== shown) setShown(rows)
   useEffect(() => {
-    if (!waiting) return
-    const timer = setTimeout(() => setPassed(true), limit)
-    return () => {
-      clearTimeout(timer)
-      setPassed(false)
-    }
-  }, [limit, waiting])
-  return waiting && passed
+    if (!isPending) return
+    const timer = setTimeout(() => setShown(undefined), STAND_IN_LIMIT)
+    return () => clearTimeout(timer)
+  }, [month, isPending])
+  return isPending && shown?.length ? shown : undefined
 }
 
 /**
@@ -169,15 +178,12 @@ function MonthTransactions({
   month: string
   screenFailed: boolean
 }) {
-  const { data, isPending, isPlaceholderData, isError, error, refetch } =
-    useQuery({
-      ...monthTransactionsOptions({ query: { month } }),
-      // The last month's rows stay while the new one's load, so the table doesn't flicker.
-      placeholderData: keepPreviousData,
-    })
-  const stoodInTooLong = useWaitedFor(STAND_IN_LIMIT, isPlaceholderData)
-  const isLoading = isPending || stoodInTooLong
-  const transactions = isLoading ? [] : (data ?? [])
+  const { data, isPending, isError, error, refetch } = useQuery(
+    monthTransactionsOptions({ query: { month } })
+  )
+  const standIn = useStandInRows(month, data, isPending)
+  const isLoading = isPending && !standIn
+  const transactions = data ?? standIn ?? []
   return (
     <>
       {/* Above the rows, which stay: they are what the cards' figures add up. */}
@@ -193,7 +199,7 @@ function MonthTransactions({
         {/* Busy while another month's rows stand in, so a screen reader doesn't read them as its own. */}
         <Table
           aria-label={`${monthName(month)}'s transactions`}
-          aria-busy={isPlaceholderData && !isLoading}
+          aria-busy={standIn !== undefined}
         >
           <TableHeader className="sticky top-0 z-10 bg-card">
             <TableRow>

@@ -163,10 +163,11 @@ function MonthColumns({
               key={month}
               className="pointer-events-auto relative cursor-pointer rounded-lg border border-transparent ring-ring ring-inset not-has-checked:hover:bg-muted/70 has-checked:border-primary/40 has-checked:bg-primary/15 has-focus-visible:ring-2"
             >
+              {/* As large as its column: a focused dot at the column's top would scroll the page up to it. */}
               <input
                 type="radio"
                 name={name}
-                className="sr-only"
+                className="absolute inset-0 cursor-pointer appearance-none outline-hidden"
                 checked={month === selected}
                 onChange={() => onSelect(month)}
               />
@@ -209,9 +210,8 @@ export function MonthsChart({
       <CardContent>
         <ChartContainer
           config={chartConfig}
-          // The marks let a click through to the month's column behind them, and no layer they are on
-          // shows the browser's outline.
-          className="aspect-auto h-80 w-full [&_.recharts-surface]:pointer-events-none [&_[class*='recharts-zIndex-layer']]:outline-hidden"
+          // The marks let a click through to the month's radio button behind them.
+          className="aspect-auto h-80 w-full [&_.recharts-surface]:pointer-events-none"
         >
           {/* The months' radio buttons are its keyboard, not Recharts' own layer. */}
           <ComposedChart

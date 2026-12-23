@@ -433,6 +433,34 @@ test("the keyboard moves through the chart's months, with a ring on the one in f
   await expect(chart(page).locator(":focus")).toHaveCount(0)
 })
 
+test("a click low in a month's column leaves a scrolled page where it was", async ({
+  page,
+}) => {
+  // Given a window so low that the page is scrolled past the chart's top to reach its months' names
+  await page.setViewportSize({ width: 1024, height: 500 })
+  await page.goto("/")
+  await expect(page.getByRole("cell", { name: "Rent" })).toBeVisible()
+  await page.mouse.move(600, 250)
+  await page.mouse.wheel(0, 250)
+  const top = async (month: string) =>
+    (await column(page, month).boundingBox())!.y
+  await expect.poll(() => top("December 2026")).toBeLessThan(0)
+  const before = await top("December 2026")
+
+  // When the user clicks December's name, at the foot of its column
+  const { x, y, width, height } = (await column(
+    page,
+    "December 2026"
+  ).boundingBox())!
+  await page.mouse.click(x + width / 2, y + height - 10)
+  await expect(
+    chart(page).getByRole("radio", { name: "December 2026" })
+  ).toBeFocused()
+
+  // Then the page hasn't moved
+  expect(Math.abs((await top("December 2026")) - before)).toBeLessThanOrEqual(1)
+})
+
 test("clicking a month's column draws no box round the plot", async ({
   page,
 }) => {
@@ -443,18 +471,23 @@ test("clicking a month's column draws no box round the plot", async ({
     .boundingBox())!
 
   // When the user clicks November's column
-  await page.mouse.click(tick.x + tick.width / 2, tick.y - 60)
+  const outlined = () =>
+    chart(page).evaluate((card) =>
+      [...card.querySelectorAll("*")]
+        .filter((part) => getComputedStyle(part).outlineStyle !== "none")
+        .map((part) => part.getAttribute("class"))
+    )
+  await page.mouse.move(tick.x + tick.width / 2, tick.y - 60)
+  await page.mouse.down()
+  const whilePressed = await outlined()
+  await page.mouse.up()
   await expect(
     page.getByRole("region", { name: "November 2026" })
   ).toBeVisible()
 
-  // Then nothing in the chart has the browser's focus outline
-  const outlined = await chart(page).evaluate((card) =>
-    [...card.querySelectorAll("*")]
-      .filter((part) => getComputedStyle(part).outlineStyle !== "none")
-      .map((part) => part.getAttribute("class"))
-  )
-  expect(outlined).toEqual([])
+  // Then nothing in the chart has the browser's focus outline, nor had it while the button was down
+  expect(whilePressed).toEqual([])
+  expect(await outlined()).toEqual([])
 })
 
 test("clicking the empty column of a month with no transactions selects it", async ({
