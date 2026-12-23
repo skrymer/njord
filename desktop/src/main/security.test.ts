@@ -8,7 +8,10 @@ import {
   devCsp,
   fromApp,
   guardContents,
+  spaCsp,
+  styleNonce,
   webPreferences,
+  withPolicy,
 } from "./security.ts"
 
 describe("the windows", () => {
@@ -61,14 +64,36 @@ describe("the content security policy", () => {
     // When dev's is worked out for Vite's port
     const dev = devCsp("http://localhost:5173")
 
-    // Then both start from self, the built one inline for styles alone, and dev allows Vite's socket
-    expect(CSP).toMatch(
-      /^default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self';/
-    )
-    expect(CSP.replace("style-src 'self' 'unsafe-inline'", "")).not.toMatch(
-      /unsafe/
-    )
+    // Then both start from self, the built one never inline, and dev allows Vite's socket
+    expect(CSP).toMatch(/^default-src 'self'; connect-src 'self';/)
+    expect(CSP).not.toMatch(/unsafe/)
     expect(dev).toMatch(/connect-src 'self' ws:\/\/localhost:5173;/)
+  })
+})
+
+describe("the built app's page", () => {
+  it("allows style elements by its own nonce alone, and still no inline script", () => {
+    // Given the policy of a page served with a nonce
+
+    // When it is worked out
+    const policy = spaCsp("bm9uY2U=")
+
+    // Then it is the built app's, with styles from its origin and by the nonce, and nothing unsafe
+    expect(policy.startsWith(`${CSP}; `)).toBe(true)
+    expect(policy).toMatch(/; style-src 'self' 'nonce-bm9uY2U='$/)
+    expect(policy).not.toMatch(/unsafe|script-src/)
+  })
+
+  it("gets a fresh nonce each time, of 128 random bits in base64", () => {
+    // Given two nonces
+
+    // When each is made
+    const [first, second] = [styleNonce(), styleNonce()]
+
+    // Then each is 16 bytes in base64, and they differ
+    expect(Buffer.from(first, "base64")).toHaveLength(16)
+    expect(first).toMatch(/^[A-Za-z0-9+/]{22}==$/)
+    expect(second).not.toBe(first)
   })
 })
 
@@ -105,6 +130,51 @@ describe("the policy each response carries", () => {
 
     // Then it is the shell's pages' policy, which lets its inline style through, never the SPA's
     expect(policies).toEqual([PAGE_CSP, PAGE_CSP])
+  })
+})
+
+describe("the headers each response leaves with", () => {
+  it("keep the policy the protocol handler gave an app:// page, its nonce with it, under one name", () => {
+    // Given the SPA's page as the protocol handler served it, with its nonce
+    const served = {
+      "content-type": ["text/html; charset=utf-8"],
+      "content-security-policy": [spaCsp("bm9uY2U=")],
+    }
+
+    // When its headers leave
+    const headers = withPolicy(served, "app://app/", null)
+
+    // Then they carry that one policy, and the rest as they were
+    expect(headers).toEqual({
+      "content-type": ["text/html; charset=utf-8"],
+      "Content-Security-Policy": [spaCsp("bm9uY2U=")],
+    })
+  })
+
+  it("replace any other policy with the one cspFor gives, whatever case it was sent in", () => {
+    // Given an API answer with a policy of its own, the dev server's page with one, and an app:// file with none
+
+    // When each one's headers leave
+    const headers = [
+      withPolicy(
+        { "Content-Security-Policy": ["default-src *"] },
+        "app://app/api/notes",
+        null
+      ),
+      withPolicy(
+        { "CONTENT-SECURITY-POLICY": ["default-src *"] },
+        "http://localhost:5173/",
+        "http://localhost:5173"
+      ),
+      withPolicy({}, "app://app/missing.js", null),
+    ]
+
+    // Then each carries the policy cspFor gives it, and only that one
+    expect(headers).toEqual([
+      { "Content-Security-Policy": [CSP] },
+      { "Content-Security-Policy": [devCsp("http://localhost:5173")] },
+      { "Content-Security-Policy": [CSP] },
+    ])
   })
 })
 

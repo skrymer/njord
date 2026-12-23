@@ -1,12 +1,14 @@
-import { render, screen } from "@testing-library/react"
+import { screen } from "@testing-library/react"
 
 import { Amount } from "@/components/amount"
+
+import { renderWithProviders } from "../../test/render"
 
 describe("Amount", () => {
   it("shows a zero as 0.00 with no sign, whatever its direction", () => {
     // Given nothing moved in, out or between the user's own Accounts
     // When an Amount shows each
-    render(
+    renderWithProviders(
       <ul>
         <li aria-label="in">
           <Amount cents={0} direction="in" />
@@ -31,7 +33,7 @@ describe("Amount", () => {
   it("shows a Transfer with no sign, since it is neither in nor out", () => {
     // Given 1,500.00 moved between the user's own Accounts
     // When an Amount shows it
-    render(<Amount cents={150_000} direction="transfer" />)
+    renderWithProviders(<Amount cents={150_000} direction="transfer" />)
 
     // Then it reads the figure alone
     expect(screen.getByText(/1,500\.00/)).toHaveTextContent(/^1,500\.00$/)

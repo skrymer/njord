@@ -5,8 +5,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import "./index.css"
 import App from "./App.tsx"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
+import { applyStyleNonce } from "./style-nonce.ts"
 
 const queryClient = new QueryClient()
+
+// Before anything renders: Radix and the like read the nonce as they inject their styles.
+applyStyleNonce()
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

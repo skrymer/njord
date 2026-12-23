@@ -17,6 +17,17 @@ concurrency:
 
 jobs:
   # skrymer-ai:start
+  branch-check:
+    name: branch check
+    if: "github.event_name == 'pull_request'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: node --input-type=module - --base HEAD^1 < .github/skrymer-ai-branch-check
   desktop-desktop:
     name: desktop check in desktop
     runs-on: ubuntu-24.04
@@ -40,6 +51,8 @@ jobs:
           key: "${{ runner.os }}-pnpm-${{ hashFiles('desktop/pnpm-lock.yaml') }}"
       - run: pnpm install --frozen-lockfile
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Let Gradle wait out a rate limit
+        run: "mkdir -p \"${GRADLE_USER_HOME:-$HOME/.gradle}\"\nprintf '%s\\n' '' 'systemProp.org.gradle.internal.repository.max.tentatives=6' 'systemProp.org.gradle.internal.repository.initial.backoff=2000' >> \"${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties\""
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: "~/.cache/electron\n~/.cache/electron-builder"
@@ -73,6 +86,8 @@ jobs:
           install_args: java
           working_directory: backend
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Let Gradle wait out a rate limit
+        run: "mkdir -p \"${GRADLE_USER_HOME:-$HOME/.gradle}\"\nprintf '%s\\n' '' 'systemProp.org.gradle.internal.repository.max.tentatives=6' 'systemProp.org.gradle.internal.repository.initial.backoff=2000' >> \"${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties\""
       - run: "sh -c 'snap=$(mktemp -d) || exit; trap '\\''rm -rf \"$snap\"'\\'' EXIT; trap '\\''exit 130'\\'' INT; trap '\\''exit 143'\\'' TERM; nothing() { [ -z \"$(find \"$1\" -type f 2>/dev/null)\" ]; }; listed() { find \"$snap/$1\" -type f 2>/dev/null | sort | while IFS= read -r file; do printf '\\''%s: %s%s\\n'\\'' \"$2\" \"$0\" \"${file#\"$snap/$1\"}\"; done >&2; }; { [ ! -e \"$0\" ] || cp -R \"$0\" \"$snap/before\"; } || exit; ./gradlew generateJooqClasses; built=$?; { [ ! -e \"$0\" ] || cp -R \"$0\" \"$snap/after\"; } || exit 2; for side in \"$snap/before\" \"$snap/after\"; do [ ! -d \"$side\" ] || find \"$side\" -mindepth 1 -type d -empty -delete 2>/dev/null; done; if [ -e \"$snap/before\" ] && [ -e \"$snap/after\" ]; then ( cd \"$snap\" && diff -r -q before after ) >&2; else nothing \"$snap/before\" && nothing \"$snap/after\" || { listed after new; listed before deleted; false; }; fi; status=$?; [ $status -ne 1 ] || if [ $built -ne 0 ]; then echo \"$0 changed while ./gradlew generateJooqClasses failed: commit what changed there once it passes.\" >&2; else echo \"$0 is not what the migrations generate: ./gradlew generateJooqClasses has regenerated it, so commit what changed there.\" >&2; fi; pending=$(git status --porcelain --untracked-files=all -- \"$0\" 2>/dev/null); if [ -n \"$pending\" ] && { [ $built -ne 0 ] || [ $status -ne 0 ]; }; then printf '\\''%s:\\n%s\\n'\\'' \"these generated jOOQ files differ from HEAD or are untracked\" \"$pending\" >&2; fi; [ $built -eq 0 ] || exit $built; [ $status -eq 0 ] || exit $status; [ -n \"$pending\" ] || exit 0; printf '\\''warning: %s, and must be committed:\\n%s\\n'\\'' \"these generated jOOQ files differ from HEAD or are untracked\" \"$pending\" >&2; [ -z \"$SKRYMER_AI_SIGN_OFF\" ] || { echo \"The sign-off checks what CI will see: commit what is listed first.\" >&2; exit 1; }' src/generated/jooq"
       - run: "sh -c 'snap=$(mktemp -d) || exit; trap '\\''rm -rf \"$snap\"'\\'' EXIT; trap '\\''exit 130'\\'' INT; trap '\\''exit 143'\\'' TERM; nothing() { [ -z \"$(find \"$1\" -type f 2>/dev/null)\" ]; }; listed() { find \"$snap/$1\" -type f 2>/dev/null | sort | while IFS= read -r file; do printf '\\''%s: %s%s\\n'\\'' \"$2\" \"$0\" \"${file#\"$snap/$1\"}\"; done >&2; }; { [ ! -e \"$0\" ] || cp -R \"$0\" \"$snap/before\"; } || exit; ./gradlew build; built=$?; { [ ! -e \"$0\" ] || cp -R \"$0\" \"$snap/after\"; } || exit 2; for side in \"$snap/before\" \"$snap/after\"; do [ ! -d \"$side\" ] || find \"$side\" -mindepth 1 -type d -empty -delete 2>/dev/null; done; if [ -e \"$snap/before\" ] && [ -e \"$snap/after\" ]; then ( cd \"$snap\" && diff -r -q before after ) >&2; else nothing \"$snap/before\" && nothing \"$snap/after\" || { listed after new; listed before deleted; false; }; fi; status=$?; [ $status -ne 1 ] || if [ $built -ne 0 ]; then echo \"$0 changed while ./gradlew build failed: commit what changed there once it passes.\" >&2; else echo \"$0 is not what the controllers describe: ./gradlew build has regenerated it, so commit what changed there.\" >&2; fi; pending=$(git status --porcelain --untracked-files=all -- \"$0\" 2>/dev/null); if [ -n \"$pending\" ] && { [ $built -ne 0 ] || [ $status -ne 0 ]; }; then printf '\\''%s:\\n%s\\n'\\'' \"the generated OpenAPI document differs from HEAD or is untracked\" \"$pending\" >&2; fi; [ $built -eq 0 ] || exit $built; [ $status -eq 0 ] || exit $status; [ -n \"$pending\" ] || exit 0; printf '\\''warning: %s, and must be committed:\\n%s\\n'\\'' \"the generated OpenAPI document differs from HEAD or is untracked\" \"$pending\" >&2; [ -z \"$SKRYMER_AI_SIGN_OFF\" ] || { echo \"The sign-off checks what CI will see: commit what is listed first.\" >&2; exit 1; }' openapi.json"
       - name: Fail when the committed jOOQ classes differ from the generated

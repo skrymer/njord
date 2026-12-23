@@ -1,6 +1,8 @@
-import { render, screen } from "@testing-library/react"
+import { screen } from "@testing-library/react"
 
 import { LoadError } from "@/components/load-error"
+
+import { renderWithProviders } from "../../test/render"
 
 describe("LoadError", () => {
   it("says the backend didn't answer when its refusal's detail isn't text", () => {
@@ -8,7 +10,7 @@ describe("LoadError", () => {
     const error = { status: 400, detail: 42 }
 
     // When the banner shows it
-    render(
+    renderWithProviders(
       <LoadError
         title="Savings wasn't created"
         error={error}

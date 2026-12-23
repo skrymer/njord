@@ -10,6 +10,7 @@ import {
 import { server } from "../../../test/mocks/node"
 import { backendUnavailable } from "../../../test/mocks/responses"
 import { renderWithProviders } from "../../../test/render"
+import { cellIn } from "../../../test/table"
 import { ImportsScreen } from "./imports-screen"
 
 describe("the Imports screen", () => {
@@ -49,18 +50,10 @@ describe("the Imports screen", () => {
     renderWithProviders(<ImportsScreen />)
 
     // Then its row says Refused, with 0 added
-    await screen.findByRole("cell", { name: "other-bank.csv" })
-    expect(cellUnder("other-bank.csv", "Added")).toHaveTextContent(/^0$/)
-    expect(cellUnder("other-bank.csv", "Status")).toHaveTextContent(/^Refused$/)
+    const row = await screen.findByRole("row", { name: /other-bank\.csv/ })
+    expect(cellIn(row, "Added")).toHaveTextContent(/^0$/)
+    expect(cellIn(row, "Status")).toHaveTextContent(/^Refused$/)
   })
-
-  /** The cell of [fileName]'s row in the [column] column, found by its header, not its position. */
-  function cellUnder(fileName: string, column: string) {
-    const headers = screen.getAllByRole("columnheader")
-    const index = headers.findIndex((header) => header.textContent === column)
-    const row = screen.getByRole("row", { name: new RegExp(fileName) })
-    return within(row).getAllByRole("cell")[index]
-  }
 
   it("marks a Refused import's row as having its reason in the details, and an imported one not", async () => {
     // Given an Import the backend refused, and one it imported

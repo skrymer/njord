@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest"
-import { cleanup } from "@testing-library/react"
+import { cleanup, configure } from "@testing-library/react"
 import { client } from "@/api/generated/client.gen"
 import { server } from "./mocks/node"
 
@@ -28,6 +28,9 @@ Element.prototype.hasPointerCapture ??= () => false
 Element.prototype.releasePointerCapture ??= () => {}
 // The client calls /api relative to the page, which a Request outside a browser cannot resolve.
 client.setConfig({ baseUrl: window.location.origin })
+
+// Every render runs under StrictMode, whose second effect run shows an effect that doesn't clean up after itself.
+configure({ reactStrictMode: true })
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }))
 afterEach(() => {

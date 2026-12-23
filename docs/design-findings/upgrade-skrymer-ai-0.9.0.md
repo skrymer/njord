@@ -1,0 +1,10 @@
+# Design findings on upgrade-skrymer-ai-0.9.0
+
+The design reviewer’s findings on this branch, logged by core’s sign-off. The retro reads every
+branch’s log: a finding that recurs becomes a lint or architecture-test rule.
+
+| date | id | finding | remedy | resolution |
+| --- | --- | --- | --- | --- |
+| 2026-12-23 | DR-1 | desktop/src/main/protocol.ts:40 withStyleNonce handles pages the build never produces (a head in a comment, upper case, no head, no doctype), and tests pin them: principle 2, "Handle the failures that can happen, not the ones that can't." | insert after the literal head, drop the fallbacks and the unusual-page tests | Not changed here, by the owner's ruling. Asked: "The reviews found six small points in files skrymer-ai wrote (for example, CodeRulesTest misses SQL split across joined strings, and withStyleNonce handles pages our build never makes), plus one in its code-reviewer agent, which left nits out of its report. None is a bug in today's app. Should I file them as one public issue on skrymer/skrymer-ai and leave Njord's copies as they are?" The owner: "File the issue". Filed as https://github.com/skrymer/skrymer-ai/issues/510, point 5 |
+| 2026-12-23 | DR-2 | Nit dropped for lack of cost: applyStyleNonce's page parameter and return value are unused by main.tsx | drop them | Not changed here, by the owner's ruling. Asked: "May all six stay as they are in Njord, and may I add the README path mistake (now fixed in Njord) and the two new nits to #510 as a comment?", this point listed among the six. The owner: "Yes to both". It is in https://github.com/skrymer/skrymer-ai/issues/510, point 9, in its comment |
+| 2026-12-23 | DR-3 | Nit dropped for lack of cost: cellIn takes an HTMLElement and casts it to a row | take an HTMLTableRowElement | Not changed here, by the owner's ruling. Asked: "May all six stay as they are in Njord, and may I add the README path mistake (now fixed in Njord) and the two new nits to #510 as a comment?", this point listed among the six. The owner: "Yes to both". It is in https://github.com/skrymer/skrymer-ai/issues/510, point 10, in its comment |
