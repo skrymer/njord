@@ -11,7 +11,7 @@ import {
 
 import { moneyThatGrowsOnImport } from "../../../test/mocks/handlers/money-in-out"
 import { server } from "../../../test/mocks/node"
-import { backendUnavailable } from "../../../test/mocks/responses"
+import { backendUnavailable, problem } from "../../../test/mocks/responses"
 import { renderWithProviders } from "../../../test/render"
 import { MoneyInOutScreen } from "./money-in-out-screen"
 
@@ -248,6 +248,38 @@ describe("the Money in & out screen", () => {
       await screen.findByRole("region", { name: "December 2026" })
     ).toBeVisible()
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  it("says why the months couldn't load when the backend gave a reason", async () => {
+    // Given the backend refuses the months, saying why
+    server.use(
+      handleMoneyInOut(() => problem(500, "The database is restarting"))
+    )
+    renderWithProviders(<MoneyInOutScreen />)
+
+    // When the user sees the error
+    const alert = await screen.findByRole("alert", {
+      name: "Money in & out couldn't load",
+    })
+
+    // Then it gives the backend's reason
+    expect(alert).toHaveTextContent("The database is restarting")
+  })
+
+  it("says why a month's transactions couldn't load when the backend gave a reason", async () => {
+    // Given the backend refuses December's transactions, saying why
+    server.use(
+      handleMonthTransactions(() => problem(500, "The database is restarting"))
+    )
+    renderWithProviders(<MoneyInOutScreen />)
+
+    // When the user sees the error
+    const alert = await screen.findByRole("alert", {
+      name: "December 2026's transactions couldn't load",
+    })
+
+    // Then it gives the backend's reason
+    expect(alert).toHaveTextContent("The database is restarting")
   })
 
   it("says a month's transactions couldn't load, and lists them once a retry succeeds", async () => {

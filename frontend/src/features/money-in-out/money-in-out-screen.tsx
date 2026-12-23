@@ -163,6 +163,7 @@ function MonthTransactions({
     data: transactions = [],
     isPending,
     isError,
+    error,
     refetch,
   } = useQuery(monthTransactionsOptions({ query: { month } }))
   return (
@@ -171,6 +172,7 @@ function MonthTransactions({
       {isError && !screenFailed && (
         <LoadError
           title={`${monthName(month)}'s transactions couldn't load`}
+          error={error}
           onRetry={() => void refetch()}
         />
       )}
@@ -267,7 +269,7 @@ function useToday() {
 export function MoneyInOutScreen() {
   const today = useToday()
   const queryClient = useQueryClient()
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isError, error, refetch } = useQuery({
     ...moneyInOutOptions({ query: { today } }),
     // The last day's months stay on screen while the new day's load.
     placeholderData: keepPreviousData,
@@ -298,6 +300,7 @@ export function MoneyInOutScreen() {
       {isError && (
         <LoadError
           title="Money in & out couldn't load"
+          error={error}
           onRetry={() => {
             void refetch()
             // The month's failure shows in this banner too, so its retry reads the month again.
