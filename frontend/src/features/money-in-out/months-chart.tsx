@@ -293,6 +293,8 @@ export function MonthsChart({
               tickLine={false}
               axisLine={false}
               width="auto"
+              // Its labels are whole dollars, so a tick between two would repeat one.
+              allowDecimals={false}
               tick={{ className: "fill-muted-foreground" }}
               // The minus sign the Amounts have, not the formatter's hyphen.
               tickFormatter={(value: number) =>

@@ -90,6 +90,17 @@ class MoneyInOutTest {
     }
 
     @Test
+    fun `a summary's months follow each other, oldest first`() {
+        // Given a December, and the November before it
+        val november = MonthInOut(YearMonth.of(2026, 11), moneyIn = Cents(448_000), moneyOut = Cents(-589_000))
+        val december = MonthInOut(YearMonth.of(2026, 12), moneyIn = Cents(614_000), moneyOut = Cents(-461_050))
+
+        // When a summary is made of them newest first
+        // Then it is refused
+        assertFailsWith<IllegalArgumentException> { MoneyInOutSummary(listOf(december, november)) }
+    }
+
+    @Test
     fun `a month's Money in is never below zero`() {
         // Given a December whose Money in would be one cent below zero
         val december = YearMonth.of(2026, 12)

@@ -51,7 +51,7 @@ import { MonthsChart } from "./months-chart"
 import { monthName } from "./months"
 import { SignedAmount } from "./signed-amount"
 
-/** The screen's shape while its months load: the cards, the chart and the table's rows. */
+/** The screen's shape while its months load: the chart, the cards and the table's rows. */
 function MonthsLoading() {
   return (
     <div
@@ -59,6 +59,15 @@ function MonthsLoading() {
       aria-label="Loading Money in & out"
       className="flex flex-col gap-6"
     >
+      <Card>
+        <CardHeader>
+          <Skeleton className="h-5 w-32" />
+          <Skeleton className="h-8 w-96 max-w-full" />
+        </CardHeader>
+        <CardContent>
+          <Skeleton className="h-80 w-full" />
+        </CardContent>
+      </Card>
       <div className="grid gap-4 lg:grid-cols-3">
         {["in", "out", "net"].map((card) => (
           <Card key={card} size="sm">
@@ -69,11 +78,6 @@ function MonthsLoading() {
           </Card>
         ))}
       </div>
-      <Card>
-        <CardContent>
-          <Skeleton className="h-80 w-full" />
-        </CardContent>
-      </Card>
       <Card size="sm">
         <CardContent className="flex flex-col gap-2">
           <SkeletonRows />

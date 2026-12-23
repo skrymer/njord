@@ -199,14 +199,44 @@ test("while the months load, the screen shows their shape: three cards, the char
   // When the screen opens
   await page.goto("/")
 
-  // Then it shows a placeholder for each card's caption and figure, one for the chart, and one
-  // for each of three rows' description and amount
+  // Then it shows a placeholder for each card's caption and figure, for the chart's title, its
+  // totals and the chart itself, and for each of three rows' description and amount
   const loading = page.getByRole("status", { name: "Loading Money in & out" })
   await expect(loading.locator('[data-slot="skeleton"]')).toHaveCount(
-    3 * 2 + 1 + 3 * 2
+    3 * 2 + 3 + 3 * 2
   )
   letGo()
   await expect(loading).toBeHidden()
+})
+
+test("the chart lands where its placeholder was, so the page doesn't jump when the months load", async ({
+  page,
+  network,
+}) => {
+  // Given a screen waiting for its months, a placeholder where the chart will be
+  let letGo!: () => void
+  const held = new Promise<void>((resolve) => (letGo = resolve))
+  network.use(
+    handleMoneyInOut(async () => {
+      await held
+      return undefined // on to the baseline
+    })
+  )
+  await page.goto("/")
+  const placeholder = (await page
+    .getByRole("status", { name: "Loading Money in & out" })
+    .locator('[data-slot="card"]')
+    .first()
+    .boundingBox())!
+
+  // When the months arrive
+  letGo()
+  await expect(mark(page, "December 2026, net")).toBeVisible()
+
+  // Then the chart's card starts and ends where the placeholder did, give or take its text's height
+  const card = (await chart(page).boundingBox())!
+  expect(Math.abs(card.y - placeholder.y)).toBeLessThanOrEqual(1)
+  expect(Math.abs(card.height - placeholder.height)).toBeLessThanOrEqual(4)
 })
 
 test("while a month's transactions load, its table shows three rows' shape under its header", async ({
@@ -269,32 +299,35 @@ function bandOf(page: Page, month: string) {
   )
 }
 
-test("the selected month stands on a band, a hovered one on a quieter band, and the others on none", async ({
-  page,
-}) => {
-  // Given the screen on December
-  await page.goto("/")
-  const none = "rgba(0, 0, 0, 0)"
+for (const theme of ["light", "dark"] as const) {
+  test(`the selected month stands on a band, a hovered one on a quieter band, and the others on none, in ${theme} mode`, async ({
+    page,
+  }) => {
+    // Given the screen on December, in the theme
+    await page.emulateMedia({ colorScheme: theme })
+    await page.goto("/")
+    const none = "rgba(0, 0, 0, 0)"
 
-  // When the user hovers November
-  await column(page, "November 2026").hover()
+    // When the user hovers November
+    await column(page, "November 2026").hover()
 
-  // Then December has its band, November another, and October none
-  await expect.poll(() => bandOf(page, "December 2026")).not.toBe(none)
-  await expect.poll(() => bandOf(page, "November 2026")).not.toBe(none)
-  expect(await bandOf(page, "October 2026")).toBe(none)
-  expect(await bandOf(page, "November 2026")).not.toBe(
-    await bandOf(page, "December 2026")
-  )
+    // Then December has its band, November another, and October none
+    await expect.poll(() => bandOf(page, "December 2026")).not.toBe(none)
+    await expect.poll(() => bandOf(page, "November 2026")).not.toBe(none)
+    expect(await bandOf(page, "October 2026")).toBe(none)
+    expect(await bandOf(page, "November 2026")).not.toBe(
+      await bandOf(page, "December 2026")
+    )
 
-  // And December's name is the bold one
-  const weightOf = (name: string) =>
-    chart(page)
-      .getByText(name, { exact: true })
-      .evaluate((label) => Number(getComputedStyle(label).fontWeight))
-  expect(await weightOf("Dec")).toBeGreaterThanOrEqual(600)
-  expect(await weightOf("Nov")).toBe(400)
-})
+    // And December's name is the bold one
+    const weightOf = (name: string) =>
+      chart(page)
+        .getByText(name, { exact: true })
+        .evaluate((label) => Number(getComputedStyle(label).fontWeight))
+    expect(await weightOf("Dec")).toBeGreaterThanOrEqual(600)
+    expect(await weightOf("Nov")).toBe(400)
+  })
+}
 
 test("a click anywhere in a month's column selects it, from its top corner to its name", async ({
   page,
@@ -340,13 +373,20 @@ test("the keyboard moves through the chart's months, with a ring on the one in f
   await expect(checked).toBeFocused()
   await page.keyboard.press("ArrowLeft")
 
-  // Then November is selected, focused and ringed, and one Tab leaves the chart
+  // Then November is selected, focused and ringed
   await expect(checked).toHaveAccessibleName("November 2026")
   await expect(checked).toBeFocused()
   await expect(
     page.getByRole("region", { name: "November 2026" })
   ).toBeVisible()
   await expect.poll(() => hasRing(page, "November 2026")).toBe(true)
+
+  // And the right arrow key goes back to December
+  await page.keyboard.press("ArrowRight")
+  await expect(checked).toHaveAccessibleName("December 2026")
+  await expect(checked).toBeFocused()
+
+  // And one Tab leaves the chart
   await page.keyboard.press("Tab")
   await expect(chart(page).locator(":focus")).toHaveCount(0)
 })
@@ -589,30 +629,59 @@ test("every month's name shows in the smallest window the app is designed for", 
   )
 })
 
-test("the amount axis shows a large amount whole", async ({
+test("the amount axis names each amount once when every month's amounts are tiny", async ({
   page,
   network,
 }) => {
-  // Given a January the user sold a house in
-  network.use(months2026([[1_234_567, 5_890]]))
+  // Given 12 months with nothing but $2.41 of interest in January
+  network.use(months2026([[2.41, 0]]))
 
   // When the chart is drawn
   await page.goto("/")
-  const label = chart(page).getByText("$1,400,000", { exact: true })
+  await expect(chart(page).getByText("$0", { exact: true })).toBeVisible()
 
-  // Then the axis's longest label starts inside the chart, and ends before January's column
-  await expect(label).toBeVisible()
-  const startsInside = async () => {
-    const plot = (await chart(page)
-      .locator("svg.recharts-surface")
-      .boundingBox())!
-    return (await label.boundingBox())!.x - plot.x
-  }
-  await expect.poll(startsInside).toBeGreaterThanOrEqual(-1)
-  const { x, width } = (await label.boundingBox())!
-  const january = (await column(page, "January 2026").boundingBox())!
-  expect(x + width).toBeLessThanOrEqual(january.x + 1)
+  // Then its amounts are whole dollars, none of them twice
+  const amounts = await chart(page)
+    .getByText(/^\$\d+$/)
+    .allTextContents()
+  expect(amounts).toEqual(["$0", "$1", "$2", "$3", "$4"])
 })
+
+for (const { january, longest } of [
+  {
+    january: [1_234_567, 5_890],
+    longest: "$1,400,000",
+  },
+  {
+    january: [5_620, 1_234_567],
+    longest: "−$1,300,000",
+  },
+] as const) {
+  test(`the amount axis shows a large amount whole: ${longest}`, async ({
+    page,
+    network,
+  }) => {
+    // Given a January the user sold or bought a house in
+    network.use(months2026([[...january]]))
+
+    // When the chart is drawn
+    await page.goto("/")
+    const label = chart(page).getByText(longest, { exact: true })
+
+    // Then the axis's longest label starts inside the chart, and ends before January's column
+    await expect(label).toBeVisible()
+    const startsInside = async () => {
+      const plot = (await chart(page)
+        .locator("svg.recharts-surface")
+        .boundingBox())!
+      return (await label.boundingBox())!.x - plot.x
+    }
+    await expect.poll(startsInside).toBeGreaterThanOrEqual(-1)
+    const { x, width } = (await label.boundingBox())!
+    const first = (await column(page, "January 2026").boundingBox())!
+    expect(x + width).toBeLessThanOrEqual(first.x + 1)
+  })
+}
 
 for (const theme of ["light", "dark"] as const) {
   test(`the names of the months and the axis's amounts are in the muted ink in ${theme} mode`, async ({

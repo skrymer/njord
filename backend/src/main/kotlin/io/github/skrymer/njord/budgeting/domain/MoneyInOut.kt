@@ -21,6 +21,12 @@ data class TotalInOut(val moneyIn: Cents, val moneyOut: Cents) {
 
 /** Consecutive [months], oldest first, and what they come to. */
 data class MoneyInOutSummary(val months: List<MonthInOut>) {
+    init {
+        require(months.zipWithNext().all { (earlier, later) -> later.month == earlier.month.plusMonths(1) }) {
+            "The months follow each other, oldest first, not ${months.map { it.month }}"
+        }
+    }
+
     val totals: TotalInOut
         get() = TotalInOut(Cents(months.sumOf { it.moneyIn.value }), Cents(months.sumOf { it.moneyOut.value }))
 }
