@@ -8,8 +8,17 @@ import { defineConfig } from "vitest/config"
 process.env.TZ = "Australia/Sydney"
 
 // https://vite.dev/config/
+/** sonner injects its styles as it is imported, with no way to give them the page's nonce: the app loads its stylesheet instead. */
+const sonnerWithoutInjection = {
+  name: "sonner-without-injection",
+  transform(code: string, id: string) {
+    if (!/[\\/]sonner[\\/]dist[\\/]index\.mjs/.test(id)) return
+    return code.replace(/^__insertCSS\(.*\);?$/m, "")
+  },
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [sonnerWithoutInjection, react(), tailwindcss()],
   // API calls go to the backend run locally (./gradlew bootRun).
   server: {
     proxy: {

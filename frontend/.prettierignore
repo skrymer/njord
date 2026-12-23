@@ -7,3 +7,5 @@ pnpm-lock.yaml
 yarn.lock
 src/api/generated/
 eslint/msw-bans.mjs
+eslint/test-rules.mjs
+eslint/desktop-rules.mjs

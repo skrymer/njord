@@ -25,6 +25,7 @@ import {
   problem,
 } from "../../../test/mocks/responses"
 import { renderWithProviders } from "../../../test/render"
+import { cellIn } from "../../../test/table"
 import App from "../../App"
 import { ImportsScreen } from "./imports-screen"
 
@@ -603,7 +604,7 @@ describe("the import dialog", () => {
         within(table)
           .getAllByRole("row")
           .slice(1)
-          .map((row) => within(row).getAllByRole("cell")[1].textContent)
+          .map((row) => cellIn(row, "File").textContent)
       ).toEqual(["statement.csv", "everyday-december.csv"])
     )
   })
