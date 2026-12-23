@@ -89,8 +89,11 @@ everywhere a number can sit above another.
   cards, the chart, the table's rows), in `muted`, never a blank screen or an empty table that
   looks like no data. The skeleton is one `status` named for what is loading ("Loading Money in &
   out"), so a screen reader hears it. A table that loads apart from its screen shows skeleton rows
-  under its header. Chosen at sign-off, 2026-12-22: a skeleton keeps the layout from jumping when
-  the data lands.
+  under its header. When the user chooses other rows for it, such as another month's, the last ones
+  stay in place, the table marked `aria-busy`, until the new ones are ready; the skeleton rows show
+  only once that takes 0.3 seconds. Chosen at sign-off, 2026-12-22: a skeleton keeps the layout from
+  jumping when the data lands. Rows that stay ruled on #56, 2026-12-24: the table flickered at every
+  click on the chart.
 - **Empty:** a table with nothing to list says so in one row: an icon, a title ("No transactions
   this month") and a muted line on what would fill it. It never shows while the table is still
   loading, and adds no second primary button when the view already has one.

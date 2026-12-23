@@ -239,6 +239,46 @@ test("the chart lands where its placeholder was, so the page doesn't jump when t
   expect(Math.abs(card.height - placeholder.height)).toBeLessThanOrEqual(4)
 })
 
+test("clicking another month's column swaps the table's rows in one go, with no placeholder between", async ({
+  page,
+  network,
+}) => {
+  // Given December's rows on screen, a backend that holds November's until let go, and a stopped clock
+  let letGo!: () => void
+  const held = new Promise<void>((resolve) => (letGo = resolve))
+  network.use(
+    handleMonthTransactions(async ({ request }) => {
+      if (new URL(request.url).searchParams.get("month") === "2026-11")
+        await held
+      return undefined // on to the baseline
+    })
+  )
+  await page.clock.install({ time: new Date("2026-12-20T01:00:00Z") })
+  await page.goto("/")
+  const row = (name: string) => page.getByRole("cell", { name, exact: true })
+  await expect(row("Rent")).toBeVisible()
+  await page.clock.pauseAt(new Date("2026-12-20T01:10:00Z"))
+  const table = page.locator("table")
+  const height = async () => (await table.boundingBox())!.height
+  const before = await height()
+
+  // When the user clicks November's column
+  await column(page, "November 2026").click()
+  await expect(
+    page.getByRole("region", { name: "November 2026" })
+  ).toBeVisible()
+
+  // Then December's rows stay, the table as tall as it was, until November's take their place
+  await expect(row("Rent")).toBeVisible()
+  expect(Math.abs((await height()) - before)).toBeLessThanOrEqual(1)
+  letGo()
+  await expect(async () => {
+    await page.clock.runFor(1) // well under the 0.3 seconds the rows may stand in
+    await expect(row("Fuel")).toBeVisible({ timeout: 100 })
+  }).toPass()
+  await expect(row("Rent")).toBeHidden()
+})
+
 test("while a month's transactions load, its table shows three rows' shape under its header", async ({
   page,
   network,

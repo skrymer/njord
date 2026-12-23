@@ -141,6 +141,23 @@ function MonthSelect({
   )
 }
 
+/** How long the last month's rows may stand in for another month's, in milliseconds. */
+const STAND_IN_LIMIT = 300
+
+/** Whether [waiting] has gone on for [limit] milliseconds. */
+function useWaitedFor(limit: number, waiting: boolean) {
+  const [passed, setPassed] = useState(false)
+  useEffect(() => {
+    if (!waiting) return
+    const timer = setTimeout(() => setPassed(true), limit)
+    return () => {
+      clearTimeout(timer)
+      setPassed(false)
+    }
+  }, [limit, waiting])
+  return waiting && passed
+}
+
 /**
  * The month's transactions across all Accounts, in the backend's order: newest first.
  * While the screen's own error shows, its failure shows there: one banner per screen.
@@ -152,13 +169,15 @@ function MonthTransactions({
   month: string
   screenFailed: boolean
 }) {
-  const {
-    data: transactions = [],
-    isPending,
-    isError,
-    error,
-    refetch,
-  } = useQuery(monthTransactionsOptions({ query: { month } }))
+  const { data, isPending, isPlaceholderData, isError, error, refetch } =
+    useQuery({
+      ...monthTransactionsOptions({ query: { month } }),
+      // The last month's rows stay while the new one's load, so the table doesn't flicker.
+      placeholderData: keepPreviousData,
+    })
+  const stoodInTooLong = useWaitedFor(STAND_IN_LIMIT, isPlaceholderData)
+  const isLoading = isPending || stoodInTooLong
+  const transactions = isLoading ? [] : (data ?? [])
   return (
     <>
       {/* Above the rows, which stay: they are what the cards' figures add up. */}
@@ -171,7 +190,11 @@ function MonthTransactions({
       )}
       {/* A scroll container round the table would hold its sticky header: the page scrolls. */}
       <Card className="gap-0 overflow-clip py-0 [&_[data-slot=table-container]]:overflow-visible">
-        <Table aria-label={`${monthName(month)}'s transactions`}>
+        {/* Busy while another month's rows stand in, so a screen reader doesn't read them as its own. */}
+        <Table
+          aria-label={`${monthName(month)}'s transactions`}
+          aria-busy={isPlaceholderData && !isLoading}
+        >
           <TableHeader className="sticky top-0 z-10 bg-card">
             <TableRow>
               <TableHead className="w-20">Date</TableHead>
@@ -181,7 +204,7 @@ function MonthTransactions({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {isPending && (
+            {isLoading && (
               <TableRow>
                 <TableCell colSpan={4}>
                   <div
@@ -194,7 +217,7 @@ function MonthTransactions({
                 </TableCell>
               </TableRow>
             )}
-            {!isPending && !isError && transactions.length === 0 && (
+            {!isLoading && !isError && transactions.length === 0 && (
               <TableRow>
                 {/* No Import CSV here: the screen's header has the view's one. */}
                 <TableCell colSpan={4}>
