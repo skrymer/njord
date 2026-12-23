@@ -66,7 +66,8 @@ function ChartTotals({ totals }: { totals: TotalInOutResponse }) {
         <SignedAmount cents={netCents} large />
         {netCents !== 0 && (
           <Trend
-            aria-hidden
+            role="img"
+            aria-label={netCents < 0 ? "Down" : "Up"}
             className={netCents < 0 ? "text-money-out" : "text-money-in"}
           />
         )}
@@ -286,6 +287,7 @@ export function MonthsChart({
               tickLine={false}
               axisLine={false}
               width="auto"
+              tick={{ className: "fill-muted-foreground" }}
               // The minus sign the Amounts have, not the formatter's hyphen.
               tickFormatter={(value: number) =>
                 dollars.format(value).replace("-", "−")

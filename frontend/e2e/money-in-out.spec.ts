@@ -614,6 +614,76 @@ test("the amount axis shows a large amount whole", async ({
   expect(x + width).toBeLessThanOrEqual(january.x + 1)
 })
 
+for (const theme of ["light", "dark"] as const) {
+  test(`the names of the months and the axis's amounts are in the muted ink in ${theme} mode`, async ({
+    page,
+  }) => {
+    // Given the theme
+    await page.emulateMedia({ colorScheme: theme })
+
+    // When the chart is drawn, with December selected
+    await page.goto("/")
+    const inkOf = (label: string) =>
+      chart(page)
+        .getByText(label, { exact: true })
+        .evaluate((text) => getComputedStyle(text).fill)
+    await expect(chart(page).getByText("Nov", { exact: true })).toBeVisible()
+
+    // Then the other months' names and the amounts take the theme's muted ink, December the full one
+    const muted = await colourOf(page, "--muted-foreground")
+    expect(await inkOf("Nov")).toBe(muted)
+    expect(await inkOf("$2,000")).toBe(muted)
+    expect(await inkOf("Dec")).toBe(await colourOf(page, "--foreground"))
+  })
+}
+
+test("hovering a month adds nothing to the plot but its band and its figures", async ({
+  page,
+}) => {
+  // Given the chart, with no month hovered
+  await page.goto("/")
+  await expect(mark(page, "November 2026, net")).toBeVisible()
+  const marks = chart(page).locator("svg.recharts-surface :is(circle, path)")
+  const before = await marks.count()
+
+  // When the user hovers November
+  await column(page, "November 2026").hover()
+  await expect(tooltip(page).getByText("November 2026")).toBeVisible()
+
+  // Then no cursor line and no second dot are drawn over it
+  await expect(marks).toHaveCount(before)
+})
+
+test("the chart is drawn whole at once, with nothing sliding in", async ({
+  page,
+}) => {
+  // Given a page that keeps the net line and its fill as they were first drawn
+  await page.addInitScript(() => {
+    const first: Record<string, string> = {}
+    Object.assign(window, { firstDrawn: first })
+    new MutationObserver(() => {
+      for (const name of ["line-curve", "area-area"]) {
+        const drawn = document.querySelector(`.recharts-${name}`)
+        if (drawn && !(name in first)) {
+          const clip = drawn.closest("[clip-path*=animationClipPath]")
+          first[name] =
+            `${drawn.getAttribute("stroke-dasharray") ?? "whole"}${clip ? ", clipped" : ""}`
+        }
+      }
+    }).observe(document, { childList: true, subtree: true, attributes: true })
+  })
+
+  // When the chart is drawn
+  await page.goto("/")
+  await expect(mark(page, "December 2026, net")).toBeVisible()
+
+  // Then both were whole from the start
+  const first = await page.evaluate(
+    () => (window as unknown as { firstDrawn: unknown }).firstDrawn
+  )
+  expect(first).toEqual({ "line-curve": "whole", "area-area": "whole" })
+})
+
 test("the chart's legend names its bars and its line", async ({ page }) => {
   // Given the screen
   // When it opens
