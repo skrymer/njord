@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { FileTextIcon, InboxIcon } from "lucide-react"
 
@@ -5,7 +6,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -49,12 +49,14 @@ import {
 } from "@/components/ui/table"
 
 import { Amount, type Direction } from "@/components/amount"
+import { MonthsChart } from "@/features/money-in-out"
 import {
   type SampleTransaction,
   imports,
   months,
   stats,
   transactions,
+  year,
 } from "./sample-data"
 import { Block, BlockGrid, Example, Frame, Section } from "./showcase"
 
@@ -221,26 +223,14 @@ function Tables() {
 }
 
 function Charts() {
+  const [selected, setSelected] = useState("2026-12")
   return (
     <Block
       title="Chart"
       use="Trends over months. In and out always take the money colours."
       wide
     >
-      <Card>
-        <CardHeader>
-          <CardTitle>Money in and out</CardTitle>
-          <CardDescription>The last six months</CardDescription>
-          <CardAction>
-            <Button variant="ghost" size="sm">
-              Details
-            </Button>
-          </CardAction>
-        </CardHeader>
-        <CardContent>
-          <InOutChart />
-        </CardContent>
-      </Card>
+      <MonthsChart {...year} selected={selected} onSelect={setSelected} />
     </Block>
   )
 }

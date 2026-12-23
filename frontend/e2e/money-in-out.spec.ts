@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 
 import {
   handleMoneyInOut,
@@ -6,7 +6,10 @@ import {
 } from "@/api/generated/msw.gen"
 
 import { everyday } from "../test/mocks/handlers/accounts"
-import { moneyThatGrowsOnImport } from "../test/mocks/handlers/money-in-out"
+import {
+  moneyThatGrowsOnImport,
+  summaryOf,
+} from "../test/mocks/handlers/money-in-out"
 import { expect, test } from "./support/network"
 
 // A zone ahead of UTC, so the user's local day and UTC's differ around midnight.
@@ -22,6 +25,33 @@ function chart(page: Page) {
   return page.getByRole("region", { name: "Last 12 months" })
 }
 
+/** A backend whose months of 2026 have [dollars] in and out, January first; the rest have none. */
+function months2026(dollars: [moneyIn: number, moneyOut: number][]) {
+  return handleMoneyInOut({
+    body: summaryOf(
+      Array.from({ length: 12 }, (_, i) => {
+        const [moneyIn, moneyOut] = dollars[i] ?? [0, 0]
+        return {
+          month: `2026-${String(i + 1).padStart(2, "0")}`,
+          moneyInCents: moneyIn * 100,
+          moneyOutCents: -moneyOut * 100,
+          netCents: (moneyIn - moneyOut) * 100,
+        }
+      })
+    ),
+  })
+}
+
+/** The hovered month's figures, beside its column. */
+function tooltip(page: Page) {
+  return chart(page).locator(".recharts-tooltip-wrapper")
+}
+
+/** A month's column in the chart: its full-height share of the plot, its name included. */
+function column(page: Page, month: string) {
+  return chart(page).locator("label").filter({ hasText: month })
+}
+
 test("the chart's 12 months end with the user's local month, not UTC's", async ({
   page,
 }) => {
@@ -30,10 +60,11 @@ test("the chart's 12 months end with the user's local month, not UTC's", async (
   await page.goto("/")
 
   // Then the chart runs January to December 2026, and December is the month shown
-  // The month axis's labels, in order, then the amount axis's, in thousands of dollars.
-  await expect(chart(page).getByRole("application")).toContainText(
-    "JanFebMarAprMayJunJulAugSepOctNovDec$-2k$0k$2k$4k$6k"
+  // The month axis's labels, in order, then the amount axis's, in dollars.
+  await expect(chart(page)).toContainText(
+    "JanFebMarAprMayJunJulAugSepOctNovDec"
   )
+  await expect(chart(page)).toContainText("−$2,000$0$2,000$4,000$6,000")
   await expect(page.getByRole("combobox", { name: "Month" })).toHaveText(
     "December 2026"
   )
@@ -205,21 +236,19 @@ test("while a month's transactions load, its table shows three rows' shape under
 test("a click beside the columns leaves the selected month as it was", async ({
   page,
 }) => {
-  // Given the screen on December, with the pointer having shown November's tooltip
+  // Given the screen on December
   await page.goto("/")
   const month = page.getByRole("combobox", { name: "Month" })
   await expect(month).toHaveText("December 2026")
-  const plot = (await chart(page).getByRole("application").boundingBox())!
-  const tick = (await chart(page)
-    .getByText("Nov", { exact: true })
-    .boundingBox())!
-  const y = plot.y + plot.height / 3
-  await page.mouse.move(tick.x + tick.width / 2, y)
-  await expect(chart(page).getByText("November 2026")).toBeVisible()
+  const january = (await column(page, "January 2026").boundingBox())!
+  const december = (await column(page, "December 2026").boundingBox())!
 
   // When the user clicks on the amount axis, left of January, and in the margin right of December
-  await page.mouse.click(plot.x + 4, y)
-  await page.mouse.click(plot.x + plot.width - 2, y)
+  await page.mouse.click(january.x - 20, january.y + january.height / 2)
+  await page.mouse.click(
+    december.x + december.width + 3,
+    december.y + december.height / 2
+  )
 
   // Then December is still the month shown
   await expect(month).toHaveText("December 2026")
@@ -228,49 +257,117 @@ test("a click beside the columns leaves the selected month as it was", async ({
   ).toBeVisible()
 })
 
-/** The fill opacity one of a month's columns is drawn at. */
-function opacityOf(
-  page: Page,
-  month: string,
-  series: "money in" | "money out" = "money out"
-) {
-  return chart(page)
-    .getByLabel(`${month}, ${series}`, { exact: true })
-    .evaluate((bar) => getComputedStyle(bar).fillOpacity)
+/** The colour of the band behind a month's column. */
+function bandOf(page: Page, month: string) {
+  return column(page, month).evaluate(
+    (label) => getComputedStyle(label).backgroundColor
+  )
 }
 
-test("clicking a month's column selects it: drawn solid, the others faded, and the figures show it", async ({
+test("the selected month stands on a band, a hovered one on a quieter band, and the others on none", async ({
   page,
 }) => {
   // Given the screen on December
   await page.goto("/")
-  await expect(
-    page.getByRole("region", { name: "December 2026" })
-  ).toBeVisible()
+  const none = "rgba(0, 0, 0, 0)"
 
-  // When the user clicks November's column
-  const plot = (await chart(page).getByRole("application").boundingBox())!
-  const tick = (await chart(page)
-    .getByText("Nov", { exact: true })
-    .boundingBox())!
-  // As a pointer does: over the column first, which shows its tooltip, then the click.
-  const [x, y] = [tick.x + tick.width / 2, plot.y + plot.height / 3]
-  await page.mouse.move(x, y)
-  await expect(chart(page).getByText("November 2026")).toBeVisible()
-  await page.mouse.click(x, y)
+  // When the user hovers November
+  await column(page, "November 2026").hover()
 
-  // Then November is selected, solid, and December faded
+  // Then December has its band, November another, and October none
+  await expect.poll(() => bandOf(page, "December 2026")).not.toBe(none)
+  await expect.poll(() => bandOf(page, "November 2026")).not.toBe(none)
+  expect(await bandOf(page, "October 2026")).toBe(none)
+  expect(await bandOf(page, "November 2026")).not.toBe(
+    await bandOf(page, "December 2026")
+  )
+
+  // And December's name is the bold one
+  const weightOf = (name: string) =>
+    chart(page)
+      .getByText(name, { exact: true })
+      .evaluate((label) => Number(getComputedStyle(label).fontWeight))
+  expect(await weightOf("Dec")).toBeGreaterThanOrEqual(600)
+  expect(await weightOf("Nov")).toBe(400)
+})
+
+test("a click anywhere in a month's column selects it, from its top corner to its name", async ({
+  page,
+}) => {
+  // Given the screen on December, the month checked in the chart
+  await page.goto("/")
+  const checked = chart(page).getByRole("radio", { checked: true })
+  await expect(checked).toHaveAccessibleName("December 2026")
+
+  // When the user clicks the top left corner of November's column
+  const november = (await column(page, "November 2026").boundingBox())!
+  await page.mouse.click(november.x + 2, november.y + 2)
+
+  // Then November is selected
+  await expect(checked).toHaveAccessibleName("November 2026")
   await expect(
     page.getByRole("region", { name: "November 2026" })
   ).toBeVisible()
-  await expect(page.getByRole("combobox", { name: "Month" })).toHaveText(
-    "November 2026"
+
+  // And a click on October's name selects October
+  await chart(page).getByText("Oct", { exact: true }).click({ force: true })
+  await expect(checked).toHaveAccessibleName("October 2026")
+})
+
+/** Whether a month's column has a ring round it: the mark of keyboard focus. */
+function hasRing(page: Page, month: string) {
+  return column(page, month).evaluate(
+    (label) => getComputedStyle(label).boxShadow !== "none"
   )
-  await expect.poll(() => opacityOf(page, "November 2026")).toBe("1")
-  await expect.poll(() => opacityOf(page, "December 2026")).toBe("0.35")
-  await expect
-    .poll(() => opacityOf(page, "December 2026", "money in"))
-    .toBe("0.35")
+}
+
+test("the keyboard moves through the chart's months, with a ring on the one in focus", async ({
+  page,
+}) => {
+  // Given the screen on December, the focus on the button before the chart
+  await page.goto("/")
+  const checked = chart(page).getByRole("radio", { checked: true })
+  await expect(checked).toHaveAccessibleName("December 2026")
+  await page.getByRole("button", { name: "Import CSV" }).focus()
+
+  // When the user tabs into the chart and presses the left arrow key
+  await page.keyboard.press("Tab")
+  await expect(checked).toBeFocused()
+  await page.keyboard.press("ArrowLeft")
+
+  // Then November is selected, focused and ringed, and one Tab leaves the chart
+  await expect(checked).toHaveAccessibleName("November 2026")
+  await expect(checked).toBeFocused()
+  await expect(
+    page.getByRole("region", { name: "November 2026" })
+  ).toBeVisible()
+  await expect.poll(() => hasRing(page, "November 2026")).toBe(true)
+  await page.keyboard.press("Tab")
+  await expect(chart(page).locator(":focus")).toHaveCount(0)
+})
+
+test("clicking a month's column draws no box round the plot", async ({
+  page,
+}) => {
+  // Given the screen on December
+  await page.goto("/")
+  const tick = (await chart(page)
+    .getByText("Nov", { exact: true })
+    .boundingBox())!
+
+  // When the user clicks November's column
+  await page.mouse.click(tick.x + tick.width / 2, tick.y - 60)
+  await expect(
+    page.getByRole("region", { name: "November 2026" })
+  ).toBeVisible()
+
+  // Then nothing in the chart has the browser's focus outline
+  const outlined = await chart(page).evaluate((card) =>
+    [...card.querySelectorAll("*")]
+      .filter((part) => getComputedStyle(part).outlineStyle !== "none")
+      .map((part) => part.getAttribute("class"))
+  )
+  expect(outlined).toEqual([])
 })
 
 test("clicking the empty column of a month with no transactions selects it", async ({
@@ -282,15 +379,8 @@ test("clicking the empty column of a month with no transactions selects it", asy
     page.getByRole("region", { name: "December 2026" })
   ).toBeVisible()
 
-  // When the user clicks October's empty column
-  const plot = (await chart(page).getByRole("application").boundingBox())!
-  const tick = (await chart(page)
-    .getByText("Oct", { exact: true })
-    .boundingBox())!
-  const [x, y] = [tick.x + tick.width / 2, plot.y + plot.height / 3]
-  await page.mouse.move(x, y)
-  await expect(chart(page).getByText("October 2026")).toBeVisible()
-  await page.mouse.click(x, y)
+  // When the user clicks the middle of October's empty column
+  await column(page, "October 2026").click()
 
   // Then October is the month shown
   await expect(page.getByRole("combobox", { name: "Month" })).toHaveText(
@@ -299,26 +389,22 @@ test("clicking the empty column of a month with no transactions selects it", asy
   await expect(page.getByRole("region", { name: "October 2026" })).toBeVisible()
 })
 
-test("hovering a month's column shows its figures as the cards do, signed", async ({
+test("hovering a month's column shows its Money in, Money out and Net as the cards do, signed", async ({
   page,
+  network,
 }) => {
-  // Given the screen on December 2026
+  // Given a January that spent more than it earned
+  network.use(months2026([[4_480, 5_890]]))
   await page.goto("/")
-  await expect(
-    page.getByRole("region", { name: "December 2026" })
-  ).toBeVisible()
 
-  // When the user hovers December's column
-  const plot = (await chart(page).getByRole("application").boundingBox())!
-  const tick = (await chart(page)
-    .getByText("Dec", { exact: true })
-    .boundingBox())!
-  await page.mouse.move(tick.x + tick.width / 2, plot.y + plot.height / 3)
+  // When the user hovers its column
+  await column(page, "January 2026").hover()
 
-  // Then the tooltip shows its Money in and Money out signed, as Amounts
-  await expect(chart(page).getByText("December 2026")).toBeVisible()
-  await expect(chart(page).getByText("+5,020.00")).toBeVisible()
-  await expect(chart(page).getByText("−573.45")).toBeVisible()
+  // Then its figures show beside it, as Amounts
+  await expect(tooltip(page).getByText("January 2026")).toBeVisible()
+  await expect(tooltip(page).getByText("+4,480.00")).toBeVisible()
+  await expect(tooltip(page).getByText("−5,890.00")).toBeVisible()
+  await expect(tooltip(page).getByText("−1,410.00")).toBeVisible()
 })
 
 /** The colour a theme variable resolves to, as the browser computes colours. */
@@ -333,30 +419,57 @@ function colourOf(page: Page, variable: string) {
   }, variable)
 }
 
-test("the chart draws money in and money out in their own colours, over horizontal grid lines and no axis lines", async ({
+/** The first colour of the gradient a mark is filled with, and whether its outline is curved. */
+function lookOf(mark: Locator) {
+  return mark.evaluate((shape) => {
+    const id = /url\("?#([^")]+)"?\)/.exec(getComputedStyle(shape).fill)?.[1]
+    const stop = id && document.getElementById(id)?.querySelector("stop")
+    return {
+      fadesFrom: stop ? getComputedStyle(stop).stopColor : "no gradient",
+      curved: /[ac]/i.test(shape.getAttribute("d") ?? ""),
+    }
+  })
+}
+
+test("the chart has issue #56's look: rounded bars fading in their own colours, a glowing net line over a light fill, a zero line and a dashed grid", async ({
   page,
 }) => {
   // Given the screen on December
   await page.goto("/")
-  const plot = chart(page).getByRole("application")
+  const plot = chart(page)
+  const bar = (label: string) => plot.getByLabel(label, { exact: true })
+  const accent = await colourOf(page, "--primary")
 
   // When the chart is drawn
-  const fillOf = (label: string) =>
-    plot
-      .getByLabel(label, { exact: true })
-      .evaluate((column) => getComputedStyle(column).fill)
+  await expect(bar("December 2026, money in")).toBeVisible()
 
-  // Then each series has its colour, and only the amounts get grid lines
-  // Polled: a column Recharts is still animating in has no computed fill yet.
-  await expect
-    .poll(() => fillOf("December 2026, money in"))
-    .toBe(await colourOf(page, "--money-in"))
-  await expect
-    .poll(() => fillOf("December 2026, money out"))
-    .toBe(await colourOf(page, "--money-out"))
+  // Then each bar is rounded and fades from its series' colour
+  expect(await lookOf(bar("December 2026, money in"))).toEqual({
+    fadesFrom: await colourOf(page, "--money-in"),
+    curved: true,
+  })
+  expect(await lookOf(bar("December 2026, money out"))).toEqual({
+    fadesFrom: await colourOf(page, "--money-out"),
+    curved: true,
+  })
+
+  // And the net line glows in the accent colour, over a fill that fades from it
+  const line = plot.locator(".recharts-line-curve")
+  await expect(line).toHaveCSS("stroke", accent)
+  await expect(plot.locator(".recharts-line")).toHaveCSS(
+    "filter",
+    /drop-shadow/
+  )
+  expect(await lookOf(plot.locator(".recharts-area-area"))).toEqual({
+    fadesFrom: accent,
+    curved: true,
+  })
+
+  // And only the amounts get grid lines, dashed, with a zero line and no axis lines
+  await expect(plot.locator(".recharts-reference-line")).toHaveCount(1)
   await expect(
     plot.locator(".recharts-cartesian-grid-horizontal line").first()
-  ).toBeAttached()
+  ).toHaveCSS("stroke-dasharray", "4px, 4px")
   await expect(
     plot.locator(".recharts-cartesian-grid-vertical line")
   ).toHaveCount(0)
@@ -366,43 +479,141 @@ test("the chart draws money in and money out in their own colours, over horizont
   )
 })
 
-test("a month's money in rises from the zero line and its money out hangs below it", async ({
+test("a month's money in and money out stand side by side, both rising from the zero line", async ({
   page,
 }) => {
-  // Given the screen on December, with money in and money out
+  // Given December has 5,020.00 in and 573.45 out
   await page.goto("/")
-  const plot = chart(page).getByRole("application")
 
   // When the chart is drawn
   const boxOf = (label: string) =>
-    plot.getByLabel(label, { exact: true }).boundingBox()
-  // Polled: Recharts animates the columns in, and a column not yet drawn has no box.
-  const gapAtZero = async () => {
+    chart(page).getByLabel(label, { exact: true }).boundingBox()
+  const bars = async () => {
     const moneyIn = await boxOf("December 2026, money in")
     const moneyOut = await boxOf("December 2026, money out")
     if (!moneyIn || !moneyOut) return undefined
-    return Math.round(moneyOut.y - (moneyIn.y + moneyIn.height))
+    return {
+      sideBySide: moneyIn.x + moneyIn.width <= moneyOut.x + 1,
+      sameFoot:
+        Math.abs(moneyIn.y + moneyIn.height - (moneyOut.y + moneyOut.height)) <=
+        1,
+      moreInThanOut: moneyIn.height > moneyOut.height,
+    }
   }
 
-  // Then money out starts where money in ends, at the zero line, and runs down
-  await expect.poll(gapAtZero).toBe(0)
+  // Then money in is left of money out, on the same foot, and the taller of the two
+  await expect
+    .poll(bars)
+    .toEqual({ sideBySide: true, sameFoot: true, moreInThanOut: true })
 })
 
-test("a month's clickable slot behind its columns is drawn clear", async ({
+test("a month's net is a dot on the net line: above zero when it earned more, below when it spent more", async ({
   page,
+  network,
 }) => {
-  // Given the screen on December
-  await page.goto("/")
+  // Given a January that earned more than it spent, and a February that spent more
+  network.use(
+    months2026([
+      [5_620, 4_430],
+      [4_480, 5_890],
+    ])
+  )
 
   // When the chart is drawn
-  const slots = chart(page).locator("path.recharts-bar-background-rectangle")
-  await expect(slots.first()).toBeAttached()
+  await page.goto("/")
+  const boxOf = (label: string) =>
+    chart(page).getByLabel(label, { exact: true }).boundingBox()
+  const againstZero = async (month: string) => {
+    const bar = await boxOf(`${month}, money in`)
+    const dot = await boxOf(`${month}, net`)
+    if (!bar || !dot) return "not drawn"
+    return dot.y + dot.height / 2 < bar.y + bar.height ? "above" : "below"
+  }
 
-  // Then no month's slot paints over the plot
-  for (const fill of await slots.evaluateAll((paths) =>
-    paths.map((path) => getComputedStyle(path).fill)
-  ))
-    expect(fill).toBe("rgba(0, 0, 0, 0)")
+  // Then January's dot is above the zero line and February's below it, where the axis is negative
+  await expect.poll(() => againstZero("January 2026")).toBe("above")
+  await expect.poll(() => againstZero("February 2026")).toBe("below")
+  await expect(chart(page).getByText("−$2,000", { exact: true })).toBeVisible()
+})
+
+for (const width of [1024, 2560]) {
+  test(`a month's bars fill most of its column in a window ${width}px wide`, async ({
+    page,
+  }) => {
+    // Given a window of that width
+    await page.setViewportSize({ width, height: 900 })
+
+    // When the chart is drawn
+    await page.goto("/")
+    const december = (await column(page, "December 2026").boundingBox())!
+    const filled = async () => {
+      const boxOf = (series: string) =>
+        chart(page)
+          .getByLabel(`December 2026, ${series}`, { exact: true })
+          .boundingBox()
+      const [moneyIn, moneyOut] = [
+        await boxOf("money in"),
+        await boxOf("money out"),
+      ]
+      if (!moneyIn || !moneyOut) return 0
+      return (moneyIn.width + moneyOut.width) / december.width
+    }
+
+    // Then December's two bars take more than half of its column, with room between the months
+    await expect.poll(filled).toBeGreaterThan(0.5)
+    expect(await filled()).toBeLessThan(0.7)
+
+    // And their corners are rounded, not half-circles, so the top of a wide bar still reads level
+    const levelTop = await chart(page)
+      .getByLabel("December 2026, money in", { exact: true })
+      .evaluate((shape) => {
+        const bar = shape as SVGPathElement
+        const { x, y, width } = bar.getBBox()
+        const at = bar.ownerSVGElement!.createSVGPoint()
+        at.x = x + width / 4
+        at.y = y + 1
+        return bar.isPointInFill(at)
+      })
+    expect(levelTop).toBe(true)
+  })
+}
+
+test("the amount axis shows a large amount whole", async ({
+  page,
+  network,
+}) => {
+  // Given a January the user sold a house in
+  network.use(months2026([[1_234_567, 5_890]]))
+
+  // When the chart is drawn
+  await page.goto("/")
+  const label = chart(page).getByText("$1,400,000", { exact: true })
+
+  // Then the axis's longest label starts inside the chart, and ends before January's column
+  await expect(label).toBeVisible()
+  const startsInside = async () => {
+    const plot = (await chart(page)
+      .locator("svg.recharts-surface")
+      .boundingBox())!
+    return (await label.boundingBox())!.x - plot.x
+  }
+  await expect.poll(startsInside).toBeGreaterThanOrEqual(-1)
+  const { x, width } = (await label.boundingBox())!
+  const january = (await column(page, "January 2026").boundingBox())!
+  expect(x + width).toBeLessThanOrEqual(january.x + 1)
+})
+
+test("the chart's legend names its bars and its line", async ({ page }) => {
+  // Given the screen
+  // When it opens
+  await page.goto("/")
+
+  // Then the legend names Money in, Money out and Net
+  await expect(chart(page).getByRole("listitem")).toHaveText([
+    "Money in",
+    "Money out",
+    "Net",
+  ])
 })
 
 test("figures take their direction's colour, a zero is muted, and the cards' figures are the large ones", async ({

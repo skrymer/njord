@@ -51,6 +51,7 @@ everywhere a number can sit above another.
 | `text-caption`       | 12px / 16px / 400           | Hints, timestamps, footnotes                     |
 | `text-figure-lg`     | 28px / 32px / 600 / tabular | The headline figure of a card (this month's net) |
 | `text-figure`        | 14px / 20px / 500 / tabular | An amount in a table or list                     |
+| `font-strong`        | 600, on any step            | The selected month's name in a chart             |
 
 ## Shapes and elevation
 
@@ -68,6 +69,14 @@ everywhere a number can sit above another.
   the last column.
 - **Stat card:** a caption, one `text-figure-lg` figure, and one muted comparison line
   ("+$240 vs last month").
+- **Chart:** the months of money in and out. A row of totals above it: the net as the
+  `text-figure-lg` figure with a trend arrow, money in and money out as tinted badges, and the
+  legend on the right. Each month's two bars stand side by side on the zero line, 6px corners,
+  fading down in the money colours; the net is a line in the accent colour, with a dot per month,
+  a light fill and the page's one glow. Whole dollars on the axis ("$5,000"), dashed grid lines.
+  A month's whole column selects it, by click or arrow key: the selected one has an accent band
+  and a `font-strong` name, a hovered one a `muted` band and its figures beside it. Chosen by UI
+  prototype, 2026-12-23.
 - **Badge:** small and quiet: secondary by default; the import status badges use the semantic
   colours as a tint, never a solid fill.
 - **Error banner:** a request that failed shows one `destructive` banner at the top of its dialog

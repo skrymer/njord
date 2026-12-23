@@ -84,6 +84,36 @@ export const months = [
   { month: "Dec", in: 6_460, out: 3_890 },
 ]
 
+const monthInOut = (month: string, moneyIn: number, moneyOut: number) => ({
+  month,
+  moneyInCents: moneyIn * 100,
+  moneyOutCents: -moneyOut * 100,
+  netCents: (moneyIn - moneyOut) * 100,
+})
+
+/** The year the months above end, and its totals, as the API answers them. */
+export const year = {
+  months: [
+    monthInOut("2026-01", 5_620, 4_430),
+    monthInOut("2026-02", 4_480, 5_890),
+    monthInOut("2026-03", 6_120, 3_980),
+    monthInOut("2026-04", 5_200, 4_710),
+    monthInOut("2026-05", 5_200, 3_650),
+    monthInOut("2026-06", 7_340, 4_890),
+    monthInOut("2026-07", 6_540, 4_980),
+    monthInOut("2026-08", 6_420, 5_610),
+    monthInOut("2026-09", 6_880, 4_720),
+    monthInOut("2026-10", 6_420, 6_930),
+    monthInOut("2026-11", 7_010, 5_240),
+    monthInOut("2026-12", 6_460, 3_890),
+  ],
+  totals: {
+    moneyInCents: 7_369_000,
+    moneyOutCents: -5_892_000,
+    netCents: 1_477_000,
+  },
+}
+
 export const accounts = ["Everyday", "NetBank Saver", "Credit card"]
 
 export const stats = [

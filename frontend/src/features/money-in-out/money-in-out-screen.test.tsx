@@ -97,6 +97,27 @@ describe("the Money in & out screen", () => {
     ).toHaveTextContent("+4,446.55")
   })
 
+  it("shows the 12 months' Net, Money in and Money out together, whichever month is chosen", async () => {
+    // Given December has 5,020.00 in and 573.45 out, and November 80.00 out
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+
+    // When the user chooses November
+    await user.click(await screen.findByRole("combobox", { name: "Month" }))
+    await user.click(screen.getByRole("option", { name: "November 2026" }))
+
+    // Then the 12 months' totals still count both months
+    const year = within(screen.getByRole("region", { name: "Last 12 months" }))
+    const shown = ["Net", "Money in", "Money out"].map(
+      (name) => year.queryByRole("group", { name })?.textContent
+    )
+    expect(shown).toEqual([
+      expect.stringContaining("+4,366.55"),
+      expect.stringContaining("+5,020.00"),
+      expect.stringContaining("−653.45"),
+    ])
+  })
+
   it("offers the 12 months ending with the current one, and shows the one chosen", async () => {
     // Given the screen open on 20 December 2026
     const user = userEvent.setup()

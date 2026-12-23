@@ -13,7 +13,6 @@ import {
   monthTransactionsOptions,
   monthTransactionsQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen"
-import { Amount } from "@/components/amount"
 import { LoadError } from "@/components/load-error"
 import { SkeletonRows } from "@/components/skeleton-rows"
 import {
@@ -50,6 +49,7 @@ import { ImportDialog } from "@/features/imports"
 
 import { MonthsChart } from "./months-chart"
 import { monthName } from "./months"
+import { SignedAmount } from "./signed-amount"
 
 /** The screen's shape while its months load: the cards, the chart and the table's rows. */
 function MonthsLoading() {
@@ -71,7 +71,7 @@ function MonthsLoading() {
       </div>
       <Card>
         <CardContent>
-          <Skeleton className="h-56 w-full" />
+          <Skeleton className="h-80 w-full" />
         </CardContent>
       </Card>
       <Card size="sm">
@@ -80,17 +80,6 @@ function MonthsLoading() {
         </CardContent>
       </Card>
     </div>
-  )
-}
-
-/** A signed amount as its size and direction: below zero is out. */
-function SignedAmount({ cents, large }: { cents: number; large?: boolean }) {
-  return (
-    <Amount
-      cents={Math.abs(cents)}
-      direction={cents < 0 ? "out" : "in"}
-      large={large}
-    />
   )
 }
 
@@ -277,7 +266,8 @@ export function MoneyInOutScreen() {
   // And under the error when they fail: a failed query hands back no data, placeholder or not.
   const [lastLoaded, setLastLoaded] = useState(data)
   if (data && data !== lastLoaded) setLastLoaded(data)
-  const months = data ?? lastLoaded ?? []
+  const summary = data ?? lastLoaded
+  const months = summary?.months ?? []
   const [chosen, setChosen] = useState<string>()
   // The current month until the user picks another.
   const selected = months.find((m) => m.month === chosen) ?? months.at(-1)
@@ -313,10 +303,11 @@ export function MoneyInOutScreen() {
           }}
         />
       )}
-      {selected && (
+      {summary && selected && (
         <>
           <MonthsChart
             months={months}
+            totals={summary.totals}
             selected={selected.month}
             onSelect={setChosen}
           />

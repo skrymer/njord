@@ -14,8 +14,16 @@ data class MonthInOut(val month: YearMonth, val moneyIn: Cents, val moneyOut: Ce
     val net: Cents get() = Cents(moneyIn.value + moneyOut.value)
 }
 
+/** Several months' Money in and Money out together. */
+data class TotalInOut(val moneyIn: Cents, val moneyOut: Cents) {
+    val net: Cents get() = Cents(moneyIn.value + moneyOut.value)
+}
+
 /** Money in and Money out per month across all Accounts; a refund is money in. */
 object MoneyInOut {
+    fun totalOf(months: List<MonthInOut>): TotalInOut =
+        TotalInOut(Cents(months.sumOf { it.moneyIn.value }), Cents(months.sumOf { it.moneyOut.value }))
+
     fun per(months: List<YearMonth>, transactions: List<ImportedTransaction>): List<MonthInOut> {
         val byMonth = transactions.groupBy { YearMonth.from(it.date) }
         return months.map { month ->

@@ -136,10 +136,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/MonthInOutResponse"
-                  }
+                  "$ref" : "#/components/schemas/MoneyInOutResponse"
                 }
               }
             },
@@ -229,6 +226,21 @@
         },
         "required" : [ "account", "added", "fileName", "id", "importedAt", "status" ]
       },
+      "MoneyInOutResponse" : {
+        "type" : "object",
+        "properties" : {
+          "months" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MonthInOutResponse"
+            }
+          },
+          "totals" : {
+            "$ref" : "#/components/schemas/TotalInOutResponse"
+          }
+        },
+        "required" : [ "months", "totals" ]
+      },
       "MonthInOutResponse" : {
         "type" : "object",
         "properties" : {
@@ -289,6 +301,24 @@
           }
         },
         "required" : [ "institution", "name" ]
+      },
+      "TotalInOutResponse" : {
+        "type" : "object",
+        "properties" : {
+          "moneyInCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "moneyOutCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "netCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "moneyInCents", "moneyOutCents", "netCents" ]
       }
     }
   }

@@ -1,8 +1,10 @@
 package io.github.skrymer.njord.budgeting.api
 
 import io.github.skrymer.njord.accounts.domain.Account
+import io.github.skrymer.njord.budgeting.domain.MoneyInOut
 import io.github.skrymer.njord.budgeting.domain.MonthInOut
 import io.github.skrymer.njord.budgeting.domain.MonthTransaction
+import io.github.skrymer.njord.budgeting.domain.TotalInOut
 import io.github.skrymer.njord.budgeting.service.MoneyInOutService
 import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.http.HttpStatus
@@ -27,6 +29,14 @@ data class MonthInOutResponse(val month: String, val moneyInCents: Long, val mon
     )
 }
 
+/** The Money in, Money out and Net of all the summary's months together, in cents. */
+data class TotalInOutResponse(val moneyInCents: Long, val moneyOutCents: Long, val netCents: Long) {
+    constructor(total: TotalInOut) : this(total.moneyIn.value, total.moneyOut.value, total.net.value)
+}
+
+/** The months, oldest first, and their totals. */
+data class MoneyInOutResponse(val months: List<MonthInOutResponse>, val totals: TotalInOutResponse)
+
 @RestController
 @RequestMapping("/api/money-in-out")
 class MoneyInOutController(private val moneyInOut: MoneyInOutService) {
@@ -34,7 +44,7 @@ class MoneyInOutController(private val moneyInOut: MoneyInOutService) {
     @GetMapping
     fun moneyInOut(
         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) today: LocalDate,
-    ): List<MonthInOutResponse> {
+    ): MoneyInOutResponse {
         if (today.year !in YEARS) throw OutsideForm("today must be a date as $DATE, not '$today'")
         val months = moneyInOut.endingWith(today)
         // Each month the summary hands out can be asked for in turn, so none may fall before 0001.
@@ -42,7 +52,7 @@ class MoneyInOutController(private val moneyInOut: MoneyInOutService) {
         if (first.year !in YEARS) {
             throw OutsideForm("today's ${months.size} months must begin in year 0001 or later, not in '$first'")
         }
-        return months.map(::MonthInOutResponse)
+        return MoneyInOutResponse(months.map(::MonthInOutResponse), TotalInOutResponse(MoneyInOut.totalOf(months)))
     }
 
     /** Every Account's transactions in [month], sent as `yyyy-MM`. */
