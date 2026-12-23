@@ -563,6 +563,22 @@ function lookOf(mark: Locator) {
   })
 }
 
+test("hovering a month's name shows its figures, as the column above it does", async ({
+  page,
+}) => {
+  // Given the screen on December
+  await page.goto("/")
+  await expect(mark(page, "December 2026, net")).toBeVisible()
+
+  // When the user points at November's name, then moves along to October's
+  await chart(page).getByText("Nov", { exact: true }).hover({ force: true })
+  await expect(tooltip(page).getByText("November 2026")).toBeVisible()
+  await chart(page).getByText("Oct", { exact: true }).hover({ force: true })
+
+  // Then October's figures show
+  await expect(tooltip(page).getByText("October 2026")).toBeVisible()
+})
+
 test("the chart has issue #56's look: rounded bars fading in their own colours, a glowing net line over a light fill, a zero line and a dashed grid", async ({
   page,
 }) => {
@@ -598,9 +614,9 @@ test("the chart has issue #56's look: rounded bars fading in their own colours, 
 
   // And only the amounts get grid lines, dashed, with a zero line and no axis lines
   await expect(plot.locator(".recharts-reference-line")).toHaveCount(1)
-  await expect(
-    plot.locator(".recharts-cartesian-grid-horizontal line").first()
-  ).toHaveCSS("stroke-dasharray", "4px, 4px")
+  const gridLines = plot.locator(".recharts-cartesian-grid-horizontal line")
+  await expect(gridLines.first()).toHaveCSS("stroke-dasharray", "4px, 4px")
+  await expect(gridLines).toHaveCount(await plot.getByText("$").count())
   await expect(
     plot.locator(".recharts-cartesian-grid-vertical line")
   ).toHaveCount(0)

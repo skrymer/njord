@@ -131,7 +131,7 @@ function Gradient({
   )
 }
 
-/** The room under the plot for the months' names, which a month's column reaches down over. */
+/** The room at the foot of the plot for the months' names, under the lowest amount. */
 const MONTH_NAMES_HEIGHT = 30
 
 /**
@@ -152,7 +152,7 @@ function MonthColumns({
   if (!plot) return null
   return (
     <ZIndexLayer zIndex={DefaultZIndexes.grid - 1}>
-      <foreignObject {...plot} height={plot.height + MONTH_NAMES_HEIGHT}>
+      <foreignObject {...plot}>
         <div
           role="radiogroup"
           aria-label="Month"
@@ -243,7 +243,12 @@ export function MonthsChart({
               selected={selected}
               onSelect={onSelect}
             />
-            <CartesianGrid vertical={false} strokeDasharray="4 4" />
+            {/* A line for each amount only, so none at the plot's foot, under the months' names. */}
+            <CartesianGrid
+              vertical={false}
+              strokeDasharray="4 4"
+              syncWithTicks
+            />
             <ChartTooltip
               cursor={false}
               content={
@@ -267,7 +272,9 @@ export function MonthsChart({
             />
             <XAxis
               dataKey="month"
-              height={MONTH_NAMES_HEIGHT}
+              // Inside the plot, so pointing at a name shows its month's figures as its column does.
+              mirror
+              tickMargin={16}
               // Every month's name: Recharts would drop some in a narrow window, the selected one's too.
               interval={0}
               tickLine={false}
@@ -295,6 +302,7 @@ export function MonthsChart({
               tickLine={false}
               axisLine={false}
               width="auto"
+              padding={{ bottom: MONTH_NAMES_HEIGHT }}
               // Its labels are whole dollars, so a tick between two would repeat one.
               allowDecimals={false}
               tick={{ className: "fill-muted-foreground" }}
