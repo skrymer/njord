@@ -200,44 +200,48 @@ test("while the months load, the screen shows their shape: three cards, the char
   await page.goto("/")
 
   // Then it shows a placeholder for each card's caption and figure, for the chart's title, its
-  // totals and the chart itself, and for each of three rows' description and amount
+  // totals, its legend and the chart itself, and for each of three rows' description and amount
   const loading = page.getByRole("status", { name: "Loading Money in & out" })
   await expect(loading.locator('[data-slot="skeleton"]')).toHaveCount(
-    3 * 2 + 3 + 3 * 2
+    3 * 2 + 4 + 3 * 2
   )
   letGo()
   await expect(loading).toBeHidden()
 })
 
-test("the chart lands where its placeholder was, so the page doesn't jump when the months load", async ({
-  page,
-  network,
-}) => {
-  // Given a screen waiting for its months, a placeholder where the chart will be
-  let letGo!: () => void
-  const held = new Promise<void>((resolve) => (letGo = resolve))
-  network.use(
-    handleMoneyInOut(async () => {
-      await held
-      return undefined // on to the baseline
-    })
-  )
-  await page.goto("/")
-  const placeholder = (await page
-    .getByRole("status", { name: "Loading Money in & out" })
-    .locator('[data-slot="card"]')
-    .first()
-    .boundingBox())!
+// In the smallest window, the legend goes under the totals.
+for (const width of [1024, 1280]) {
+  test(`the chart lands where its placeholder was, so the page doesn't jump when the months load, in a window ${width}px wide`, async ({
+    page,
+    network,
+  }) => {
+    // Given a screen waiting for its months, a placeholder where the chart will be
+    let letGo!: () => void
+    const held = new Promise<void>((resolve) => (letGo = resolve))
+    network.use(
+      handleMoneyInOut(async () => {
+        await held
+        return undefined // on to the baseline
+      })
+    )
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto("/")
+    const placeholder = (await page
+      .getByRole("status", { name: "Loading Money in & out" })
+      .locator('[data-slot="card"]')
+      .first()
+      .boundingBox())!
 
-  // When the months arrive
-  letGo()
-  await expect(mark(page, "December 2026, net")).toBeVisible()
+    // When the months arrive
+    letGo()
+    await expect(mark(page, "December 2026, net")).toBeVisible()
 
-  // Then the chart's card starts and ends where the placeholder did, give or take its text's height
-  const card = (await chart(page).boundingBox())!
-  expect(Math.abs(card.y - placeholder.y)).toBeLessThanOrEqual(1)
-  expect(Math.abs(card.height - placeholder.height)).toBeLessThanOrEqual(4)
-})
+    // Then the chart's card starts and ends where the placeholder did, give or take its text's height
+    const card = (await chart(page).boundingBox())!
+    expect(Math.abs(card.y - placeholder.y)).toBeLessThanOrEqual(1)
+    expect(Math.abs(card.height - placeholder.height)).toBeLessThanOrEqual(4)
+  })
+}
 
 test("clicking another month's column swaps the table's rows in one go, with no placeholder between", async ({
   page,
@@ -466,21 +470,27 @@ test("clicking a month's column draws no box round the plot", async ({
 }) => {
   // Given the screen on December
   await page.goto("/")
-  const tick = (await chart(page)
-    .getByText("Nov", { exact: true })
-    .boundingBox())!
+  const november = (await column(page, "November 2026").boundingBox())!
+  const middle = november.y + november.height / 2
 
-  // When the user clicks November's column
+  // When the user clicks November's column, in its middle and on each pixel of its edges
   const outlined = () =>
     chart(page).evaluate((card) =>
       [...card.querySelectorAll("*")]
         .filter((part) => getComputedStyle(part).outlineStyle !== "none")
         .map((part) => part.getAttribute("class"))
     )
-  await page.mouse.move(tick.x + tick.width / 2, tick.y - 60)
-  await page.mouse.down()
-  const whilePressed = await outlined()
-  await page.mouse.up()
+  const whilePressed = []
+  const edges = [november.x, november.x + november.width]
+  for (const x of [
+    ...edges.flatMap((edge) => [-1.5, -0.5, 0.5, 1.5].map((by) => edge + by)),
+    november.x + november.width / 2,
+  ]) {
+    await page.mouse.move(x, middle)
+    await page.mouse.down()
+    whilePressed.push(...(await outlined()))
+    await page.mouse.up()
+  }
   await expect(
     page.getByRole("region", { name: "November 2026" })
   ).toBeVisible()

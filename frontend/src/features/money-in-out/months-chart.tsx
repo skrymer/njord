@@ -163,11 +163,12 @@ function MonthColumns({
               key={month}
               className="pointer-events-auto relative cursor-pointer rounded-lg border border-transparent ring-ring ring-inset not-has-checked:hover:bg-muted/70 has-checked:border-primary/40 has-checked:bg-primary/15 has-focus-visible:ring-2"
             >
-              {/* As large as its column: a focused dot at the column's top would scroll the page up to it. */}
+              {/* As large as its column, border included: a focused dot at the column's top would scroll
+                  the page up to it, and a press beside it would focus Recharts' layer, outlining the plot. */}
               <input
                 type="radio"
                 name={name}
-                className="absolute inset-0 cursor-pointer appearance-none outline-hidden"
+                className="absolute -inset-px cursor-pointer appearance-none outline-hidden"
                 checked={month === selected}
                 onChange={() => onSelect(month)}
               />

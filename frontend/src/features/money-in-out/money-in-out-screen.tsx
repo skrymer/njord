@@ -64,8 +64,11 @@ function MonthsLoading() {
     >
       <Card>
         <CardHeader>
-          <Skeleton className="h-5 w-32" />
-          <Skeleton className="h-8 w-96 max-w-full" />
+          <Skeleton className="h-5.5 w-32" />
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <Skeleton className="h-8 w-116 max-w-full" />
+            <Skeleton className="h-4.5 w-63" />
+          </div>
         </CardHeader>
         <CardContent>
           <Skeleton className="h-80 w-full" />
