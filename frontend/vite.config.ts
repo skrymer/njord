@@ -7,7 +7,6 @@ import { defineConfig } from "vitest/config"
 // Set on the process that loads this config, so every runner's workers inherit it, Stryker's included.
 process.env.TZ = "Australia/Sydney"
 
-// https://vite.dev/config/
 /** sonner injects its styles as it is imported, with no way to give them the page's nonce: the app loads its stylesheet instead. */
 const sonnerWithoutInjection = {
   name: "sonner-without-injection",
@@ -17,6 +16,7 @@ const sonnerWithoutInjection = {
   },
 }
 
+// https://vite.dev/config/
 export default defineConfig({
   plugins: [sonnerWithoutInjection, react(), tailwindcss()],
   // API calls go to the backend run locally (./gradlew bootRun).
