@@ -44,7 +44,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 
-import { Amount } from "./amount"
+import { Amount } from "@/components/amount"
 import { Block, BlockGrid, Example, Section } from "./showcase"
 
 function DialogExample() {

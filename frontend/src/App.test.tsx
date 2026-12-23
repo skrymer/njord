@@ -1,7 +1,9 @@
+import "../test/node-uploads"
+
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
-import { handleListAccounts } from "@/api/generated/msw.gen"
+import { handleListAccounts, handleMoneyInOut } from "@/api/generated/msw.gen"
 
 import { server } from "../test/mocks/node"
 import { backendUnavailable } from "../test/mocks/responses"
@@ -13,12 +15,11 @@ it("opens on the workspace: a sidebar with the screens and the user's Accounts",
   window.history.pushState({}, "", "/")
   // When it renders
   renderWithProviders(<App />)
-  // Then the sidebar holds Money in & out (not built yet, so not a link) and links Imports, and
-  // lists the Accounts
+  // Then the sidebar links Money in & out and Imports, and lists the Accounts
   const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
   expect(
-    within(sidebar).getByRole("button", { name: "Money in & out" })
-  ).toBeDisabled()
+    within(sidebar).getByRole("link", { name: "Money in & out" })
+  ).toBeVisible()
   expect(within(sidebar).getByRole("link", { name: "Imports" })).toBeVisible()
   expect(await within(sidebar).findByText("Everyday")).toBeVisible()
 })
@@ -31,13 +32,19 @@ it("lists no Account in the sidebar while the Accounts can't load", async () => 
   // When the app opens
   renderWithProviders(<App />)
 
-  // Then the sidebar holds the screens and no Account
+  // Then the sidebar holds the screens and no Account, only the Accounts' Retry
   const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
+  await screen.findByRole("alert", { name: "The Accounts couldn't load" })
   expect(
     within(sidebar)
-      .getAllByRole("button")
-      .map((button) => button.textContent)
-  ).toEqual(["Money in & out"])
+      .getAllByRole("link")
+      .map((link) => link.textContent)
+  ).toEqual(["Money in & out", "Imports"])
+  expect(
+    within(sidebar)
+      .queryAllByRole("button")
+      .map((button) => button.getAttribute("aria-label"))
+  ).toEqual(["Retry the Accounts"])
 })
 
 it("says on the Imports screen that the Accounts couldn't load, and lists them once a retry succeeds", async () => {
@@ -63,6 +70,65 @@ it("says on the Imports screen that the Accounts couldn't load, and lists them o
   await user.click(screen.getByRole("button", { name: "Retry" }))
   const sidebar = screen.getByRole("navigation", { name: "Workspace" })
   expect(await within(sidebar).findByText("Everyday")).toBeVisible()
+})
+
+it("retries the Accounts from the sidebar's mark, on a screen with no Accounts banner", async () => {
+  // Given a backend that fails the first read of the Accounts and answers the next
+  let reads = 0
+  server.use(
+    handleListAccounts(() => (reads++ === 0 ? backendUnavailable() : undefined))
+  )
+  window.history.pushState({}, "", "/")
+  const user = userEvent.setup()
+
+  // When the app opens on Money in & out and the user retries from the sidebar
+  renderWithProviders(<App />)
+  const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
+  await user.click(
+    await within(sidebar).findByRole("button", { name: "Retry the Accounts" })
+  )
+
+  // Then the sidebar lists them, its mark gone
+  expect(await within(sidebar).findByText("Everyday")).toBeVisible()
+  expect(within(sidebar).queryAllByRole("img")).toEqual([])
+})
+
+it("leaves the sidebar's Accounts as they were when Money in & out's error is retried", async () => {
+  // Given December listed, then an Import whose re-read of the months fails
+  window.history.pushState({}, "", "/")
+  const user = userEvent.setup()
+  renderWithProviders(<App />)
+  const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
+  await within(sidebar).findByText("Everyday")
+  await screen.findByRole("cell", { name: "Rent" })
+  server.use(handleMoneyInOut(() => backendUnavailable(), { once: true }))
+  await user.click(screen.getByRole("button", { name: "Import CSV" }))
+  const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+  await user.upload(
+    within(dialog).getByLabelText("CommBank CSV file"),
+    new File(["x"], "statement.csv", { type: "text/csv" })
+  )
+  await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+  await user.click(await screen.findByRole("option", { name: "Everyday" }))
+  await user.click(within(dialog).getByRole("button", { name: "Import" }))
+  await within(dialog).findByRole("status", { name: "Imported" })
+  await user.keyboard("{Escape}")
+  const alert = await screen.findByRole("alert", {
+    name: "Money in & out couldn't load",
+  })
+  await within(sidebar).findByText("Everyday")
+
+  // When the Accounts would now fail, and the user retries from the screen's error
+  server.use(handleListAccounts(() => backendUnavailable()))
+  await user.click(within(alert).getByRole("button", { name: "Retry" }))
+  await waitFor(() =>
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  )
+  await screen.findByRole("cell", { name: "Rent" })
+
+  // Then the sidebar still lists the Accounts, with no mark
+  expect(within(sidebar).getByText("Everyday")).toBeVisible()
+  expect(within(sidebar).queryAllByRole("img")).toEqual([])
 })
 
 it("marks the sidebar's Accounts heading while the Accounts can't load", async () => {
@@ -97,16 +163,20 @@ it("marks nothing on the sidebar's Accounts heading once the Accounts load", asy
   expect(within(sidebar).queryAllByRole("img")).toEqual([])
 })
 
-it("opens on the Imports screen until Money in & out is built", async () => {
+it("opens on the Money in & out screen at /", async () => {
   // Given the app opened at /
   window.history.pushState({}, "", "/")
   // When it renders
   renderWithProviders(<App />)
-  // Then the Imports screen is shown, at /imports
+  // Then the Money in & out screen is shown, and its sidebar link is the current one
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Imports" })
+    await screen.findByRole("heading", { level: 1, name: "Money in & out" })
   ).toBeVisible()
-  expect(window.location.pathname).toBe("/imports")
+  expect(window.location.pathname).toBe("/")
+  const sidebar = screen.getByRole("navigation", { name: "Workspace" })
+  expect(
+    within(sidebar).getByRole("link", { name: "Money in & out" })
+  ).toHaveAttribute("aria-current", "page")
 })
 
 it("shows the design system at /design, section by section", async () => {

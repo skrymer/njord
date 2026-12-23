@@ -8,6 +8,7 @@ import {
 } from "lucide-react"
 
 import { LoadError } from "@/components/load-error"
+import { SkeletonRows } from "@/components/skeleton-rows"
 
 import {
   Alert,
@@ -67,7 +68,7 @@ function ErrorBanner() {
   return (
     <Block
       title="Error banner"
-      use="A request that failed: one banner at the top of the dialog or screen, saying what failed, with Retry. The form stays below it. Elsewhere, such as the sidebar, only a mark."
+      use="A request that failed: one banner at the top of the dialog or screen, saying what failed, with Retry. The form stays below it. Elsewhere, such as the sidebar, a mark with its own Retry."
       wide
     >
       <div className="grid gap-3 lg:grid-cols-3">
@@ -172,20 +173,15 @@ function Loading() {
   return (
     <Block
       title="Skeleton"
-      use="The shape of what's loading, for longer than a blink."
+      use="Data on its way: the shape of what will come, as one status named for it, never a blank screen or an empty table. A table loading on its own shows skeleton rows under its header."
     >
-      <Card size="sm">
+      <Card size="sm" role="status" aria-label="Loading the balance">
         <CardHeader>
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-8 w-36" />
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
-          {[0, 1, 2].map((row) => (
-            <div key={row} className="flex items-center justify-between gap-4">
-              <Skeleton className="h-4 w-48" />
-              <Skeleton className="h-4 w-16" />
-            </div>
-          ))}
+          <SkeletonRows />
         </CardContent>
       </Card>
     </Block>

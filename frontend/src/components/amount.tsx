@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils"
 
-import type { Direction } from "./sample-data"
+/** Which way money moved: a Transfer between the user's own Accounts is neither in nor out. */
+export type Direction = "in" | "out" | "transfer"
 
 const dollars = new Intl.NumberFormat("en-AU", {
   minimumFractionDigits: 2,
@@ -16,8 +17,9 @@ const tone: Record<Direction, string> = {
 const sign: Record<Direction, string> = { in: "+", out: "−", transfer: "" }
 
 /**
- * DESIGN.md's Amount recipe: tabular, signed, coloured by direction. A zero is muted whatever its
- * direction, and the currency sits in the column header, not on the figure.
+ * DESIGN.md's Amount recipe: tabular, signed, coloured by direction. [cents] is the size, never
+ * signed: the direction gives the sign. A zero is muted whatever its direction, and the currency
+ * sits in the column header, not on the figure.
  */
 export function Amount({
   cents,

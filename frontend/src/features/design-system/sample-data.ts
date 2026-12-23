@@ -1,6 +1,6 @@
 /** Made-up figures in njord's domain, so every example reads like the app it styles. */
 
-export type Direction = "in" | "out" | "transfer"
+import type { Direction } from "@/components/amount"
 
 export type SampleTransaction = {
   id: string

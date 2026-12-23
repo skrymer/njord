@@ -2,8 +2,16 @@ package io.github.skrymer.njord.accounts
 
 import io.github.skrymer.njord.accounts.domain.Account
 import io.github.skrymer.njord.accounts.domain.AccountName
+import io.github.skrymer.njord.accounts.domain.Cents
+import io.github.skrymer.njord.accounts.domain.Import
+import io.github.skrymer.njord.accounts.domain.ImportFile
+import io.github.skrymer.njord.accounts.domain.ImportedTransaction
 import io.github.skrymer.njord.accounts.domain.Institution
+import io.github.skrymer.njord.accounts.domain.Reading
 import io.github.skrymer.njord.accounts.service.AccountRepository
+import io.github.skrymer.njord.accounts.service.ImportRepository
+import java.time.Instant
+import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -18,6 +26,19 @@ private val next = AtomicInteger()
 
 /** An Account name no other test's Account has, starting with [label]. */
 fun nextAccountName(label: String = "Everyday") = "$label $run-${next.incrementAndGet()}"
+
+/** Stores an Import of [transactions] into [account] through the port, as a file read whole. */
+fun ImportRepository.storeImport(account: Account, vararg transactions: ImportedTransaction): Import =
+    record(
+        account,
+        ImportFile("made-up.csv", byteArrayOf()),
+        Instant.parse("2026-12-10T09:30:00Z"),
+        Reading.Read(transactions.toList()),
+    )
+
+/** An Imported transaction as an Institution reports it, with a balance no test reads unless it names one. */
+fun importedTransaction(date: LocalDate, cents: Long, description: String = "Coffee Corner", balance: Long = 0) =
+    ImportedTransaction(date, description, Cents(cents), Cents(balance))
 
 /** Stores an Account through the port, at CommBank under a name of its own unless the test names them. */
 fun AccountRepository.storeAccount(

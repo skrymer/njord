@@ -73,8 +73,18 @@ everywhere a number can sit above another.
 - **Error banner:** a request that failed shows one `destructive` banner at the top of its dialog
   or screen, saying what failed and, below it, the backend's reason when it gave one (otherwise
   that the backend didn't answer), with Retry; the form stays below it, so a retry needs nothing
-  re-entered. Anywhere else the failure shows (a sidebar heading), it is only a mark, never a
-  second banner. Chosen by UI prototype, 2026-12-16: at the top it stands out more.
+  re-entered. Anywhere else the failure shows (a sidebar heading), it is a mark with its own
+  Retry, never a second banner. Chosen by UI prototype, 2026-12-16: at the top it stands out more.
+  The mark's own Retry ruled on #13, 2026-12-23: not every screen has that data's banner.
+- **Loading:** data still on its way shows a skeleton in the shape of what will come (the stat
+  cards, the chart, the table's rows), in `muted`, never a blank screen or an empty table that
+  looks like no data. The skeleton is one `status` named for what is loading ("Loading Money in &
+  out"), so a screen reader hears it. A table that loads apart from its screen shows skeleton rows
+  under its header. Chosen at sign-off, 2026-12-22: a skeleton keeps the layout from jumping when
+  the data lands.
+- **Empty:** a table with nothing to list says so in one row: an icon, a title ("No transactions
+  this month") and a muted line on what would fill it. It never shows while the table is still
+  loading, and adds no second primary button when the view already has one.
 - **Sheet:** a table row's details open in a right-hand sheet, 448px wide (`max-w-md`), never in
   a dialog or an expanding row. On the Imports screen every row opens one, Imported or Refused,
   and a **Refused import**'s reason sits there, in `destructive` text; the row itself shows only

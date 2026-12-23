@@ -1,0 +1,26 @@
+package io.github.skrymer.njord.budgeting.domain
+
+import io.github.skrymer.njord.accounts.domain.Cents
+import io.github.skrymer.njord.accounts.domain.ImportedTransaction
+import java.time.YearMonth
+
+/** A month's Money in (zero or more) and Money out (zero or less). */
+data class MonthInOut(val month: YearMonth, val moneyIn: Cents, val moneyOut: Cents) {
+    init {
+        require(moneyIn.value >= 0) { "Money in is zero or more, not ${moneyIn.value}" }
+        require(moneyOut.value <= 0) { "Money out is zero or less, not ${moneyOut.value}" }
+    }
+
+    val net: Cents get() = Cents(moneyIn.value + moneyOut.value)
+}
+
+/** Money in and Money out per month across all Accounts; a refund is money in. */
+object MoneyInOut {
+    fun per(months: List<YearMonth>, transactions: List<ImportedTransaction>): List<MonthInOut> {
+        val byMonth = transactions.groupBy { YearMonth.from(it.date) }
+        return months.map { month ->
+            val amounts = byMonth[month].orEmpty().map { it.amount.value }
+            MonthInOut(month, Cents(amounts.filter { it > 0 }.sum()), Cents(amounts.filter { it < 0 }.sum()))
+        }
+    }
+}

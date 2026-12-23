@@ -2,7 +2,7 @@
 
 import { http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { ClientOptions, CreateAccountData, CreateAccountResponses, ImportFileData, ImportFileResponses, ListAccountsResponses, ListImportsResponses } from './types.gen';
+import type { ClientOptions, CreateAccountData, CreateAccountResponses, ImportFileData, ImportFileResponses, ListAccountsResponses, ListImportsResponses, MoneyInOutResponses, MonthTransactionsResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -121,6 +121,60 @@ export function handleListImports(response?: HandleListImportsResponse | HttpRes
     }, options);
 }
 
+export type HandleMoneyInOutResponse = {
+    body: MoneyInOutResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/money-in-out` operation.
+ */
+export function handleMoneyInOut(response?: HandleMoneyInOutResponse | HttpResponseResolver<never, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<never, never>(`${options?.baseUrl ?? '*'}/api/money-in-out`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleMonthTransactionsResponse = {
+    body: MonthTransactionsResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/money-in-out/transactions` operation.
+ */
+export function handleMonthTransactions(response?: HandleMonthTransactionsResponse | HttpResponseResolver<never, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<never, never>(`${options?.baseUrl ?? '*'}/api/money-in-out/transactions`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type MswHandlerFactories = {
     /**
      * Handler for the `GET /api/accounts` operation.
@@ -138,6 +192,14 @@ export type MswHandlerFactories = {
      * Handler for the `GET /api/imports` operation.
      */
     listImports: typeof handleListImports;
+    /**
+     * Handler for the `GET /api/money-in-out` operation.
+     */
+    moneyInOut: typeof handleMoneyInOut;
+    /**
+     * Handler for the `GET /api/money-in-out/transactions` operation.
+     */
+    monthTransactions: typeof handleMonthTransactions;
 };
 
 export type CreateMswHandlersResult = {
@@ -158,7 +220,9 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         listAccounts: wrap(handleListAccounts),
         createAccount: wrap(handleCreateAccount),
         importFile: wrap(handleImportFile),
-        listImports: wrap(handleListImports)
+        listImports: wrap(handleListImports),
+        moneyInOut: wrap(handleMoneyInOut),
+        monthTransactions: wrap(handleMonthTransactions)
     };
     const all: CreateMswHandlersResult['all'] = (options = {}) => {
         type OverrideValue<R> = R | [
@@ -171,9 +235,11 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         const overrides = options.pick ?? {};
         return [
             invoke(pick.importFile, overrides.importFile),
+            invoke(pick.monthTransactions, overrides.monthTransactions),
             invoke(pick.listAccounts, overrides.listAccounts),
             invoke(pick.createAccount, overrides.createAccount),
-            invoke(pick.listImports, overrides.listImports)
+            invoke(pick.listImports, overrides.listImports),
+            invoke(pick.moneyInOut, overrides.moneyInOut)
         ];
     };
     return { all, pick };

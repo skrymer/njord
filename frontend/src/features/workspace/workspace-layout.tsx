@@ -1,5 +1,10 @@
 import { useQuery } from "@tanstack/react-query"
-import { CircleAlertIcon, FileUpIcon, WalletIcon } from "lucide-react"
+import {
+  CircleAlertIcon,
+  FileUpIcon,
+  RotateCwIcon,
+  WalletIcon,
+} from "lucide-react"
 import { NavLink, Outlet } from "react-router"
 
 import { listAccountsOptions } from "@/api/generated/@tanstack/react-query.gen"
@@ -7,6 +12,7 @@ import {
   Sidebar,
   SidebarContent,
   SidebarGroup,
+  SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
@@ -18,12 +24,16 @@ import {
 } from "@/components/ui/sidebar"
 
 function Accounts() {
-  const { data: accounts = [], isError } = useQuery(listAccountsOptions())
+  const {
+    data: accounts = [],
+    isError,
+    refetch,
+  } = useQuery(listAccountsOptions())
   return (
     <SidebarGroup>
       <SidebarGroupLabel className="gap-2">
         Accounts
-        {/* Only a mark: the screen's banner says what failed and offers the retry. */}
+        {/* A mark and its own Retry, never a second banner: not every screen has the Accounts'. */}
         {isError && (
           <CircleAlertIcon
             role="img"
@@ -33,6 +43,15 @@ function Accounts() {
           />
         )}
       </SidebarGroupLabel>
+      {isError && (
+        <SidebarGroupAction
+          aria-label="Retry the Accounts"
+          title="Retry the Accounts"
+          onClick={() => void refetch()}
+        >
+          <RotateCwIcon />
+        </SidebarGroupAction>
+      )}
       <SidebarGroupContent>
         <SidebarMenu>
           {accounts.map((account) => (
@@ -63,11 +82,17 @@ export function WorkspaceLayout() {
               <SidebarGroupContent>
                 <SidebarMenu>
                   <SidebarMenuItem>
-                    {/* Not built yet: it takes / in a later slice. */}
-                    <SidebarMenuButton disabled>
-                      <WalletIcon />
-                      <span>Money in & out</span>
-                    </SidebarMenuButton>
+                    {/* `end`, or / would be current on every screen. */}
+                    <NavLink to="/" end>
+                      {({ isActive }) => (
+                        <SidebarMenuButton asChild isActive={isActive}>
+                          <span>
+                            <WalletIcon />
+                            <span>Money in & out</span>
+                          </span>
+                        </SidebarMenuButton>
+                      )}
+                    </NavLink>
                   </SidebarMenuItem>
                   <SidebarMenuItem>
                     <NavLink to="/imports">

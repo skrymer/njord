@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { createAccount, importFile, listAccounts, listImports, type Options } from '../sdk.gen';
-import type { CreateAccountData, CreateAccountResponse, ImportFileData, ImportFileResponse, ListAccountsData, ListAccountsResponse, ListImportsData, ListImportsResponse } from '../types.gen';
+import { createAccount, importFile, listAccounts, listImports, moneyInOut, monthTransactions, type Options } from '../sdk.gen';
+import type { CreateAccountData, CreateAccountResponse, ImportFileData, ImportFileResponse, ListAccountsData, ListAccountsResponse, ListImportsData, ListImportsResponse, MoneyInOutData, MoneyInOutResponse, MonthTransactionsData, MonthTransactionsResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -95,4 +95,34 @@ export const listImportsOptions = (options?: Options<ListImportsData>) => queryO
         return data;
     },
     queryKey: listImportsQueryKey(options)
+});
+
+export const moneyInOutQueryKey = (options: Options<MoneyInOutData>) => createQueryKey('moneyInOut', options);
+
+export const moneyInOutOptions = (options: Options<MoneyInOutData>) => queryOptions<MoneyInOutResponse, DefaultError, MoneyInOutResponse, ReturnType<typeof moneyInOutQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await moneyInOut({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: moneyInOutQueryKey(options)
+});
+
+export const monthTransactionsQueryKey = (options: Options<MonthTransactionsData>) => createQueryKey('monthTransactions', options);
+
+export const monthTransactionsOptions = (options: Options<MonthTransactionsData>) => queryOptions<MonthTransactionsResponse, DefaultError, MonthTransactionsResponse, ReturnType<typeof monthTransactionsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await monthTransactions({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: monthTransactionsQueryKey(options)
 });

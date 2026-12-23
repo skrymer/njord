@@ -20,6 +20,22 @@ export type Import = {
     status: 'IMPORTED' | 'REFUSED';
 };
 
+export type MonthInOutResponse = {
+    moneyInCents: number;
+    moneyOutCents: number;
+    month: string;
+    netCents: number;
+};
+
+export type MonthTransactionResponse = {
+    account: Account;
+    amountCents: number;
+    category: string;
+    date: string;
+    description: string;
+    id: number;
+};
+
 export type NewAccount = {
     institution: 'COMMBANK';
     name: string;
@@ -92,3 +108,39 @@ export type ListImportsResponses = {
 };
 
 export type ListImportsResponse = ListImportsResponses[keyof ListImportsResponses];
+
+export type MoneyInOutData = {
+    body?: never;
+    path?: never;
+    query: {
+        today: string;
+    };
+    url: '/api/money-in-out';
+};
+
+export type MoneyInOutResponses = {
+    /**
+     * OK
+     */
+    200: Array<MonthInOutResponse>;
+};
+
+export type MoneyInOutResponse = MoneyInOutResponses[keyof MoneyInOutResponses];
+
+export type MonthTransactionsData = {
+    body?: never;
+    path?: never;
+    query: {
+        month: string;
+    };
+    url: '/api/money-in-out/transactions';
+};
+
+export type MonthTransactionsResponses = {
+    /**
+     * OK
+     */
+    200: Array<MonthTransactionResponse>;
+};
+
+export type MonthTransactionsResponse = MonthTransactionsResponses[keyof MonthTransactionsResponses];

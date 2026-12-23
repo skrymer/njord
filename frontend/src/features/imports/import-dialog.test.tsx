@@ -483,7 +483,7 @@ describe("the import dialog", () => {
     ).toEqual(["New account…"])
   })
 
-  it("leaves the Accounts as they were once a file is imported", async () => {
+  it("reads everything again once a file is imported, the Accounts included", async () => {
     // Given the app on the Imports screen, and a backend whose Accounts hold Savings too once a
     // file is imported
     let imported = false
@@ -516,8 +516,72 @@ describe("the import dialog", () => {
     await user.keyboard("{Escape}")
     await screen.findByRole("cell", { name: "statement.csv" })
 
-    // Then the sidebar's Accounts weren't read again
-    expect(within(sidebar).queryByText("Savings")).not.toBeInTheDocument()
+    // Then the sidebar's Accounts were read again too
+    expect(await within(sidebar).findByText("Savings")).toBeVisible()
+  })
+
+  it("says a file was imported with no Accounts banner when the Accounts fail to read again, only the sidebar's mark", async () => {
+    // Given the app on the Imports screen, and a backend whose Accounts fail once a file is imported
+    let imported = false
+    server.use(
+      handleImportFile(() => {
+        imported = true
+        return undefined // on to the baseline's answer
+      }),
+      handleListAccounts(() => (imported ? backendUnavailable() : undefined))
+    )
+    window.history.pushState({}, "", "/imports")
+    const user = userEvent.setup()
+    renderWithProviders(<App />)
+    const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
+    await within(sidebar).findByText("Everyday")
+
+    // When the user imports a file into Everyday
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+    await within(dialog).findByRole("status", { name: "Imported" })
+    await user.keyboard("{Escape}")
+
+    // Then the failed re-read shows as the sidebar's mark, and no banner says the Accounts couldn't load
+    expect(
+      await within(sidebar).findByRole("img", {
+        name: "The Accounts couldn't load",
+      })
+    ).toBeVisible()
+    expect(
+      screen.queryByRole("alert", { name: "The Accounts couldn't load" })
+    ).not.toBeInTheDocument()
+  })
+
+  it("says a file was imported without waiting for the reads it starts again", async () => {
+    // Given a backend that holds the Accounts' read once a file is imported
+    let imported = false
+    const never = new Promise<never>(() => {})
+    server.use(
+      handleImportFile(() => {
+        imported = true
+        return undefined // on to the baseline
+      }),
+      handleListAccounts(async () => {
+        if (imported) await never
+        return undefined // on to the baseline
+      })
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+
+    // When the user imports a file into Everyday
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+
+    // Then the dialog says it was imported while the Accounts are still being read again
+    expect(
+      await within(dialog).findByRole("status", { name: "Imported" })
+    ).toBeVisible()
   })
 
   it("lists the new Import first on the Imports screen once the dialog closes", async () => {

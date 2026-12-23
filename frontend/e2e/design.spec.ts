@@ -16,6 +16,28 @@ test("a type-scale step on a card sets the card's text size", async ({
   )
 })
 
+test("a Transfer's Amount is muted, since it is neither in nor out", async ({
+  page,
+}) => {
+  // Given the design page, whose sample transactions include a Transfer
+  await page.goto("/design")
+  // When its row shows
+  const transfer = page
+    .getByRole("row", { name: /Transfer to NetBank Saver/ })
+    .first()
+    .getByText("1,500.00")
+  // Then its Amount takes the muted colour, not money in's or out's
+  const muted = await page.evaluate(() => {
+    const probe = document.createElement("span")
+    probe.style.color = "var(--muted-foreground)"
+    document.body.append(probe)
+    const colour = getComputedStyle(probe).color
+    probe.remove()
+    return colour
+  })
+  await expect(transfer).toHaveCSS("color", muted)
+})
+
 test("the example screen keeps one light and one dark frame in dark mode", async ({
   page,
 }) => {
