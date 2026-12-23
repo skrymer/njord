@@ -192,6 +192,10 @@ test("an Import's details keep a long file name clear of their Close button", as
   const details = page.getByRole("dialog", { name: fileName })
   const title = details.getByRole("heading", { name: fileName })
   await expect(title).toBeVisible()
+  // The dialog zooms open: boxes read one after the other only compare once it has stopped.
+  await details.evaluate((dialog) =>
+    Promise.all(dialog.getAnimations().map((opening) => opening.finished))
+  )
   const titleBox = (await title.boundingBox())!
   const closeBox = (await details
     .getByRole("button", { name: "Close" })
