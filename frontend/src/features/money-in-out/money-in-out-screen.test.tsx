@@ -306,6 +306,46 @@ describe("the Money in & out screen", () => {
     expect(within(table).getByRole("cell", { name: "Rent" })).toBeVisible()
   })
 
+  it("shows one error when the months and the month's transactions both fail, and its retry reads both", async () => {
+    // Given December listed, and a backend that fails to read the months and the month again
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+    const table = await screen.findByRole("table", {
+      name: "December 2026's transactions",
+    })
+    await within(table).findByRole("cell", { name: "Rent" })
+    server.use(
+      handleMoneyInOut(() => backendUnavailable(), { once: true }),
+      handleMonthTransactions(() => backendUnavailable(), { once: true })
+    )
+
+    // When an Import reads every screen's data again
+    await user.click(screen.getByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    await user.upload(
+      within(dialog).getByLabelText("CommBank CSV file"),
+      new File(["x"], "statement.csv", { type: "text/csv" })
+    )
+    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
+    await user.click(await screen.findByRole("option", { name: "Everyday" }))
+    await user.click(within(dialog).getByRole("button", { name: "Import" }))
+    await within(dialog).findByRole("status", { name: "Imported" })
+    await user.keyboard("{Escape}")
+
+    // Then the screen's error is the only one
+    const alert = await screen.findByRole("alert", {
+      name: "Money in & out couldn't load",
+    })
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(1))
+
+    // And its retry reads the month's transactions again too
+    await user.click(within(alert).getByRole("button", { name: "Retry" }))
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    )
+    expect(within(table).getByRole("cell", { name: "Rent" })).toBeVisible()
+  })
+
   it("shows an Import's transactions in the cards and the table without a reload", async () => {
     // Given a backend that adds three December rows to Everyday when a file is imported
     server.use(...moneyThatGrowsOnImport())

@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react"
-import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import { format, parseISO } from "date-fns"
 import { InboxIcon } from "lucide-react"
 
@@ -7,6 +11,7 @@ import type { MonthInOutResponse } from "@/api/generated"
 import {
   moneyInOutOptions,
   monthTransactionsOptions,
+  monthTransactionsQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen"
 import { Amount } from "@/components/amount"
 import { LoadError } from "@/components/load-error"
@@ -143,8 +148,17 @@ function MonthSelect({
   )
 }
 
-/** The month's transactions across all Accounts, in the backend's order: newest first. */
-function MonthTransactions({ month }: { month: string }) {
+/**
+ * The month's transactions across all Accounts, in the backend's order: newest first.
+ * While the screen's own error shows, its failure shows there: one banner per screen.
+ */
+function MonthTransactions({
+  month,
+  screenFailed,
+}: {
+  month: string
+  screenFailed: boolean
+}) {
   const {
     data: transactions = [],
     isPending,
@@ -154,7 +168,7 @@ function MonthTransactions({ month }: { month: string }) {
   return (
     <>
       {/* Above the rows, which stay: they are what the cards' figures add up. */}
-      {isError && (
+      {isError && !screenFailed && (
         <LoadError
           title={`${monthName(month)}'s transactions couldn't load`}
           onRetry={() => void refetch()}
@@ -252,6 +266,7 @@ function useToday() {
 /** The Money in & out screen: the last 12 months, ending with the user's current month. */
 export function MoneyInOutScreen() {
   const today = useToday()
+  const queryClient = useQueryClient()
   const { data, isPending, isError, refetch } = useQuery({
     ...moneyInOutOptions({ query: { today } }),
     // The last day's months stay on screen while the new day's load.
@@ -283,7 +298,16 @@ export function MoneyInOutScreen() {
       {isError && (
         <LoadError
           title="Money in & out couldn't load"
-          onRetry={() => void refetch()}
+          onRetry={() => {
+            void refetch()
+            // The month's failure shows in this banner too, so its retry reads the month again.
+            if (selected)
+              void queryClient.refetchQueries({
+                queryKey: monthTransactionsQueryKey({
+                  query: { month: selected.month },
+                }),
+              })
+          }}
         />
       )}
       {selected && (
@@ -294,7 +318,7 @@ export function MoneyInOutScreen() {
             onSelect={setChosen}
           />
           <MonthFigures month={selected} />
-          <MonthTransactions month={selected.month} />
+          <MonthTransactions month={selected.month} screenFailed={isError} />
         </>
       )}
     </div>
