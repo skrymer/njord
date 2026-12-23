@@ -249,7 +249,7 @@ test("the app starts its backend behind a splash, talks to it through app://, an
   await expect.poll(() => alive(pid!), { timeout: 20_000 }).toBe(false)
 })
 
-test("the styles the import dialog's components inject and the design page's chart colours apply in the built app, with no policy violation", async ({
+test("the styles the SPA's components inject apply in the built app: the design page's chart colours and the import dialog's, with no policy violation", async ({
   app,
 }) => {
   // Given the app launched, its main window on the Money in & out screen

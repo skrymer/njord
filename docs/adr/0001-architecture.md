@@ -147,6 +147,8 @@ src/
   lib/             shadcn's helpers, where its CLI puts them: the cn class merger, configured
                    with the theme's type-scale steps
   api/             the client generated from the backend's spec, and the query setup
+  *.ts, *.tsx      files directly in src/: the app's start alone, such as main.tsx, App.tsx and
+                   what main.tsx runs before the first render
 ```
 
 - **A feature's internals are its own.** Code outside `features/<feature>/` imports only from its
