@@ -281,12 +281,16 @@ class MoneyInOutControllerTest {
         assertThat(result).bodyJson().isLenientlyEqualTo("""{"detail":"month is required, as yyyy-MM"}""")
     }
 
-    private fun summary(today: String): List<Month> {
+    /** What the 12 months ending with [today] answer at [path]. */
+    private fun <T> read(today: String, path: String): T {
         val result = mvc.get().uri("/api/money-in-out?today={today}", today).with(localCaller()).exchange()
         assertThat(result).hasStatus(200)
-        assertThat(result).bodyJson().hasPath("$.months")
-        val months: List<Map<String, Any>> = JsonPath.read(result.response.contentAsString, "$.months")
-        return months.map {
+        assertThat(result).bodyJson().hasPath(path)
+        return JsonPath.read(result.response.contentAsString, path)
+    }
+
+    private fun summary(today: String): List<Month> =
+        read<List<Map<String, Any>>>(today, "$.months").map {
             Month(
                 it.getValue("month") as String,
                 (it.getValue("moneyInCents") as Number).toLong(),
@@ -294,15 +298,9 @@ class MoneyInOutControllerTest {
                 (it.getValue("netCents") as Number).toLong(),
             )
         }
-    }
 
-    private fun totals(today: String): Map<String, Long> {
-        val result = mvc.get().uri("/api/money-in-out?today={today}", today).with(localCaller()).exchange()
-        assertThat(result).hasStatus(200)
-        assertThat(result).bodyJson().hasPath("$.totals")
-        val totals: Map<String, Number> = JsonPath.read(result.response.contentAsString, "$.totals")
-        return totals.mapValues { it.value.toLong() }
-    }
+    private fun totals(today: String): Map<String, Long> =
+        read<Map<String, Number>>(today, "$.totals").mapValues { it.value.toLong() }
 
     private data class Month(val month: String, val moneyIn: Long, val moneyOut: Long, val net: Long) {
         operator fun minus(other: Month) =

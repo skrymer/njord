@@ -47,6 +47,11 @@ function tooltip(page: Page) {
   return chart(page).locator(".recharts-tooltip-wrapper")
 }
 
+/** The bar or the net dot a label names, such as "December 2026, money in". */
+function mark(page: Page, label: string) {
+  return chart(page).getByLabel(label, { exact: true })
+}
+
 /** A month's column in the chart: its full-height share of the plot, its name included. */
 function column(page: Page, month: string) {
   return chart(page).locator("label").filter({ hasText: month })
@@ -437,18 +442,17 @@ test("the chart has issue #56's look: rounded bars fading in their own colours, 
   // Given the screen on December
   await page.goto("/")
   const plot = chart(page)
-  const bar = (label: string) => plot.getByLabel(label, { exact: true })
   const accent = await colourOf(page, "--primary")
 
   // When the chart is drawn
-  await expect(bar("December 2026, money in")).toBeVisible()
+  await expect(mark(page, "December 2026, money in")).toBeVisible()
 
   // Then each bar is rounded and fades from its series' colour
-  expect(await lookOf(bar("December 2026, money in"))).toEqual({
+  expect(await lookOf(mark(page, "December 2026, money in"))).toEqual({
     fadesFrom: await colourOf(page, "--money-in"),
     curved: true,
   })
-  expect(await lookOf(bar("December 2026, money out"))).toEqual({
+  expect(await lookOf(mark(page, "December 2026, money out"))).toEqual({
     fadesFrom: await colourOf(page, "--money-out"),
     curved: true,
   })
@@ -486,11 +490,9 @@ test("a month's money in and money out stand side by side, both rising from the 
   await page.goto("/")
 
   // When the chart is drawn
-  const boxOf = (label: string) =>
-    chart(page).getByLabel(label, { exact: true }).boundingBox()
   const bars = async () => {
-    const moneyIn = await boxOf("December 2026, money in")
-    const moneyOut = await boxOf("December 2026, money out")
+    const moneyIn = await mark(page, "December 2026, money in").boundingBox()
+    const moneyOut = await mark(page, "December 2026, money out").boundingBox()
     if (!moneyIn || !moneyOut) return undefined
     return {
       sideBySide: moneyIn.x + moneyIn.width <= moneyOut.x + 1,
@@ -521,11 +523,9 @@ test("a month's net is a dot on the net line: above zero when it earned more, be
 
   // When the chart is drawn
   await page.goto("/")
-  const boxOf = (label: string) =>
-    chart(page).getByLabel(label, { exact: true }).boundingBox()
   const againstZero = async (month: string) => {
-    const bar = await boxOf(`${month}, money in`)
-    const dot = await boxOf(`${month}, net`)
+    const bar = await mark(page, `${month}, money in`).boundingBox()
+    const dot = await mark(page, `${month}, net`).boundingBox()
     if (!bar || !dot) return "not drawn"
     return dot.y + dot.height / 2 < bar.y + bar.height ? "above" : "below"
   }
@@ -547,13 +547,9 @@ for (const width of [1024, 2560]) {
     await page.goto("/")
     const december = (await column(page, "December 2026").boundingBox())!
     const filled = async () => {
-      const boxOf = (series: string) =>
-        chart(page)
-          .getByLabel(`December 2026, ${series}`, { exact: true })
-          .boundingBox()
       const [moneyIn, moneyOut] = [
-        await boxOf("money in"),
-        await boxOf("money out"),
+        await mark(page, "December 2026, money in").boundingBox(),
+        await mark(page, "December 2026, money out").boundingBox(),
       ]
       if (!moneyIn || !moneyOut) return 0
       return (moneyIn.width + moneyOut.width) / december.width
@@ -564,19 +560,34 @@ for (const width of [1024, 2560]) {
     expect(await filled()).toBeLessThan(0.7)
 
     // And their corners are rounded, not half-circles, so the top of a wide bar still reads level
-    const levelTop = await chart(page)
-      .getByLabel("December 2026, money in", { exact: true })
-      .evaluate((shape) => {
+    const levelTop = await mark(page, "December 2026, money in").evaluate(
+      (shape) => {
         const bar = shape as SVGPathElement
         const { x, y, width } = bar.getBBox()
         const at = bar.ownerSVGElement!.createSVGPoint()
         at.x = x + width / 4
         at.y = y + 1
         return bar.isPointInFill(at)
-      })
+      }
+    )
     expect(levelTop).toBe(true)
   })
 }
+
+test("every month's name shows in the smallest window the app is designed for", async ({
+  page,
+}) => {
+  // Given a window 1024px wide
+  await page.setViewportSize({ width: 1024, height: 900 })
+
+  // When the chart is drawn
+  await page.goto("/")
+
+  // Then all 12 months are named under it
+  await expect(chart(page)).toContainText(
+    "JanFebMarAprMayJunJulAugSepOctNovDec"
+  )
+})
 
 test("the amount axis shows a large amount whole", async ({
   page,

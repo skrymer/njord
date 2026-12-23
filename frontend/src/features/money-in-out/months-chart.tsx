@@ -45,9 +45,9 @@ const dollars = new Intl.NumberFormat("en-AU", {
   maximumFractionDigits: 0,
 })
 
-/** A month as the chart draws it, in dollars: Money out as its size, so both bars rise from zero. */
+/** A month with what the chart draws of it, in dollars: Money out as its size, so both bars rise from zero. */
 const rowOf = (month: MonthInOutResponse) => ({
-  month: month.month,
+  ...month,
   moneyIn: month.moneyInCents / 100,
   moneyOut: Math.abs(month.moneyOutCents) / 100,
   net: month.netCents / 100,
@@ -154,7 +154,7 @@ function MonthColumns({
           {months.map(({ month }) => (
             <label
               key={month}
-              className="pointer-events-auto! relative cursor-pointer rounded-lg border border-transparent ring-ring ring-inset not-has-checked:hover:bg-muted/70 has-checked:border-primary/40 has-checked:bg-primary/15 has-focus-visible:ring-2"
+              className="pointer-events-auto relative cursor-pointer rounded-lg border border-transparent ring-ring ring-inset not-has-checked:hover:bg-muted/70 has-checked:border-primary/40 has-checked:bg-primary/15 has-focus-visible:ring-2"
             >
               <input
                 type="radio"
@@ -203,7 +203,7 @@ export function MonthsChart({
         <ChartContainer
           config={chartConfig}
           // The marks let a click through to the month's column behind them.
-          className="aspect-auto h-80 w-full [&_.recharts-surface_*]:pointer-events-none"
+          className="aspect-auto h-80 w-full [&_.recharts-surface]:pointer-events-none"
         >
           {/* The months' radio buttons are its keyboard, not Recharts' own layer. */}
           <ComposedChart
@@ -235,31 +235,32 @@ export function MonthsChart({
               onSelect={onSelect}
             />
             <CartesianGrid vertical={false} strokeDasharray="4 4" />
-            {/* Recharts tracks the column under the pointer through its tooltip. */}
             <ChartTooltip
               cursor={false}
               content={
                 <ChartTooltipContent
                   labelFormatter={(month) => monthName(String(month))}
                   // The figures as the cards show them: Amounts, signed and coloured by direction.
-                  formatter={(value, series) => (
-                    <div className="flex flex-1 items-center justify-between gap-4 leading-none">
-                      <span className="text-muted-foreground">
-                        {chartConfig[series as keyof typeof chartConfig].label}
-                      </span>
-                      <SignedAmount
-                        cents={
-                          Math.round(Number(value) * 100) *
-                          (series === "moneyOut" ? -1 : 1)
-                        }
-                      />
-                    </div>
-                  )}
+                  formatter={(_, name, item) => {
+                    const series = name as keyof typeof chartConfig
+                    const row = item.payload as MonthRow
+                    return (
+                      <div className="flex flex-1 items-center justify-between gap-4 leading-none">
+                        <span className="text-muted-foreground">
+                          {chartConfig[series].label}
+                        </span>
+                        <SignedAmount cents={row[`${series}Cents`]} />
+                      </div>
+                    )
+                  }}
                 />
               }
             />
             <XAxis
               dataKey="month"
+              height={MONTH_NAMES_HEIGHT}
+              // Every month's name: Recharts would drop some in a narrow window, the selected one's too.
+              interval={0}
               tickLine={false}
               axisLine={false}
               tick={({ x, y, payload }: XAxisTickContentProps) => {
@@ -272,7 +273,7 @@ export function MonthsChart({
                     textAnchor="middle"
                     className={
                       month === selected
-                        ? "font-strong fill-foreground"
+                        ? "fill-foreground font-strong"
                         : "fill-muted-foreground"
                     }
                   >

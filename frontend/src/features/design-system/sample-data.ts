@@ -75,15 +75,6 @@ export const transactions: SampleTransaction[] = [
   },
 ]
 
-export const months = [
-  { month: "Jul", in: 6_540, out: 4_980 },
-  { month: "Aug", in: 6_420, out: 5_610 },
-  { month: "Sep", in: 6_880, out: 4_720 },
-  { month: "Oct", in: 6_420, out: 6_930 },
-  { month: "Nov", in: 7_010, out: 5_240 },
-  { month: "Dec", in: 6_460, out: 3_890 },
-]
-
 const monthInOut = (month: string, moneyIn: number, moneyOut: number) => ({
   month,
   moneyInCents: moneyIn * 100,
@@ -91,7 +82,7 @@ const monthInOut = (month: string, moneyIn: number, moneyOut: number) => ({
   netCents: (moneyIn - moneyOut) * 100,
 })
 
-/** The year the months above end, and its totals, as the API answers them. */
+/** A year's months and their totals, as the API answers them. */
 export const year = {
   months: [
     monthInOut("2026-01", 5_620, 4_430),

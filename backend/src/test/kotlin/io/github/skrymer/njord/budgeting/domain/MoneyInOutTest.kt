@@ -80,7 +80,7 @@ class MoneyInOutTest {
         val december = MonthInOut(YearMonth.of(2026, 12), moneyIn = Cents(614_000), moneyOut = Cents(-461_050))
 
         // When the two are totalled
-        val totals = MoneyInOut.totalOf(listOf(november, december))
+        val totals = MoneyInOutSummary(listOf(november, december)).totals
 
         // Then 10,620.00 came in and 10,500.50 went out, which leaves 119.50
         assertEquals(

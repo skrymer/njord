@@ -19,11 +19,14 @@ data class TotalInOut(val moneyIn: Cents, val moneyOut: Cents) {
     val net: Cents get() = Cents(moneyIn.value + moneyOut.value)
 }
 
+/** Consecutive [months], oldest first, and what they come to. */
+data class MoneyInOutSummary(val months: List<MonthInOut>) {
+    val totals: TotalInOut
+        get() = TotalInOut(Cents(months.sumOf { it.moneyIn.value }), Cents(months.sumOf { it.moneyOut.value }))
+}
+
 /** Money in and Money out per month across all Accounts; a refund is money in. */
 object MoneyInOut {
-    fun totalOf(months: List<MonthInOut>): TotalInOut =
-        TotalInOut(Cents(months.sumOf { it.moneyIn.value }), Cents(months.sumOf { it.moneyOut.value }))
-
     fun per(months: List<YearMonth>, transactions: List<ImportedTransaction>): List<MonthInOut> {
         val byMonth = transactions.groupBy { YearMonth.from(it.date) }
         return months.map { month ->
