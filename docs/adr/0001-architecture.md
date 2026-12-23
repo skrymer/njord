@@ -155,7 +155,7 @@ src/
   hooks/           hooks a second feature needs
   utils/           pure presentation helpers
   lib/             shadcn's helpers, where its CLI puts them: the cn class merger, configured
-                   with the theme's type-scale steps
+                   with the theme's type-scale steps and its strong weight
   api/             the client generated from the backend's spec, and the query setup
   *.ts, *.tsx      files directly in src/: the app's start alone, such as main.tsx, App.tsx and
                    what main.tsx runs before the first render

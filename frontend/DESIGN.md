@@ -75,8 +75,8 @@ everywhere a number can sit above another.
   fading down in the money colours; the net is a line in the accent colour, with a dot per month,
   a light fill and the page's one glow (`drop-shadow-glow`). Whole dollars on the axis ("$5,000"), dashed grid lines.
   A month's whole column selects it, by click or arrow key: the selected one has an accent band
-  and a `font-strong` name, a hovered one a `muted` band and its figures beside it. Chosen by UI
-  prototype, 2026-12-23.
+  and a `font-strong` name, a hovered one a `muted` band and its figures beside it. It is drawn
+  whole at once, with no animation as it loads. Chosen by UI prototype, 2026-12-23.
 - **Badge:** small and quiet: secondary by default; the import status badges use the semantic
   colours as a tint, never a solid fill.
 - **Error banner:** a request that failed shows one `destructive` banner at the top of its dialog
