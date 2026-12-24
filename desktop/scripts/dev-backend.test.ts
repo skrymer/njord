@@ -13,12 +13,13 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { alive } from "../e2e/support/alive.ts"
 
 const SCRIPT = join(import.meta.dirname, "../../scripts/dev-backend.sh")
 
 /**
  * The script in a project whose Gradle starts a stand-in for the backend, in a session of its own as
- * Gradle's daemon is. It answers on its port once `answers` is there, and the script's waits are short.
+ * Gradle's daemon is. It never answers on its port, and the script's waits are short.
  */
 function project() {
   const root = mkdtempSync(join(tmpdir(), "dev-backend-"))
@@ -27,7 +28,7 @@ function project() {
     writeFileSync(at(path), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
   for (const folder of ["scripts", "backend", "bin"]) mkdirSync(at(folder))
   copyFileSync(SCRIPT, at("scripts/dev-backend.sh"))
-  program("bin/curl", `[ -e "${at("answers")}" ]`)
+  program("bin/curl", "exit 1")
   program("bin/sleep", "exec /bin/sleep 0.01")
   program(
     "backend/gradlew",
@@ -63,14 +64,6 @@ function project() {
   }
 }
 
-const running = (pid: number) => {
-  try {
-    return process.kill(pid, 0)
-  } catch {
-    return false
-  }
-}
-
 describe("the backend run from source", () => {
   const projects: ReturnType<typeof project>[] = []
   const given = () => {
@@ -80,7 +73,7 @@ describe("the backend run from source", () => {
   }
   afterEach(() => {
     for (const { root, pids } of projects.splice(0)) {
-      for (const pid of pids().filter(running)) process.kill(pid, "SIGKILL")
+      for (const pid of pids().filter(alive)) process.kill(pid, "SIGKILL")
       rmSync(root, { recursive: true, force: true })
     }
   })
@@ -97,7 +90,7 @@ describe("the backend run from source", () => {
 
     // Then neither the backend nor its database is left
     expect({
-      running: running(backend.appPid()),
+      running: alive(backend.appPid()),
       database: existsSync(backend.data),
     }).toEqual({ running: false, database: false })
   })
@@ -149,7 +142,7 @@ describe("the backend run from source", () => {
     await once(backend.script("down"), "exit")
 
     // Then the other program still runs
-    expect(running(other.pid!)).toBe(true)
+    expect(alive(other.pid!)).toBe(true)
     other.kill()
   })
 
@@ -168,7 +161,7 @@ describe("the backend run from source", () => {
     await once(run, "exit")
 
     // Then the backend is gone
-    expect(running(backend.appPid())).toBe(false)
+    expect(alive(backend.appPid())).toBe(false)
   })
 
   it("is stopped with a process it only starts once it has been asked to stop", async () => {
@@ -189,7 +182,7 @@ while :; do /bin/sleep 0.01; done`
     await once(run, "exit")
 
     // Then that process is gone too
-    expect(running(Number(readFileSync(late, "utf8")))).toBe(false)
+    expect(alive(Number(readFileSync(late, "utf8")))).toBe(false)
   })
 
   it("is killed before its database is deleted when it doesn't stop within the wait", async () => {
@@ -208,7 +201,7 @@ while :; do /bin/sleep 0.01; done`
 
     // Then neither the backend nor its database is left
     expect({
-      running: running(backend.appPid()),
+      running: alive(backend.appPid()),
       database: existsSync(backend.data),
     }).toEqual({ running: false, database: false })
   })

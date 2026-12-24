@@ -19,6 +19,7 @@ export default defineConfig({
       // One already running is on the developer's own database, which the smokes' rows stay out of.
       reuseExistingServer: false,
       // Playwright kills a server outright by default, before the script can delete the database.
+      // The timeout has to outlast the wait in the script's `stop`, 35 s.
       gracefulShutdown: { signal: "SIGTERM", timeout: 40_000 },
     },
     {
