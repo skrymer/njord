@@ -23,7 +23,7 @@ class FingerprintMigrationTest {
     fun `rows an earlier Import already brought in are removed, and counted as skipped by the later Import`() =
         onDatabaseBeforeFingerprints { dsl, migrate ->
             // Given two identical coffees in one Import, and an overlapping Import of both and a salary
-            dsl.execute("INSERT INTO account (name, institution) VALUES ('Everyday', 'COMMBANK')")
+            dsl.storeAccount("Everyday")
             dsl.importRows(1, "('2026-12-01', 'Coffee', -450, 9550)", "('2026-12-01', 'Coffee', -450, 9100)")
             dsl.importRows(
                 1,
@@ -46,9 +46,8 @@ class FingerprintMigrationTest {
     fun `the same row in two Accounts stays in both, and neither Import counts it as skipped`() =
         onDatabaseBeforeFingerprints { dsl, migrate ->
             // Given the same coffee imported into two Accounts
-            for (name in listOf("Everyday", "Saver")) {
-                dsl.execute("INSERT INTO account (name, institution) VALUES ('$name', 'COMMBANK')")
-            }
+            dsl.storeAccount("Everyday")
+            dsl.storeAccount("Saver")
             dsl.importRows(1, "('2026-12-01', 'Coffee', -450, 9550)")
             dsl.importRows(2, "('2026-12-01', 'Coffee', -450, 9550)")
 
@@ -66,7 +65,7 @@ class FingerprintMigrationTest {
     fun `an Account can't hold one Fingerprint twice, however the second row is written`() =
         onDatabaseBeforeFingerprints { dsl, migrate ->
             // Given a migrated database whose Account holds a coffee
-            dsl.execute("INSERT INTO account (name, institution) VALUES ('Everyday', 'COMMBANK')")
+            dsl.storeAccount("Everyday")
             dsl.importRows(1, "('2026-12-01', 'Coffee', -450, 9550)")
             migrate()
 
@@ -81,7 +80,7 @@ class FingerprintMigrationTest {
     fun `a description longer than an index entry can hold is still stored`() =
         onDatabaseBeforeFingerprints { dsl, migrate ->
             // Given a migrated database with an Account
-            dsl.execute("INSERT INTO account (name, institution) VALUES ('Everyday', 'COMMBANK')")
+            dsl.storeAccount("Everyday")
             migrate()
 
             // When a row is written whose 32,000 characters hardly compress
@@ -93,6 +92,11 @@ class FingerprintMigrationTest {
             // Then the Account holds it whole
             assertThat(dsl.rows("SELECT length(description) FROM imported_transaction")).containsExactly("32000")
         }
+
+    /** Stores an Account named [name]; a database's first has the id 1, its second 2. */
+    private fun DSLContext.storeAccount(name: String) {
+        execute("INSERT INTO account (name, institution) VALUES ('$name', 'COMMBANK')")
+    }
 
     /** Stores an Import of [rows] (date, description, amount, balance) into [account], as V4's release did. */
     private fun DSLContext.importRows(account: Int, vararg rows: String) {

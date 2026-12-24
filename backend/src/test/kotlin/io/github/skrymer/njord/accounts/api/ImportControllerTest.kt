@@ -365,15 +365,11 @@ class ImportControllerTest {
         // When it is sent four times at once, as a dialog closed and reopened mid-import does
         val together = CyclicBarrier(4)
         val results = Executors.newFixedThreadPool(4).use { senders ->
-            val sent = List(4) {
-                senders.submit(
-                    Callable {
-                        together.await()
-                        importFile(account, content = file)
-                    },
-                )
+            val send = Callable {
+                together.await()
+                importFile(account, content = file)
             }
-            sent.map { it.get() }
+            senders.invokeAll(List(4) { send }).map { it.get() }
         }
 
         // Then every Import is imported, one of them adding every row and the others skipping them all
