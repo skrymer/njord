@@ -13,11 +13,11 @@ log=build/dev-backend.log
 data_dir=$(pwd -P)/build/dev-backend-data
 port=47508
 
-# Every process of this project's run, Gradle, the app and its PostgreSQL included: each inherits the
-# data folder in its environment, and keeps it when the process that started it has gone. Read from
-# /proc, so on Linux only.
+# Every process of this project's run, Gradle, the app and its PostgreSQL included: each inherits
+# DEV_BACKEND, which only `start` sets, and keeps it when the process that started it has gone. Read
+# from /proc, so on Linux only.
 running() {
-  grep -lzxF -e "APP_DATA_DIR=$data_dir" /proc/[0-9]*/environ 2>/dev/null | cut -d/ -f3
+  grep -lzxF -e "DEV_BACKEND=$data_dir" /proc/[0-9]*/environ 2>/dev/null | cut -d/ -f3
 }
 
 refuse_if_running() {
@@ -37,7 +37,7 @@ start() {
   # One that a killed run left behind.
   rm -rf "$data_dir"
   # No long-lived daemon, which would outlive the run and keep its environment.
-  APP_DATA_DIR="$data_dir" SPRING_PROFILES_ACTIVE=dev \
+  DEV_BACKEND="$data_dir" APP_DATA_DIR="$data_dir" SPRING_PROFILES_ACTIVE=dev \
     ./gradlew --no-daemon bootRun >"$log" 2>&1 &
   i=0
   until curl -s -o /dev/null "http://127.0.0.1:$port/"; do

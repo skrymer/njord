@@ -60,12 +60,16 @@ function project() {
         if (!pid) throw new Error("the number isn't written yet")
         return pid
       }),
-    /** Runs the script, by the project's own path or by [path]. */
-    script: (command: string, path = root) =>
+    /** Runs the script, by the project's own path or by [path], with [env] added to its environment. */
+    script: (command: string, { path = root, env = {} } = {}) =>
       spawn("sh", [join(path, "scripts/dev-backend.sh"), command], {
         detached: true,
         stdio: "ignore",
-        env: { ...process.env, PATH: `${at("bin")}:${process.env.PATH}` },
+        env: {
+          ...process.env,
+          PATH: `${at("bin")}:${process.env.PATH}`,
+          ...env,
+        },
       }),
   }
 }
@@ -138,7 +142,7 @@ describe("the backend run from source", () => {
     const backend = given()
     const link = join(backend.root, "link")
     symlinkSync(backend.root, link)
-    const ended = once(backend.script("run", link), "exit")
+    const ended = once(backend.script("run", { path: link }), "exit")
     await backend.started()
 
     // When it is taken down through the project's own path
@@ -149,11 +153,24 @@ describe("the backend run from source", () => {
     await ended
   })
 
+  it("has its database deleted by a caller whose own data folder is set to it", async () => {
+    // Given the database a killed run left
+    const backend = given()
+    mkdirSync(backend.data, { recursive: true })
+
+    // When it is taken down from an environment that names it as the app's data folder
+    const env = { APP_DATA_DIR: backend.data }
+    await once(backend.script("down", { env }), "exit")
+
+    // Then it is gone
+    expect(existsSync(backend.data)).toBe(false)
+  })
+
   it("leaves a program alone that runs on a folder whose path only begins with its database's", async () => {
     // Given a program on such a folder
     const backend = given()
     const other = spawn("tail", ["-f", "/dev/null"], {
-      env: { ...process.env, APP_DATA_DIR: `${backend.data}-other` },
+      env: { ...process.env, DEV_BACKEND: `${backend.data}-other` },
     })
 
     // When the backend is taken down
