@@ -160,7 +160,7 @@ describe("the import dialog", () => {
     expect(browserSubmits).toBe(false)
   })
 
-  it("says 1 row, not 1 rows, when the backend adds one, and 0 skipped when it skips none", async () => {
+  it("says 1 row, not 1 rows, when the backend adds one", async () => {
     // Given a backend that adds one row from the file and skips none
     server.use(
       handleImportFile(() =>

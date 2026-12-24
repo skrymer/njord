@@ -7,7 +7,7 @@ const statement = [
   '"01/12/2026","Pay from Acme","1000.00","1000.00"',
 ].join("\n")
 
-test("the user creates an Account, imports a CommBank file into it, sees the Import listed, and re-imports it adding nothing", async ({
+test("the user creates an Account, imports a CommBank file into it and sees the Import listed", async ({
   page,
 }, testInfo) => {
   // Given a new Account's name and file name no earlier run of the smoke has used
