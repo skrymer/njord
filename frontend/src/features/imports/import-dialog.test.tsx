@@ -373,6 +373,7 @@ describe("the import dialog", () => {
 
     // Then the banner, rather than a crashed screen, says the backend didn't answer, and offers Retry
     const banner = await within(dialog).findByRole("alert")
+    expect(banner).toBeInTheDocument()
     expect(banner).toHaveTextContent("njord's backend didn't answer")
     expect(
       within(banner).getByRole("button", { name: "Retry" })

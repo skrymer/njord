@@ -1,6 +1,10 @@
-import type { Locator } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 
 import { expect, test } from "./support/network"
+
+/** The example screen's frames, each named for the mode it keeps. */
+const exampleFrames = (page: Page) =>
+  page.getByRole("group", { name: /^(Light|Dark) mode$/ })
 
 test("a type-scale step on a card sets the card's text size", async ({
   page,
@@ -47,8 +51,7 @@ test("the example screen keeps one light and one dark frame in dark mode", async
   await page.goto("/design")
   const lightFrame = page.getByRole("group", { name: "Light mode" })
   const darkFrame = page.getByRole("group", { name: "Dark mode" })
-  await expect(lightFrame).toBeVisible()
-  await expect(darkFrame).toBeVisible()
+  await expect(exampleFrames(page)).toHaveCount(2)
   // When the user switches the page to dark
   await page.keyboard.press("d")
   // Then the two frames still differ: the first stays light, the second is dark
@@ -74,6 +77,7 @@ test("the example screen's dark frame takes its dark styles in light mode", asyn
   // Given the design page in light mode
   await page.goto("/design")
   await expect(page.locator("html")).toHaveClass(/light/)
+  await expect(exampleFrames(page)).toHaveCount(2)
   // When the dark frame's search field renders
   const search = page
     .getByRole("group", { name: "Dark mode" })
