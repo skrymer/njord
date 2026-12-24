@@ -6,7 +6,8 @@ import java.time.Instant
 enum class ImportStatus { IMPORTED, REFUSED }
 
 /**
- * One run that brought a file into an Account, committed whole, and the Imported transactions it added.
+ * One run that brought a file into an Account, committed whole: how many Imported transactions it [added], and
+ * how many of its rows it [skipped], as the Account already held them.
  * A Refused import has the Importer's [reason] and adds nothing; an imported one has no reason.
  */
 data class Import(
@@ -15,6 +16,7 @@ data class Import(
     val fileName: String,
     val account: Account,
     val added: Int,
+    val skipped: Int,
     val status: ImportStatus,
     val reason: String?,
 ) {

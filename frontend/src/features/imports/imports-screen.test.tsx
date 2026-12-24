@@ -14,9 +14,9 @@ import { cellIn } from "../../../test/table"
 import { ImportsScreen } from "./imports-screen"
 
 describe("the Imports screen", () => {
-  it("lists each Import with its time, file, Account, rows added and status", async () => {
-    // Given the user's one earlier Import: everyday-december.csv into Everyday, 42 rows, at
-    // 09:30 UTC on 10 Dec 2026, which is 20:30 in Sydney, where the suite runs
+  it("lists each Import with its time, file, Account, rows added, rows skipped and status", async () => {
+    // Given the user's one earlier Import: everyday-december.csv into Everyday, 42 rows added and 7
+    // skipped, at 09:30 UTC on 10 Dec 2026, which is 20:30 in Sydney, where the suite runs
     // When the screen opens
     renderWithProviders(<ImportsScreen />)
 
@@ -28,7 +28,7 @@ describe("the Imports screen", () => {
       within(header)
         .getAllByRole("columnheader")
         .map((cell) => cell.textContent)
-    ).toEqual(["When", "File", "Account", "Added", "Status"])
+    ).toEqual(["When", "File", "Account", "Added", "Skipped", "Status"])
     expect(
       within(row)
         .getAllByRole("cell")
@@ -38,6 +38,7 @@ describe("the Imports screen", () => {
       "everyday-december.csv",
       "Everyday",
       "42",
+      "7",
       "Imported",
     ])
   })

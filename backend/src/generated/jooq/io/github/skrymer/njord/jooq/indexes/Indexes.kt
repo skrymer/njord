@@ -19,5 +19,4 @@ import org.jooq.impl.Internal
 // -------------------------------------------------------------------------
 
 val IMPORT_ACCOUNT_ID: Index = Internal.createIndex(DSL.name("import_account_id"), Import.IMPORT, arrayOf(Import.IMPORT.ACCOUNT_ID), false)
-val IMPORTED_TRANSACTION_ACCOUNT_ID: Index = Internal.createIndex(DSL.name("imported_transaction_account_id"), ImportedTransaction.IMPORTED_TRANSACTION, arrayOf(ImportedTransaction.IMPORTED_TRANSACTION.ACCOUNT_ID), false)
 val IMPORTED_TRANSACTION_IMPORT_ID: Index = Internal.createIndex(DSL.name("imported_transaction_import_id"), ImportedTransaction.IMPORTED_TRANSACTION, arrayOf(ImportedTransaction.IMPORTED_TRANSACTION.IMPORT_ID), false)

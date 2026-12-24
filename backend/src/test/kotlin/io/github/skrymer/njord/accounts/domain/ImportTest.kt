@@ -28,6 +28,7 @@ class ImportTest {
         fileName = "statement.csv",
         account = Account(1, "Everyday", Institution.COMMBANK),
         added = 0,
+        skipped = 0,
         status = status,
         reason = reason,
     )

@@ -272,13 +272,20 @@ test("the user imports a CommBank file and sees it on the Imports screen", async
   await chooseAccount(page, dialog, "Everyday")
   await dialog.getByRole("button", { name: "Import" }).click()
 
-  // Then the dialog says how many rows it added, and once closed the Imports list it first
+  // Then the dialog says how many rows it added and skipped, and once closed the Imports list it
+  // first, with both counts
   await expect(dialog.getByRole("status", { name: "Imported" })).toContainText(
-    "statement.csv: 3 rows added to Everyday"
+    "statement.csv: 3 rows added to Everyday, 2 skipped"
   )
   await page.keyboard.press("Escape")
   const rows = page.getByRole("table", { name: "Imports" }).getByRole("row")
   await expect(rows.nth(1)).toContainText("statement.csv")
+  await expect(
+    rows.nth(1).getByRole("cell", { name: "3", exact: true })
+  ).toBeVisible()
+  await expect(
+    rows.nth(1).getByRole("cell", { name: "2", exact: true })
+  ).toBeVisible()
   await expect(rows.nth(2)).toContainText("everyday-december.csv")
 })
 

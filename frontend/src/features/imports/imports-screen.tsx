@@ -69,6 +69,7 @@ function ImportsTable({ imports }: { imports: Import[] }) {
           <TableHead>File</TableHead>
           <TableHead className="w-40">Account</TableHead>
           <TableHead className="w-20 text-right">Added</TableHead>
+          <TableHead className="w-20 text-right">Skipped</TableHead>
           <TableHead className="w-28">Status</TableHead>
         </TableRow>
       </TableHeader>
@@ -86,6 +87,9 @@ function ImportsTable({ imports }: { imports: Import[] }) {
             </TableCell>
             <TableCell className="text-right text-figure">
               {item.added}
+            </TableCell>
+            <TableCell className="text-right text-figure">
+              {item.skipped}
             </TableCell>
             <TableCell>
               <span className="flex items-center gap-2">

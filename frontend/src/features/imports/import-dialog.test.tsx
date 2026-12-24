@@ -54,10 +54,12 @@ describe("the import dialog", () => {
     // When the user imports it into Everyday
     const dialog = await importIntoEveryday(user, file)
 
-    // Then the dialog says the file was imported, and how many rows it added
+    // Then the dialog says the file was imported, and how many rows it added and skipped
     expect(
       await within(dialog).findByRole("status", { name: "Imported" })
-    ).toHaveTextContent("statement.csv: 3 rows added to Everyday")
+    ).toHaveTextContent(
+      "statement.csv: 3 rows added to Everyday, 2 skipped as already imported"
+    )
   })
 
   it("says a refused file was refused, why, and that nothing was added", async () => {
@@ -158,12 +160,18 @@ describe("the import dialog", () => {
     expect(browserSubmits).toBe(false)
   })
 
-  it("says 1 row, not 1 rows, when the backend adds one", async () => {
-    // Given a backend that adds one row from the file
+  it("says 1 row, not 1 rows, when the backend adds one, and 0 skipped when it skips none", async () => {
+    // Given a backend that adds one row from the file and skips none
     server.use(
       handleImportFile(() =>
         HttpResponse.json(
-          { ...firstImport, id: 2, fileName: "statement.csv", added: 1 },
+          {
+            ...firstImport,
+            id: 2,
+            fileName: "statement.csv",
+            added: 1,
+            skipped: 0,
+          },
           { status: 201 }
         )
       )
@@ -177,10 +185,12 @@ describe("the import dialog", () => {
       new File(["x"], "statement.csv", { type: "text/csv" })
     )
 
-    // Then the dialog says one row was added
+    // Then the dialog says one row was added, and none skipped
     expect(
       await within(dialog).findByRole("status", { name: "Imported" })
-    ).toHaveTextContent("statement.csv: 1 row added to Everyday")
+    ).toHaveTextContent(
+      "statement.csv: 1 row added to Everyday, 0 skipped as already imported"
+    )
   })
 
   it("shows the later failure's banner when an import fails after a Create account failed", async () => {

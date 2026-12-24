@@ -13,11 +13,12 @@ export const firstImport: Import = {
   fileName: "everyday-december.csv",
   account: everyday,
   added: 42,
+  skipped: 7,
   status: "IMPORTED",
 }
 
 /**
- * Any file sent as multipart's `file` part into Everyday is imported, adding 3 rows. As the backend
+ * Any file sent as multipart's `file` part into Everyday is imported, adding 3 rows and skipping 2. As the backend
  * does, it refuses a request without a file or with an Account id that isn't a number (400), and
  * refuses one for an Account it doesn't know (404), in the backend's words.
  */
@@ -38,6 +39,7 @@ async function importOf(request: Request, accountId: string, id: number) {
     importedAt: "2026-12-16T01:00:00Z",
     fileName: file.name,
     added: 3,
+    skipped: 2,
   } satisfies Import
 }
 
@@ -76,6 +78,7 @@ export const refusedImport: Import = {
   importedAt: "2026-12-12T08:00:00Z",
   fileName: "other-bank.csv",
   added: 0,
+  skipped: 0,
   status: "REFUSED",
   reason: otherBankReason,
 }
@@ -88,6 +91,7 @@ export function importsThatRefuse() {
   return importsThatGrow((imported) => ({
     ...imported,
     added: 0,
+    skipped: 0,
     status: "REFUSED",
     reason: otherBankReason,
   }))

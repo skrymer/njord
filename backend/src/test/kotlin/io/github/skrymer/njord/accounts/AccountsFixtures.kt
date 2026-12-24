@@ -2,6 +2,7 @@ package io.github.skrymer.njord.accounts
 
 import io.github.skrymer.njord.accounts.domain.Account
 import io.github.skrymer.njord.accounts.domain.AccountName
+import io.github.skrymer.njord.accounts.domain.Additions
 import io.github.skrymer.njord.accounts.domain.Cents
 import io.github.skrymer.njord.accounts.domain.Import
 import io.github.skrymer.njord.accounts.domain.ImportFile
@@ -33,7 +34,7 @@ fun ImportRepository.storeImport(account: Account, vararg transactions: Imported
         account,
         ImportFile("made-up.csv", byteArrayOf()),
         Instant.parse("2026-12-10T09:30:00Z"),
-        Reading.Read(transactions.toList()),
+        Additions.of(account.id, Reading.Read(transactions.toList()), held = fingerprints(account.id)),
     )
 
 /** An Imported transaction as an Institution reports it, with a balance no test reads unless it names one. */

@@ -17,6 +17,7 @@ export type Import = {
     id: number;
     importedAt: string;
     reason?: string | null;
+    skipped: number;
     status: 'IMPORTED' | 'REFUSED';
 };
 
