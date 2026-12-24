@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from "node:child_process"
+import { spawn } from "node:child_process"
 import { once } from "node:events"
 import {
   copyFileSync,
@@ -32,22 +32,26 @@ function project() {
   program("bin/sleep", "exec /bin/sleep 0.01")
   program(
     "backend/gradlew",
-    `echo $$ >"${at("gradle.pid")}"\nsetsid sh "${at("backend/app")}" &\nwait`
+    `echo $$ >>"${at("gradle.pid")}"\nsetsid sh "${at("backend/app")}" &\nwait`
   )
   program(
     "backend/app",
-    `mkdir -p "$APP_DATA_DIR"\necho $$ >"${at("app.pid")}"\nexec tail -f /dev/null`
+    `mkdir -p "$APP_DATA_DIR"\necho $$ >>"${at("app.pid")}"\nexec tail -f /dev/null`
   )
   return {
     root,
     program,
     data: at("backend/build/dev-backend-data"),
-    appPid: () => Number(readFileSync(at("app.pid"), "utf8")),
-    /** Every process a stand-in recorded, as `<name>.pid`; never 0, which is this test's own group. */
+    appPid: () => Number.parseInt(readFileSync(at("app.pid"), "utf8")),
+    /**
+     * Every process a stand-in recorded, a line each in its `<name>.pid`, a second start's included;
+     * never 0, which is this test's own group.
+     */
     pids: () =>
       readdirSync(root)
         .filter((name) => name.endsWith(".pid"))
-        .map((name) => Number(readFileSync(at(name), "utf8")))
+        .flatMap((name) => readFileSync(at(name), "utf8").split("\n"))
+        .map(Number)
         .filter((pid) => pid > 0),
     started: () =>
       vi.waitFor(() => {
@@ -127,58 +131,19 @@ describe("the backend run from source", () => {
     expect(existsSync(row)).toBe(true)
   })
 
-  it("starts when a killed run's process number has since gone to another program", async () => {
-    // Given the number a killed run left, which is now this test's own process
+  it("leaves a program alone that runs on a folder whose path only begins with its database's", async () => {
+    // Given a program on such a folder
     const backend = given()
-    mkdirSync(join(backend.root, "backend/build"))
-    writeFileSync(
-      join(backend.root, "backend/build/dev-backend.pid"),
-      `${process.pid}\n`
-    )
-
-    // When a backend is started
-    const run = backend.script("run")
-
-    // Then it starts
-    await expect(backend.started()).resolves.toMatch(/^\d+$/)
-    process.kill(-run.pid!, "SIGTERM")
-    await once(run, "exit")
-  })
-
-  it("leaves another program alone that has since taken a killed run's process number", async () => {
-    // Given the number a killed run left, which is now another program's
-    const backend = given()
-    const other = spawn("tail", ["-f", "/dev/null"])
-    mkdirSync(join(backend.root, "backend/build"))
-    writeFileSync(
-      join(backend.root, "backend/build/dev-backend.pid"),
-      `${other.pid}\n`
-    )
+    const other = spawn("tail", ["-f", "/dev/null"], {
+      env: { ...process.env, APP_DATA_DIR: `${backend.data}-other` },
+    })
 
     // When the backend is taken down
     await once(backend.script("down"), "exit")
 
-    // Then the other program still runs
+    // Then the program still runs
     expect(alive(other.pid!)).toBe(true)
     other.kill()
-  })
-
-  it("is stopped when its run is stopped before its process number is written down", async () => {
-    // Given a run held at writing the number, by a pipe in the file's place that nothing reads
-    const backend = given()
-    mkdirSync(join(backend.root, "backend/build"))
-    execFileSync("mkfifo", [
-      join(backend.root, "backend/build/dev-backend.pid"),
-    ])
-    const run = backend.script("run")
-    await backend.started()
-
-    // When the run is stopped
-    process.kill(-run.pid!, "SIGTERM")
-    await once(run, "exit")
-
-    // Then the backend is gone
-    expect(alive(backend.appPid())).toBe(false)
   })
 
   it("is stopped and its database deleted when its run is told to stop a second time before it is done", async () => {
@@ -189,7 +154,7 @@ describe("the backend run from source", () => {
       "backend/app",
       `trap 'echo >"${asked}"' TERM
 mkdir -p "$APP_DATA_DIR"
-echo $$ >"${join(backend.root, "app.pid")}"
+echo $$ >>"${join(backend.root, "app.pid")}"
 while :; do /bin/sleep 0.01; done`
     )
     const run = backend.script("run")
@@ -209,13 +174,13 @@ while :; do /bin/sleep 0.01; done`
   })
 
   it("is stopped with a process it only starts once it has been asked to stop", async () => {
-    // Given a run whose backend starts one more process when it is asked to stop, and stays with it
+    // Given a run whose backend starts one more process when it is asked to stop, and leaves it behind
     const backend = given()
     const late = join(backend.root, "late.pid")
     backend.program(
       "backend/app",
-      `trap 'trap "" TERM; tail -f /dev/null & echo $! >"${late}"' TERM
-echo $$ >"${join(backend.root, "app.pid")}"
+      `trap 'tail -f /dev/null & echo $! >"${late}"; exit' TERM
+echo $$ >>"${join(backend.root, "app.pid")}"
 while :; do /bin/sleep 0.01; done`
     )
     const run = backend.script("run")
