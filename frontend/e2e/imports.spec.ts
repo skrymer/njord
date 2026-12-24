@@ -387,7 +387,7 @@ const earlierImports = Array.from({ length: 40 }, (_, index) => ({
   fileName: `earlier-${index}.csv`,
 }))
 
-/** That [page] is longer than its window, so its scrollbar shows. */
+/** That [page] is longer than its window. */
 const expectToScroll = (page: Page) =>
   expect
     .poll(() =>

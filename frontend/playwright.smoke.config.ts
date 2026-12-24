@@ -1,14 +1,8 @@
-import { defineConfig, devices } from "@playwright/test"
+import { defineConfig } from "@playwright/test"
+import { CHROMIUM } from "./playwright.config"
 
 // Keys each run's rows, so they are its own on any database. The workers inherit it.
 process.env.SMOKE_RUN ??= String(Date.now())
-
-// Playwright hides a headless Chromium's scrollbars, which would make a page that scrolls wider here
-// than in a user's browser.
-const CHROMIUM = {
-  ...devices["Desktop Chrome"],
-  launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] },
-}
 
 // The real-stack smokes: the app in a browser against the backend run from source under the dev
 // profile, on an empty database that is deleted after the run. Nothing is mocked.

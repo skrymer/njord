@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test"
 
 // Playwright hides a headless Chromium's scrollbars, which would make a page that scrolls wider here
 // than in a user's browser.
-const CHROMIUM = {
+export const CHROMIUM = {
   ...devices["Desktop Chrome"],
   launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] },
 }
