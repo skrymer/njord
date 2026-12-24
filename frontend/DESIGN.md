@@ -11,8 +11,8 @@ that line up.
 - **Density:** compact. 32px controls, 8px radius on controls, tables with 36px rows, generous only
   around page headings.
 - **Signature:** money in a tabular figure, coloured by its direction, never shouted.
-- **Platform:** desktop only, in the Electron shell. Layouts target windows 1000px wide, as
-  the app opens, and up. A scrollbar takes 15px of that. Nothing is designed for phones.
+- **Platform:** desktop only, in the Electron shell. Layouts target windows 1024px wide and up.
+  A list's scrollbar takes some of that. Nothing is designed for phones.
 - **Live reference:** the design page renders every token and component below. `just up` opens
   it in the shell, and `just frontend` serves it at `http://localhost:5173/design`.
 
@@ -65,13 +65,13 @@ everywhere a number can sit above another.
   out is `money-out`; a transfer and a zero are `muted-foreground`. Currency is shown once per
   column header or card, not on every row, unless the column mixes currencies (holdings in USD
   or HKD): then each amount carries its code.
-- **Table:** 36px rows, taller only where a name wraps, hairline rules between rows, no zebra
+- **Table:** 36px rows, taller only where text wraps, hairline rules between rows, no zebra
   stripes, sticky header, amounts in the last column.
-- **Text that doesn't fit:** an Account, file or merchant name takes up to two lines; anything
-  longer ends in "…", with the full text on hover. Dates, amounts, counts and statuses stay on one
-  line and are never cut. Never cut a name to make room for another column: when the columns don't
-  fit, change the layout, not the widths. Check a table at 1000px with enough rows to scroll, so
-  the scrollbar is included. Ruled on #36, 2026-12-24.
+- **Text that doesn't fit:** an Account name, file name or transaction description takes up to two
+  lines; anything longer ends in "…", with the full text on hover. Dates, amounts, counts and
+  statuses stay on one line and are never cut. Never cut a name or description to make room for
+  another column: when the columns don't fit, change the layout, not the widths. Check a table at
+  1024px with enough rows to scroll, so the scrollbar is included. Ruled on #36, 2026-12-24.
 - **Stat card:** a caption, one `text-figure-lg` figure, and one muted comparison line
   ("+$240 vs last month").
 - **Chart:** the months of money in and out. A row of totals above it: the net as the
