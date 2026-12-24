@@ -1,13 +1,7 @@
 import { FileUpIcon, SearchIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   InputGroup,
   InputGroupAddon,
@@ -16,7 +10,7 @@ import {
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
-import { InOutChart, StatCard, TransactionsTable } from "./data-display"
+import { StatCard, TransactionsTable, YearChart } from "./data-display"
 import { AppSidebar } from "./navigation"
 import { stats, transactions } from "./sample-data"
 import { Frame, Section } from "./showcase"
@@ -55,15 +49,7 @@ function MonthScreen() {
             comparison="Your best month since July"
           />
         </div>
-        <Card>
-          <CardHeader>
-            <CardTitle>Money in and out</CardTitle>
-            <CardDescription>The last six months</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <InOutChart />
-          </CardContent>
-        </Card>
+        <YearChart />
         <Card className="gap-0 pb-0">
           <CardHeader className="flex items-center justify-between gap-4 pb-3">
             <CardTitle>Recent transactions</CardTitle>

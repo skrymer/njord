@@ -1,24 +1,15 @@
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
+import { useState } from "react"
 import { FileTextIcon, InboxIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  type ChartConfig,
-  ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/ui/chart"
 import {
   Empty,
   EmptyContent,
@@ -49,12 +40,13 @@ import {
 } from "@/components/ui/table"
 
 import { Amount, type Direction } from "@/components/amount"
+import { MonthsChart } from "@/features/money-in-out"
 import {
   type SampleTransaction,
   imports,
-  months,
   stats,
   transactions,
+  year,
 } from "./sample-data"
 import { Block, BlockGrid, Example, Frame, Section } from "./showcase"
 
@@ -125,38 +117,10 @@ export function TransactionsTable({ rows }: { rows: SampleTransaction[] }) {
   )
 }
 
-const chartConfig = {
-  in: { label: "Money in", color: "var(--money-in)" },
-  out: { label: "Money out", color: "var(--money-out)" },
-} satisfies ChartConfig
-
-/** Money in against money out per month, the two series in the money colours. */
-export function InOutChart() {
-  return (
-    <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full">
-      <BarChart data={months} barGap={2}>
-        <CartesianGrid vertical={false} />
-        <XAxis dataKey="month" tickLine={false} axisLine={false} />
-        <YAxis
-          tickLine={false}
-          axisLine={false}
-          width={48}
-          tickFormatter={(value: number) => `$${value / 1000}k`}
-        />
-        <ChartTooltip content={<ChartTooltipContent />} />
-        <ChartLegend content={<ChartLegendContent />} />
-        {Object.keys(chartConfig).map((series) => (
-          <Bar
-            key={series}
-            dataKey={series}
-            fill={`var(--color-${series})`}
-            radius={[3, 3, 0, 0]}
-            maxBarSize={18}
-          />
-        ))}
-      </BarChart>
-    </ChartContainer>
-  )
+/** The app's own chart over the sample year, with a selection of its own. */
+export function YearChart() {
+  const [selected, setSelected] = useState("2026-12")
+  return <MonthsChart {...year} selected={selected} onSelect={setSelected} />
 }
 
 function Cards() {
@@ -227,20 +191,7 @@ function Charts() {
       use="Trends over months. In and out always take the money colours."
       wide
     >
-      <Card>
-        <CardHeader>
-          <CardTitle>Money in and out</CardTitle>
-          <CardDescription>The last six months</CardDescription>
-          <CardAction>
-            <Button variant="ghost" size="sm">
-              Details
-            </Button>
-          </CardAction>
-        </CardHeader>
-        <CardContent>
-          <InOutChart />
-        </CardContent>
-      </Card>
+      <YearChart />
     </Block>
   )
 }

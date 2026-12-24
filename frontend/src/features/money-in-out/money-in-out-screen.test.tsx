@@ -1,6 +1,6 @@
 import "../../../test/node-uploads"
 
-import { act, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { format } from "date-fns"
 
@@ -14,6 +14,36 @@ import { server } from "../../../test/mocks/node"
 import { backendUnavailable, problem } from "../../../test/mocks/responses"
 import { renderWithProviders } from "../../../test/render"
 import { MoneyInOutScreen } from "./money-in-out-screen"
+
+/** A backend that never answers for the transactions of [months], as `yyyy-MM`. */
+function neverAnswering(...months: string[]) {
+  return handleMonthTransactions(({ request }) =>
+    months.includes(new URL(request.url).searchParams.get("month") ?? "")
+      ? new Promise<undefined>(() => {})
+      : undefined
+  )
+}
+
+/** The screen on December, its rows listed. */
+async function openOnDecember() {
+  renderWithProviders(<MoneyInOutScreen />)
+  await screen.findByRole("cell", { name: "Rent" })
+}
+
+/** Picks [month] in the month list by keyboard. By hand: user-event hangs once the clock stops. */
+function pick(month: string) {
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Month" }), {
+    key: "ArrowDown",
+  })
+  fireEvent.keyDown(screen.getByRole("option", { name: month }), {
+    key: "Enter",
+  })
+}
+
+/** Stops the clock, so a test moves it on by hand. */
+function stopClock() {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] })
+}
 
 describe("the Money in & out screen", () => {
   beforeEach(() => {
@@ -95,6 +125,27 @@ describe("the Money in & out screen", () => {
     expect(
       within(figures).getByRole("group", { name: "Net" })
     ).toHaveTextContent("+4,446.55")
+  })
+
+  it("shows the 12 months' Net, Money in and Money out together, whichever month is chosen", async () => {
+    // Given December has 5,020.00 in and 573.45 out, and November 80.00 out
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+
+    // When the user chooses November
+    await user.click(await screen.findByRole("combobox", { name: "Month" }))
+    await user.click(screen.getByRole("option", { name: "November 2026" }))
+
+    // Then the 12 months' totals still count both months
+    const year = within(screen.getByRole("region", { name: "Last 12 months" }))
+    const shown = ["Net", "Money in", "Money out"].map(
+      (name) => year.queryByRole("group", { name })?.textContent
+    )
+    expect(shown).toEqual([
+      expect.stringContaining("+4,366.55"),
+      expect.stringContaining("+5,020.00"),
+      expect.stringContaining("−653.45"),
+    ])
   })
 
   it("offers the 12 months ending with the current one, and shows the one chosen", async () => {
@@ -213,6 +264,150 @@ describe("the Money in & out screen", () => {
     expect(within(table).queryByRole("status")).not.toBeInTheDocument()
   })
 
+  it("keeps the table's rows while another month's load, for just under 0.3 seconds", async () => {
+    // Given December's rows on screen, and a backend that never answers for November
+    server.use(neverAnswering("2026-11"))
+    await openOnDecember()
+
+    // When the user picks November, and 299 ms pass
+    stopClock()
+    pick("November 2026")
+    act(() => vi.advanceTimersByTime(299))
+
+    // Then November's figures show, over the rows that were there, with no placeholder
+    expect(screen.getByRole("region", { name: "November 2026" })).toBeVisible()
+    expect(screen.getByRole("cell", { name: "Rent" })).toBeVisible()
+    expect(screen.queryByRole("status")).not.toBeInTheDocument()
+  })
+
+  it("marks the table busy while the last month's rows stand in for the chosen month's", async () => {
+    // Given December's rows on screen, and a backend that never answers for November
+    server.use(neverAnswering("2026-11"))
+    await openOnDecember()
+
+    // When the user picks November
+    stopClock()
+    pick("November 2026")
+
+    // Then November's table is busy, so a screen reader doesn't read December's rows as its own
+    expect(
+      screen.getByRole("table", { name: "November 2026's transactions" })
+    ).toHaveAttribute("aria-busy", "true")
+  })
+
+  it("says another month's rows are loading once they take 0.3 seconds, rather than showing the last month's", async () => {
+    // Given December's rows on screen, and a backend that never answers for November
+    server.use(neverAnswering("2026-11"))
+    await openOnDecember()
+
+    // When the user picks November, and 300 ms pass
+    stopClock()
+    pick("November 2026")
+    act(() => vi.advanceTimersByTime(300))
+
+    // Then the table says November's are loading, and December's rows are gone
+    expect(
+      screen.getByRole("status", {
+        name: "Loading November 2026's transactions",
+      })
+    ).toBeVisible()
+    expect(screen.queryByRole("cell", { name: "Rent" })).not.toBeInTheDocument()
+  })
+
+  it("marks the table busy no longer once the chosen month's own rows are listed", async () => {
+    // Given December's rows on screen
+    await openOnDecember()
+
+    // When the user picks November, and its rows come
+    pick("November 2026")
+    await screen.findByRole("cell", { name: "Fuel" })
+
+    // Then its table is no longer busy, so a screen reader reads them
+    expect(
+      screen.getByRole("table", { name: "November 2026's transactions" })
+    ).toHaveAttribute("aria-busy", "false")
+  })
+
+  it("keeps the same rows in place at a second change of month, long after the first", async () => {
+    // Given November picked and its rows listed more than 0.3 seconds ago, and a backend that never answers for October
+    server.use(neverAnswering("2026-10"))
+    await openOnDecember()
+    pick("November 2026")
+    const fuel = await screen.findByRole("cell", { name: "Fuel" })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)))
+
+    // When the user picks October
+    pick("October 2026")
+
+    // Then November's rows are the ones that were there, never taken away
+    expect(fuel).toBeVisible()
+    expect(screen.queryByRole("status")).not.toBeInTheDocument()
+  })
+
+  it("keeps the rows for a month picked just as they have been on screen for 0.3 seconds", async () => {
+    // Given December's rows just back on screen from November's, October in the open month list, and a backend that never answers for it
+    server.use(neverAnswering("2026-10"))
+    await openOnDecember()
+    pick("November 2026")
+    await screen.findByRole("cell", { name: "Fuel" })
+    stopClock()
+    pick("December 2026")
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Month" }), {
+      key: "ArrowDown",
+    })
+    const october = screen.getByRole("option", { name: "October 2026" })
+
+    // When the user picks October as 300 ms are up, before the screen draws again
+    act(() => {
+      vi.advanceTimersByTime(300)
+      fireEvent.keyDown(october, { key: "Enter" })
+    })
+
+    // Then October's figures show over December's rows, with no placeholder
+    expect(screen.getByRole("region", { name: "October 2026" })).toBeVisible()
+    expect(screen.getByRole("cell", { name: "Rent" })).toBeVisible()
+    expect(screen.queryByRole("status")).not.toBeInTheDocument()
+  })
+
+  it("gives each month picked its own 0.3 seconds before its rows say they are loading", async () => {
+    // Given December's rows on screen, and November picked 200 ms ago, which never answers, nor does October
+    server.use(neverAnswering("2026-11", "2026-10"))
+    await openOnDecember()
+    stopClock()
+    pick("November 2026")
+    act(() => vi.advanceTimersByTime(200))
+
+    // When the user goes on to October, and 299 ms pass
+    pick("October 2026")
+    act(() => vi.advanceTimersByTime(299))
+
+    // Then December's rows are still there, with no placeholder
+    expect(screen.getByRole("cell", { name: "Rent" })).toBeVisible()
+    expect(screen.queryByRole("status")).not.toBeInTheDocument()
+  })
+
+  it("says a month's rows are loading as soon as the user leaves an empty month, rather than showing it empty", async () => {
+    // Given October 2026, which has no transactions, on screen, and a backend that never answers for November
+    server.use(neverAnswering("2026-11"))
+    await openOnDecember()
+    pick("October 2026")
+    await screen.findByText("No transactions this month")
+
+    // When the user picks November
+    stopClock()
+    pick("November 2026")
+
+    // Then the table says November's are loading, not that there are none
+    expect(
+      screen.queryByText("No transactions this month")
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole("status", {
+        name: "Loading November 2026's transactions",
+      })
+    ).toBeVisible()
+  })
+
   it("says a month has no transactions, rather than listing nothing", async () => {
     // Given October 2026 has no transactions
     const user = userEvent.setup()
@@ -304,6 +499,68 @@ describe("the Money in & out screen", () => {
     expect(await screen.findByRole("cell", { name: "Rent" })).toBeVisible()
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
     expect(screen.getByRole("region", { name: "December 2026" })).toBeVisible()
+  })
+
+  it("says a month's rows are loading on a retry after they failed, rather than showing an earlier month's", async () => {
+    // Given December's rows were on screen, then November's transactions fail, and don't answer again
+    let failed = false
+    server.use(
+      handleMonthTransactions(({ request }) => {
+        if (new URL(request.url).searchParams.get("month") !== "2026-11")
+          return undefined
+        if (failed) return new Promise<undefined>(() => {})
+        failed = true
+        return backendUnavailable()
+      })
+    )
+    await openOnDecember()
+    pick("November 2026")
+    const alert = await screen.findByRole("alert", {
+      name: "November 2026's transactions couldn't load",
+    })
+
+    // When the user retries
+    stopClock()
+    fireEvent.click(within(alert).getByRole("button", { name: "Retry" }))
+    act(() => vi.advanceTimersByTime(1))
+
+    // Then the table says November's are loading, and December's rows stay gone
+    expect(screen.queryByRole("cell", { name: "Rent" })).not.toBeInTheDocument()
+    expect(
+      screen.getByRole("status", {
+        name: "Loading November 2026's transactions",
+      })
+    ).toBeVisible()
+  })
+
+  it("says a month's rows are loading as soon as the user leaves a month that failed to load", async () => {
+    // Given December's rows were on screen, then November's transactions fail, and a backend that never answers for October
+    server.use(
+      neverAnswering("2026-10"),
+      handleMonthTransactions(({ request }) =>
+        new URL(request.url).searchParams.get("month") === "2026-11"
+          ? backendUnavailable()
+          : undefined
+      )
+    )
+    await openOnDecember()
+    pick("November 2026")
+    await screen.findByRole("alert", {
+      name: "November 2026's transactions couldn't load",
+    })
+
+    // When the user picks October
+    stopClock()
+    pick("October 2026")
+
+    // Then the table says October's are loading, with neither December's rows nor November's failure
+    expect(
+      screen.getByRole("status", {
+        name: "Loading October 2026's transactions",
+      })
+    ).toBeVisible()
+    expect(screen.queryByRole("cell", { name: "Rent" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
 
   it("keeps a month's rows on screen, under the error, when reading them again fails", async () => {

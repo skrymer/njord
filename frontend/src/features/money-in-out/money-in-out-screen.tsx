@@ -7,13 +7,15 @@ import {
 import { format, parseISO } from "date-fns"
 import { InboxIcon } from "lucide-react"
 
-import type { MonthInOutResponse } from "@/api/generated"
+import type {
+  MonthInOutResponse,
+  MonthTransactionResponse,
+} from "@/api/generated"
 import {
   moneyInOutOptions,
   monthTransactionsOptions,
   monthTransactionsQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen"
-import { Amount } from "@/components/amount"
 import { LoadError } from "@/components/load-error"
 import { SkeletonRows } from "@/components/skeleton-rows"
 import {
@@ -50,8 +52,9 @@ import { ImportDialog } from "@/features/imports"
 
 import { MonthsChart } from "./months-chart"
 import { monthName } from "./months"
+import { SignedAmount } from "./signed-amount"
 
-/** The screen's shape while its months load: the cards, the chart and the table's rows. */
+/** The screen's shape while its months load: the chart, the cards and the table's rows. */
 function MonthsLoading() {
   return (
     <div
@@ -59,6 +62,18 @@ function MonthsLoading() {
       aria-label="Loading Money in & out"
       className="flex flex-col gap-6"
     >
+      <Card>
+        <CardHeader>
+          <Skeleton className="h-5.5 w-32" />
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <Skeleton className="h-8 w-116 max-w-full" />
+            <Skeleton className="h-4.5 w-63" />
+          </div>
+        </CardHeader>
+        <CardContent>
+          <Skeleton className="h-80 w-full" />
+        </CardContent>
+      </Card>
       <div className="grid gap-4 lg:grid-cols-3">
         {["in", "out", "net"].map((card) => (
           <Card key={card} size="sm">
@@ -69,28 +84,12 @@ function MonthsLoading() {
           </Card>
         ))}
       </div>
-      <Card>
-        <CardContent>
-          <Skeleton className="h-56 w-full" />
-        </CardContent>
-      </Card>
       <Card size="sm">
         <CardContent className="flex flex-col gap-2">
           <SkeletonRows />
         </CardContent>
       </Card>
     </div>
-  )
-}
-
-/** A signed amount as its size and direction: below zero is out. */
-function SignedAmount({ cents, large }: { cents: number; large?: boolean }) {
-  return (
-    <Amount
-      cents={Math.abs(cents)}
-      direction={cents < 0 ? "out" : "in"}
-      large={large}
-    />
   )
 }
 
@@ -148,6 +147,29 @@ function MonthSelect({
   )
 }
 
+/** How long the last month's rows may stand in for another month's, in milliseconds. */
+const STAND_IN_LIMIT = 300
+
+/**
+ * The rows on screen when a month started loading, to stay in its table until its own [rows] come,
+ * so it doesn't flicker. None after an empty month or a failed one, nor once they have stood in for
+ * [STAND_IN_LIMIT].
+ */
+function useStandInRows(
+  month: string,
+  rows: MonthTransactionResponse[] | undefined,
+  isPending: boolean
+) {
+  const [shown, setShown] = useState(rows)
+  if (!isPending && rows !== shown) setShown(rows)
+  useEffect(() => {
+    if (!isPending) return
+    const timer = setTimeout(() => setShown(undefined), STAND_IN_LIMIT)
+    return () => clearTimeout(timer)
+  }, [month, isPending])
+  return isPending && shown?.length ? shown : undefined
+}
+
 /**
  * The month's transactions across all Accounts, in the backend's order: newest first.
  * While the screen's own error shows, its failure shows there: one banner per screen.
@@ -159,13 +181,12 @@ function MonthTransactions({
   month: string
   screenFailed: boolean
 }) {
-  const {
-    data: transactions = [],
-    isPending,
-    isError,
-    error,
-    refetch,
-  } = useQuery(monthTransactionsOptions({ query: { month } }))
+  const { data, isPending, isError, error, refetch } = useQuery(
+    monthTransactionsOptions({ query: { month } })
+  )
+  const standIn = useStandInRows(month, data, isPending)
+  const isLoading = isPending && !standIn
+  const transactions = data ?? standIn ?? []
   return (
     <>
       {/* Above the rows, which stay: they are what the cards' figures add up. */}
@@ -178,7 +199,11 @@ function MonthTransactions({
       )}
       {/* A scroll container round the table would hold its sticky header: the page scrolls. */}
       <Card className="gap-0 overflow-clip py-0 [&_[data-slot=table-container]]:overflow-visible">
-        <Table aria-label={`${monthName(month)}'s transactions`}>
+        {/* Busy while another month's rows stand in, so a screen reader doesn't read them as its own. */}
+        <Table
+          aria-label={`${monthName(month)}'s transactions`}
+          aria-busy={standIn !== undefined}
+        >
           <TableHeader className="sticky top-0 z-10 bg-card">
             <TableRow>
               <TableHead className="w-20">Date</TableHead>
@@ -188,7 +213,7 @@ function MonthTransactions({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {isPending && (
+            {isLoading && (
               <TableRow>
                 <TableCell colSpan={4}>
                   <div
@@ -201,7 +226,7 @@ function MonthTransactions({
                 </TableCell>
               </TableRow>
             )}
-            {!isPending && !isError && transactions.length === 0 && (
+            {!isLoading && !isError && transactions.length === 0 && (
               <TableRow>
                 {/* No Import CSV here: the screen's header has the view's one. */}
                 <TableCell colSpan={4}>
@@ -277,7 +302,8 @@ export function MoneyInOutScreen() {
   // And under the error when they fail: a failed query hands back no data, placeholder or not.
   const [lastLoaded, setLastLoaded] = useState(data)
   if (data && data !== lastLoaded) setLastLoaded(data)
-  const months = data ?? lastLoaded ?? []
+  const summary = data ?? lastLoaded
+  const months = summary?.months ?? []
   const [chosen, setChosen] = useState<string>()
   // The current month until the user picks another.
   const selected = months.find((m) => m.month === chosen) ?? months.at(-1)
@@ -313,10 +339,11 @@ export function MoneyInOutScreen() {
           }}
         />
       )}
-      {selected && (
+      {summary && selected && (
         <>
           <MonthsChart
             months={months}
+            totals={summary.totals}
             selected={selected.month}
             onSelect={setChosen}
           />

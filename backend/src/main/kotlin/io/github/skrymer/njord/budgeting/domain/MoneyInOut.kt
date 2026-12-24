@@ -14,6 +14,23 @@ data class MonthInOut(val month: YearMonth, val moneyIn: Cents, val moneyOut: Ce
     val net: Cents get() = Cents(moneyIn.value + moneyOut.value)
 }
 
+/** Several months' Money in and Money out together. */
+data class TotalInOut(val moneyIn: Cents, val moneyOut: Cents) {
+    val net: Cents get() = Cents(moneyIn.value + moneyOut.value)
+}
+
+/** Consecutive [months], oldest first, and what they come to. */
+data class MoneyInOutSummary(val months: List<MonthInOut>) {
+    init {
+        require(months.zipWithNext().all { (earlier, later) -> later.month == earlier.month.plusMonths(1) }) {
+            "The months follow each other, oldest first, not ${months.map { it.month }}"
+        }
+    }
+
+    val totals: TotalInOut
+        get() = TotalInOut(Cents(months.sumOf { it.moneyIn.value }), Cents(months.sumOf { it.moneyOut.value }))
+}
+
 /** Money in and Money out per month across all Accounts; a refund is money in. */
 object MoneyInOut {
     fun per(months: List<YearMonth>, transactions: List<ImportedTransaction>): List<MonthInOut> {

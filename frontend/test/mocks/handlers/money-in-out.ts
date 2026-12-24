@@ -1,8 +1,10 @@
 import { HttpResponse } from "msw"
 
 import type {
+  MoneyInOutResponse,
   MonthInOutResponse,
   MonthTransactionResponse,
+  TotalInOutResponse,
 } from "@/api/generated"
 import {
   handleMoneyInOut,
@@ -49,7 +51,7 @@ const transactionsByMonth: Record<string, MonthTransactionResponse[]> = {
 }
 
 /** The baseline's totals for the months it has transactions in; every other month is zero. */
-const totalsByMonth: Record<string, Omit<MonthInOutResponse, "month">> = {
+const totalsByMonth: Record<string, TotalInOutResponse> = {
   "2026-12": {
     moneyInCents: 502_000,
     moneyOutCents: -57_345,
@@ -68,13 +70,27 @@ function monthsEndingWith(today: string): string[] {
   )
 }
 
+/** The [months] with their totals, as the backend answers the summary. */
+export function summaryOf(months: MonthInOutResponse[]): MoneyInOutResponse {
+  const sum = (figure: keyof TotalInOutResponse) =>
+    months.reduce((total, month) => total + month[figure], 0)
+  return {
+    months,
+    totals: {
+      moneyInCents: sum("moneyInCents"),
+      moneyOutCents: sum("moneyOutCents"),
+      netCents: sum("netCents"),
+    },
+  }
+}
+
 /**
  * The summary of the 12 months ending with the client's `today`, from [totals], and a month's
  * transactions, from [transactions]. As the backend does, a request without its `today` or
  * `month` is refused (400), in its words.
  */
 function moneyInOutOf(
-  totals: () => Record<string, Omit<MonthInOutResponse, "month">>,
+  totals: () => Record<string, TotalInOutResponse>,
   transactions: () => Record<string, MonthTransactionResponse[]>
 ) {
   return [
@@ -82,10 +98,12 @@ function moneyInOutOf(
       const today = new URL(request.url).searchParams.get("today")
       if (!today) return problem(400, "today is required, as yyyy-MM-dd")
       return HttpResponse.json(
-        monthsEndingWith(today).map((month): MonthInOutResponse => ({
-          month,
-          ...(totals()[month] ?? zero),
-        }))
+        summaryOf(
+          monthsEndingWith(today).map((month) => ({
+            month,
+            ...(totals()[month] ?? zero),
+          }))
+        )
       )
     }),
     handleMonthTransactions(({ request }) => {

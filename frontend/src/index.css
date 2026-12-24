@@ -26,6 +26,7 @@
   --font-sans: "Geist Variable", system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
   --color-money-in: var(--money-in);
+  --drop-shadow-glow: 0 0 6px var(--primary);
   --color-money-out: var(--money-out);
   --color-warning: var(--warning);
   --color-success: var(--success);
@@ -181,6 +182,7 @@
   --text-figure: 14px;
   --text-figure--line-height: 20px;
   --text-figure--font-weight: 500;
+  --font-weight-strong: 600;
 }
 
 /* shadcn's components size text with text-xs and text-sm: they follow the caption and body steps. */

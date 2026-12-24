@@ -74,6 +74,33 @@ class MoneyInOutTest {
     }
 
     @Test
+    fun `several months' totals are the sums of their Money in and Money out, and the Net of those`() {
+        // Given a November that spent more than it earned, and a December that didn't
+        val november = MonthInOut(YearMonth.of(2026, 11), moneyIn = Cents(448_000), moneyOut = Cents(-589_000))
+        val december = MonthInOut(YearMonth.of(2026, 12), moneyIn = Cents(614_000), moneyOut = Cents(-461_050))
+
+        // When the two are totalled
+        val totals = MoneyInOutSummary(listOf(november, december)).totals
+
+        // Then 10,620.00 came in and 10,500.50 went out, which leaves 119.50
+        assertEquals(
+            listOf(Cents(1_062_000), Cents(-1_050_050), Cents(11_950)),
+            listOf(totals.moneyIn, totals.moneyOut, totals.net),
+        )
+    }
+
+    @Test
+    fun `a summary's months follow each other, oldest first`() {
+        // Given a December, and the November before it
+        val november = MonthInOut(YearMonth.of(2026, 11), moneyIn = Cents(448_000), moneyOut = Cents(-589_000))
+        val december = MonthInOut(YearMonth.of(2026, 12), moneyIn = Cents(614_000), moneyOut = Cents(-461_050))
+
+        // When a summary is made of them newest first
+        // Then it is refused
+        assertFailsWith<IllegalArgumentException> { MoneyInOutSummary(listOf(december, november)) }
+    }
+
+    @Test
     fun `a month's Money in is never below zero`() {
         // Given a December whose Money in would be one cent below zero
         val december = YearMonth.of(2026, 12)

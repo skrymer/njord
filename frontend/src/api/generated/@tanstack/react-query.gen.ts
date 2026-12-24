@@ -4,7 +4,7 @@ import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanst
 
 import { client } from '../client.gen';
 import { createAccount, importFile, listAccounts, listImports, moneyInOut, monthTransactions, type Options } from '../sdk.gen';
-import type { CreateAccountData, CreateAccountResponse, ImportFileData, ImportFileResponse, ListAccountsData, ListAccountsResponse, ListImportsData, ListImportsResponse, MoneyInOutData, MoneyInOutResponse, MonthTransactionsData, MonthTransactionsResponse } from '../types.gen';
+import type { CreateAccountData, CreateAccountResponse, ImportFileData, ImportFileResponse, ListAccountsData, ListAccountsResponse, ListImportsData, ListImportsResponse, MoneyInOutData, MoneyInOutResponse2, MonthTransactionsData, MonthTransactionsResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -99,7 +99,7 @@ export const listImportsOptions = (options?: Options<ListImportsData>) => queryO
 
 export const moneyInOutQueryKey = (options: Options<MoneyInOutData>) => createQueryKey('moneyInOut', options);
 
-export const moneyInOutOptions = (options: Options<MoneyInOutData>) => queryOptions<MoneyInOutResponse, DefaultError, MoneyInOutResponse, ReturnType<typeof moneyInOutQueryKey>>({
+export const moneyInOutOptions = (options: Options<MoneyInOutData>) => queryOptions<MoneyInOutResponse2, DefaultError, MoneyInOutResponse2, ReturnType<typeof moneyInOutQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
         const { data } = await moneyInOut({
             ...options,

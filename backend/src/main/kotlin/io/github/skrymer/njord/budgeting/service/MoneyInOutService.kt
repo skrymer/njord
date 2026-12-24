@@ -3,7 +3,7 @@ package io.github.skrymer.njord.budgeting.service
 import io.github.skrymer.njord.accounts.service.ImportedTransactions
 import io.github.skrymer.njord.budgeting.domain.Category
 import io.github.skrymer.njord.budgeting.domain.MoneyInOut
-import io.github.skrymer.njord.budgeting.domain.MonthInOut
+import io.github.skrymer.njord.budgeting.domain.MoneyInOutSummary
 import io.github.skrymer.njord.budgeting.domain.MonthTransaction
 import io.github.skrymer.njord.budgeting.domain.Months
 import org.springframework.stereotype.Service
@@ -14,10 +14,10 @@ import java.time.YearMonth
 @Service
 class MoneyInOutService(private val transactions: ImportedTransactions) {
     /** The 12 months ending with the client's [today], oldest first. */
-    fun endingWith(today: LocalDate): List<MonthInOut> {
+    fun endingWith(today: LocalDate): MoneyInOutSummary {
         val months = Months.endingWith(today, Months.SHOWN)
         val dated = transactions.dated(months.first().atDay(1), months.last().atEndOfMonth())
-        return MoneyInOut.per(months, dated.map { it.transaction })
+        return MoneyInOutSummary(MoneyInOut.per(months, dated.map { it.transaction }))
     }
 
     /** Every Account's transactions in [month]; none has a Category but Uncategorised yet. */

@@ -66,6 +66,27 @@ class MoneyInOutControllerTest {
     }
 
     @Test
+    fun `the summary's totals are its 12 months' Money in, Money out and Net together`() {
+        // Given the totals of the 12 months ending with January 2027
+        val today = "2027-01-02"
+        val before = totals(today)
+
+        // When a salary, a December purchase and one from the month before the 12 are imported
+        imports.storeImport(
+            accounts.storeAccount(),
+            importedTransaction(LocalDate.of(2027, 1, 1), 100_000),
+            importedTransaction(LocalDate.of(2026, 12, 31), -32_000),
+            importedTransaction(LocalDate.of(2026, 1, 31), -7_000),
+        )
+        val after = totals(today)
+
+        // Then the salary and December's purchase count in them, and the older purchase doesn't
+        assertThat(after.mapValues { (figure, cents) -> cents - before.getValue(figure) }).isEqualTo(
+            mapOf("moneyInCents" to 100_000L, "moneyOutCents" to -32_000L, "netCents" to 68_000L),
+        )
+    }
+
+    @Test
     fun `a month's transactions each have their date, description, Account, amount and the Uncategorised Category`() {
         // Given an Account with a purchase in November 2026 and one in October
         val account = accounts.storeAccount()
@@ -260,12 +281,16 @@ class MoneyInOutControllerTest {
         assertThat(result).bodyJson().isLenientlyEqualTo("""{"detail":"month is required, as yyyy-MM"}""")
     }
 
-    private fun summary(today: String): List<Month> {
+    /** What the 12 months ending with [today] answer at [path]. */
+    private fun <T> read(today: String, path: String): T {
         val result = mvc.get().uri("/api/money-in-out?today={today}", today).with(localCaller()).exchange()
         assertThat(result).hasStatus(200)
-        val body = result.response.contentAsString
-        val months: List<Map<String, Any>> = JsonPath.read(body, "$")
-        return months.map {
+        assertThat(result).bodyJson().hasPath(path)
+        return JsonPath.read(result.response.contentAsString, path)
+    }
+
+    private fun summary(today: String): List<Month> =
+        read<List<Map<String, Any>>>(today, "$.months").map {
             Month(
                 it.getValue("month") as String,
                 (it.getValue("moneyInCents") as Number).toLong(),
@@ -273,7 +298,9 @@ class MoneyInOutControllerTest {
                 (it.getValue("netCents") as Number).toLong(),
             )
         }
-    }
+
+    private fun totals(today: String): Map<String, Long> =
+        read<Map<String, Number>>(today, "$.totals").mapValues { it.value.toLong() }
 
     private data class Month(val month: String, val moneyIn: Long, val moneyOut: Long, val net: Long) {
         operator fun minus(other: Month) =

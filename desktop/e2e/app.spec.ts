@@ -276,7 +276,7 @@ test("the styles the SPA's components inject apply in the built app: the design 
   await expect
     .poll(() =>
       chart.evaluate((element) =>
-        getComputedStyle(element).getPropertyValue("--color-in")
+        getComputedStyle(element).getPropertyValue("--color-moneyIn")
       )
     )
     .not.toBe("")

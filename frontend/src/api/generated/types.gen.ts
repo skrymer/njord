@@ -20,6 +20,11 @@ export type Import = {
     status: 'IMPORTED' | 'REFUSED';
 };
 
+export type MoneyInOutResponse = {
+    months: Array<MonthInOutResponse>;
+    totals: TotalInOutResponse;
+};
+
 export type MonthInOutResponse = {
     moneyInCents: number;
     moneyOutCents: number;
@@ -39,6 +44,12 @@ export type MonthTransactionResponse = {
 export type NewAccount = {
     institution: 'COMMBANK';
     name: string;
+};
+
+export type TotalInOutResponse = {
+    moneyInCents: number;
+    moneyOutCents: number;
+    netCents: number;
 };
 
 export type ListAccountsData = {
@@ -122,10 +133,10 @@ export type MoneyInOutResponses = {
     /**
      * OK
      */
-    200: Array<MonthInOutResponse>;
+    200: MoneyInOutResponse;
 };
 
-export type MoneyInOutResponse = MoneyInOutResponses[keyof MoneyInOutResponses];
+export type MoneyInOutResponse2 = MoneyInOutResponses[keyof MoneyInOutResponses];
 
 export type MonthTransactionsData = {
     body?: never;

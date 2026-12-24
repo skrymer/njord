@@ -104,3 +104,19 @@ test("the input group's focus cell shows the focus ring", async ({ page }) => {
   await expect.poll(async () => (await look(2)) === (await look(0))).toBe(true)
   expect(await look(0)).not.toBe(await look(1))
 })
+
+test("the design page shows the app's own chart, and a click on a month selects it there", async ({
+  page,
+}) => {
+  // Given the design page
+  await page.goto("/design")
+  const chart = page.getByRole("region", { name: "Last 12 months" }).first()
+
+  // When the user clicks a month of its chart
+  await chart.getByRole("radio", { name: "March 2026" }).click()
+
+  // Then that month is the selected one
+  await expect(
+    chart.getByRole("radio", { checked: true })
+  ).toHaveAccessibleName("March 2026")
+})
