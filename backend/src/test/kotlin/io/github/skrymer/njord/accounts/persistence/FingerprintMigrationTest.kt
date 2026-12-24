@@ -37,9 +37,25 @@ class FingerprintMigrationTest {
 
             // Then the first Import keeps both coffees, and the second only the salary
             assertThat(dsl.rows("SELECT import_id, description, occurrence FROM imported_transaction ORDER BY id"))
-                .containsExactly("1, Coffee, 1", "1, Coffee, 2", "2, Salary, 1")
+                .containsExactly("1, Coffee, 2", "1, Coffee, 1", "2, Salary, 1")
             assertThat(dsl.rows("SELECT id, added, skipped FROM import ORDER BY id"))
                 .containsExactly("1, 2, 0", "2, 1, 2")
+        }
+
+    @Test
+    fun `a later purchase identical to an earlier Import's is kept, as a file lists its newest row first`() =
+        onDatabaseBeforeFingerprints { dsl, migrate ->
+            // Given a coffee in one Import, and a newer Import with a later identical coffee above it
+            dsl.storeAccount("Everyday")
+            dsl.importRows(1, "('2026-12-01', 'Coffee', -450, 9550)")
+            dsl.importRows(1, "('2026-12-01', 'Coffee', -450, 7100)", "('2026-12-01', 'Coffee', -450, 9550)")
+
+            // When the database is migrated
+            migrate()
+
+            // Then the second Import keeps the later coffee, with its own balance
+            assertThat(dsl.rows("SELECT import_id, balance, occurrence FROM imported_transaction ORDER BY id"))
+                .containsExactly("1, 9550, 1", "2, 7100, 2")
         }
 
     @Test

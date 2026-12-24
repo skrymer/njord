@@ -15,8 +15,8 @@ class AdditionsTest {
         // When it is imported into an Account that holds nothing
         val additions = Additions.of(EVERYDAY, reading, held = emptySet())
 
-        // Then every row is added, the second identical one as the second occurrence
-        assertEquals(listOf(1, 2, 1), additions.transactions.map { it.fingerprint.occurrence })
+        // Then every row is added in the file's order, the upper and so later coffee as the second occurrence
+        assertEquals(listOf(2, 1, 1), additions.transactions.map { it.fingerprint.occurrence })
         assertEquals(reading.transactions, additions.transactions.map { it.transaction })
         assertEquals(0, additions.skipped)
     }
@@ -30,9 +30,22 @@ class AdditionsTest {
         // When the file is imported into it
         val additions = Additions.of(EVERYDAY, reading, held.transactions.map { it.fingerprint }.toSet())
 
-        // Then the first is skipped, whatever its balance, and the second is added
-        assertEquals(listOf(coffee(-450, balance = 8_450)), additions.transactions.map { it.transaction })
+        // Then the lower one is skipped, whatever its balance, and the upper one is added
+        assertEquals(listOf(coffee(-450, balance = 8_000)), additions.transactions.map { it.transaction })
         assertEquals(1, additions.skipped)
+    }
+
+    @Test
+    fun `a later purchase identical to a held one is the one added, as a file lists its newest row first`() {
+        // Given an Account that holds a coffee, and a newer file with a later identical one above it
+        val held = Additions.of(EVERYDAY, Reading.Read(listOf(coffee(-450, balance = 9_550))), held = emptySet())
+        val reading = Reading.Read(listOf(coffee(-450, balance = 7_100), coffee(-450, balance = 9_550)))
+
+        // When the file is imported into it
+        val additions = Additions.of(EVERYDAY, reading, held.transactions.map { it.fingerprint }.toSet())
+
+        // Then the later coffee is added, with its own balance
+        assertEquals(listOf(coffee(-450, balance = 7_100)), additions.transactions.map { it.transaction })
     }
 
     private companion object {

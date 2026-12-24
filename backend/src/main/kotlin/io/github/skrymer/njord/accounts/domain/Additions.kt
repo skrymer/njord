@@ -28,15 +28,18 @@ data class Additions(val reading: Reading, val transactions: List<FingerprintedT
         fun of(accountId: Long, reading: Reading, held: Set<Fingerprint>): Additions =
             Additions(reading, fingerprinted(accountId, reading.transactions).filterNot { it.fingerprint in held })
 
-        /** Each of a file's [rows] with its Fingerprint, identical rows counted in the file's order. */
+        /**
+         * Each of a file's [rows] with its Fingerprint. A file lists its newest row first, so identical rows are
+         * counted from its end: the oldest keeps its occurrence when a newer file lists a later one above it.
+         */
         private fun fingerprinted(accountId: Long, rows: List<ImportedTransaction>): List<FingerprintedTransaction> {
             val seen = mutableMapOf<Fingerprint, Int>()
-            return rows.map { row ->
+            return rows.asReversed().map { row ->
                 val first = Fingerprint(accountId, row.date, row.description, row.amount, occurrence = 1)
                 val occurrence = seen.getOrDefault(first, 0) + 1
                 seen[first] = occurrence
                 FingerprintedTransaction(first.copy(occurrence = occurrence), row)
-            }
+            }.asReversed()
         }
     }
 }

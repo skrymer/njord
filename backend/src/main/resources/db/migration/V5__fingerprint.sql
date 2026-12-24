@@ -5,11 +5,12 @@ ALTER TABLE import ADD COLUMN skipped INTEGER NOT NULL DEFAULT 0;
 -- identical purchases on one day apart.
 ALTER TABLE imported_transaction ADD COLUMN occurrence INTEGER NOT NULL DEFAULT 1;
 
--- Rows stored before there were Fingerprints get the occurrence they had in their own file.
+-- Rows stored before there were Fingerprints get the occurrence they had in their own file, counted from its end,
+-- as a new Import counts them: a file lists its newest row first, and its rows were stored in its order.
 UPDATE imported_transaction
 SET occurrence = numbered.occurrence
 FROM (
-    SELECT id, row_number() OVER (PARTITION BY import_id, date, description, amount ORDER BY id) AS occurrence
+    SELECT id, row_number() OVER (PARTITION BY import_id, date, description, amount ORDER BY id DESC) AS occurrence
     FROM imported_transaction
 ) AS numbered
 WHERE numbered.id = imported_transaction.id AND numbered.occurrence > 1;
