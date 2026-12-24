@@ -95,6 +95,23 @@ describe("the backend run from source", () => {
     }).toEqual({ running: false, database: false })
   })
 
+  it("is stopped and its database deleted when the terminal of its run is closed", async () => {
+    // Given a run whose backend has made its database but doesn't answer yet
+    const backend = given()
+    const run = backend.script("run")
+    await backend.started()
+
+    // When its terminal is closed, which hangs up on the run's process group
+    process.kill(-run.pid!, "SIGHUP")
+    await once(run, "exit")
+
+    // Then neither the backend nor its database is left
+    expect({
+      running: alive(backend.appPid()),
+      database: existsSync(backend.data),
+    }).toEqual({ running: false, database: false })
+  })
+
   it("keeps its database when another start is tried while it still starts", async () => {
     // Given a run whose backend has a row in its database but doesn't answer yet
     const backend = given()
@@ -162,6 +179,33 @@ describe("the backend run from source", () => {
 
     // Then the backend is gone
     expect(alive(backend.appPid())).toBe(false)
+  })
+
+  it("is stopped and its database deleted when its run is told to stop a second time before it is done", async () => {
+    // Given a run whose backend takes a while to stop, and says when it was asked to
+    const backend = given()
+    const asked = join(backend.root, "asked")
+    backend.program(
+      "backend/app",
+      `trap 'echo >"${asked}"' TERM
+mkdir -p "$APP_DATA_DIR"
+echo $$ >"${join(backend.root, "app.pid")}"
+while :; do /bin/sleep 0.01; done`
+    )
+    const run = backend.script("run")
+    await backend.started()
+
+    // When the run is stopped, and again while it waits for the backend
+    process.kill(-run.pid!, "SIGTERM")
+    await vi.waitFor(() => readFileSync(asked), { interval: 5 })
+    process.kill(-run.pid!, "SIGTERM")
+    await once(run, "exit")
+
+    // Then neither the backend nor its database is left
+    expect({
+      running: alive(backend.appPid()),
+      database: existsSync(backend.data),
+    }).toEqual({ running: false, database: false })
   })
 
   it("is stopped with a process it only starts once it has been asked to stop", async () => {

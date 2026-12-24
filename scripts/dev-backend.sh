@@ -100,8 +100,9 @@ down)
 run)
   refuse_if_running
   # Before the start, so a run stopped while its backend starts takes that down too.
-  trap stop EXIT
-  trap 'exit 0' INT TERM
+  # Told again to stop, it goes on: a second signal would end `stop` before it deletes the database.
+  trap 'trap "" HUP INT TERM; stop' EXIT
+  trap 'exit 0' HUP INT TERM
   start
   while kill -0 "$(cat "$pid_file")" 2>/dev/null; do
     sleep 1
