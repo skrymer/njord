@@ -39,15 +39,15 @@ async function chooseAccount(page: Page, dialog: Locator, name: string) {
   await page.getByRole("option", { name }).click()
 }
 
-/** Expects [element]'s text to end within [dialog]'s right edge. */
-async function expectTextWithin(element: Locator, dialog: Locator) {
+/** Expects [element]'s text, cut short or not, to end within [container]'s right edge. */
+async function expectTextWithin(element: Locator, container: Locator) {
   const textRight = await element.evaluate((node) => {
     const range = document.createRange()
     range.selectNodeContents(node)
     return range.getBoundingClientRect().right
   })
-  const dialogBox = (await dialog.boundingBox())!
-  expect(textRight).toBeLessThanOrEqual(dialogBox.x + dialogBox.width)
+  const box = (await container.boundingBox())!
+  expect(textRight).toBeLessThanOrEqual(box.x + box.width)
 }
 
 test("a refused file says why in the dialog, and its Import lists the reason in its details", async ({
@@ -378,6 +378,28 @@ test("long Account and file names are cut short on the Imports screen, which sta
   })
   await expect(page.getByTitle(accountName)).toBeVisible()
   await expect(page.getByTitle(fileName)).toBeVisible()
+})
+
+test("a file named for its Account and month shows its whole name at the width the app opens at", async ({
+  page,
+  network,
+}) => {
+  // Given the app's launch width, an Import of 5,000 rows and a Refused one
+  await page.setViewportSize({ width: 1000, height: 800 })
+  const fileName = "everyday-november.csv"
+  network.use(
+    handleListImports({
+      body: [{ ...firstImport, fileName, added: 5000 }, refusedImport],
+    })
+  )
+
+  // When the user opens the Imports screen
+  await page.goto("/imports")
+
+  // Then the file's name ends within its cell, not cut short
+  const cell = page.getByRole("cell", { name: fileName })
+  await expect(cell).toBeVisible()
+  await expectTextWithin(cell.getByRole("button", { name: fileName }), cell)
 })
 
 test("an import's outcome stays inside the dialog when the file has a long name", async ({
