@@ -11,7 +11,10 @@ sealed interface Reading {
     /** How the Import of this file ends. */
     val status: ImportStatus
 
-    /** Every row read, those the Account already holds included, in the file's order: none from a refused file. */
+    /**
+     * Every row read, those the Account already holds included: none from a refused file. Newest first, so an
+     * Importer whose format lists its rows otherwise puts them in that order.
+     */
     val transactions: List<ImportedTransaction>
 
     /** Why the file was refused, or null when it was read. */

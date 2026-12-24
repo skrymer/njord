@@ -29,8 +29,8 @@ data class Additions(val reading: Reading, val transactions: List<FingerprintedT
             Additions(reading, fingerprinted(accountId, reading.transactions).filterNot { it.fingerprint in held })
 
         /**
-         * Each of a file's [rows] with its Fingerprint. A file lists its newest row first, so identical rows are
-         * counted from its end: the oldest keeps its occurrence when a newer file lists a later one above it.
+         * Each of a Reading's [rows] with its Fingerprint. They are newest first, so identical rows are counted
+         * from the end: the oldest keeps its occurrence when a newer file lists a later one above it.
          */
         private fun fingerprinted(accountId: Long, rows: List<ImportedTransaction>): List<FingerprintedTransaction> {
             val seen = mutableMapOf<Fingerprint, Int>()
