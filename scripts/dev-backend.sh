@@ -12,6 +12,15 @@ pid_file=build/dev-backend.pid
 log=build/dev-backend.log
 data_dir=$PWD/build/dev-backend-data
 port=47508
+# Names this project's run in Gradle's arguments, so it can be told from any other process.
+mark=-Pdev-backend=$data_dir
+
+# The process number the last start recorded, unless it has since gone to another program.
+recorded() {
+  [ -f "$pid_file" ] || return 0
+  pid=$(cat "$pid_file")
+  if ps -o args= -p "$pid" | grep -qF -e "$mark"; then echo "$pid"; fi
+}
 
 refuse_if_running() {
   if curl -s -o /dev/null "http://127.0.0.1:$port/"; then
@@ -19,8 +28,7 @@ refuse_if_running() {
     exit 1
   fi
   # One still starting doesn't answer yet, and its database is the one a second start would delete.
-  # A killed run's number may since be another program's, so it has to be Gradle's.
-  if [ -f "$pid_file" ] && ps -o args= -p "$(cat "$pid_file")" | grep -q gradle; then
+  if [ -n "$(recorded)" ]; then
     echo "a backend is already starting; stop it first" >&2
     exit 1
   fi
@@ -34,7 +42,7 @@ start() {
   # stops them through. It gets a session of its own where there is setsid: a signal to this script's
   # process group would end Gradle first, and leave the app running with no parent to find it by.
   APP_DATA_DIR="$data_dir" SPRING_PROFILES_ACTIVE=dev \
-    $(command -v setsid) ./gradlew --no-daemon bootRun >"$log" 2>&1 &
+    $(command -v setsid) ./gradlew --no-daemon "$mark" bootRun >"$log" 2>&1 &
   echo $! >"$pid_file"
   i=0
   until curl -s -o /dev/null "http://127.0.0.1:$port/"; do
@@ -49,23 +57,33 @@ start() {
   done
 }
 
-stop() {
-  [ -f "$pid_file" ] || return 0
-  pids=$(cat "$pid_file")
-  # The recorded process and every process below it, the app and its PostgreSQL included.
-  next=$pids
+# Those of the given processes that still run, and every process below them.
+tree() {
+  next=$*
+  all=$next
   while [ -n "$next" ]; do
     next=$(for p in $next; do pgrep -P "$p" || true; done)
-    pids="$pids $next"
+    all="$all $next"
   done
-  kill -TERM $pids 2>/dev/null || true
+  for p in $(printf '%s\n' $all | sort -u); do
+    if kill -0 "$p" 2>/dev/null; then echo "$p"; fi
+  done
+}
+
+stop() {
+  # The process this run started, recorded or not yet, or else the recorded one; and every process
+  # below it, the app and its PostgreSQL included.
+  pids=$(tree ${!:-$(recorded)})
+  signal=TERM
   i=0
-  # Until every one has gone: `kill -0` on several pids fails as soon as any one has.
-  while [ -n "$(for p in $pids; do kill -0 "$p" 2>/dev/null && echo "$p"; done)" ] && [ "$i" -lt 35 ]; do
+  while [ -n "$pids" ] && [ "$i" -lt 35 ]; do
     i=$((i + 1))
     # It has had its time to stop, and its database is about to go.
-    [ "$i" -le 30 ] || kill -KILL $pids 2>/dev/null || true
+    [ "$i" -le 30 ] || signal=KILL
+    kill -"$signal" $pids 2>/dev/null || true
     sleep 1
+    # Again each time, for what one of them started since.
+    pids=$(tree $pids)
   done
   rm -f "$pid_file"
   rm -rf "$data_dir"

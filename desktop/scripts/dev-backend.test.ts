@@ -1,10 +1,11 @@
-import { spawn } from "node:child_process"
+import { execFileSync, spawn } from "node:child_process"
 import { once } from "node:events"
 import {
   copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -38,6 +39,13 @@ function project() {
     program,
     data: at("backend/build/dev-backend-data"),
     appPid: () => Number(readFileSync(at("app.pid"), "utf8")),
+    /** Every process a stand-in recorded, as `<name>.pid`. */
+    pids: () =>
+      readdirSync(root)
+        .filter((name) => name.endsWith(".pid"))
+        .flatMap((name) =>
+          readFileSync(at(name), "utf8").trim().split("\n").map(Number)
+        ),
     started: () => vi.waitFor(() => readFileSync(at("app.pid"), "utf8").trim()),
     script: (command: string) =>
       spawn("sh", [at("scripts/dev-backend.sh"), command], {
@@ -64,8 +72,8 @@ describe("the backend run from source", () => {
     return made
   }
   afterEach(() => {
-    for (const { root, appPid } of projects.splice(0)) {
-      if (running(appPid())) process.kill(appPid(), "SIGKILL")
+    for (const { root, pids } of projects.splice(0)) {
+      for (const pid of pids().filter(running)) process.kill(pid, "SIGKILL")
       rmSync(root, { recursive: true, force: true })
     }
   })
@@ -118,6 +126,63 @@ describe("the backend run from source", () => {
     await expect(backend.started()).resolves.toMatch(/^\d+$/)
     process.kill(-run.pid!, "SIGTERM")
     await once(run, "exit")
+  })
+
+  it("leaves another program alone that has since taken a killed run's process number", async () => {
+    // Given the number a killed run left, which is now another program's
+    const backend = given()
+    const other = spawn("tail", ["-f", "/dev/null"])
+    mkdirSync(join(backend.root, "backend/build"))
+    writeFileSync(
+      join(backend.root, "backend/build/dev-backend.pid"),
+      `${other.pid}\n`
+    )
+
+    // When the backend is taken down
+    await once(backend.script("down"), "exit")
+
+    // Then the other program still runs
+    expect(running(other.pid!)).toBe(true)
+    other.kill()
+  })
+
+  it("is stopped when its run is stopped before its process number is written down", async () => {
+    // Given a run held at writing the number, by a pipe in the file's place that nothing reads
+    const backend = given()
+    mkdirSync(join(backend.root, "backend/build"))
+    execFileSync("mkfifo", [
+      join(backend.root, "backend/build/dev-backend.pid"),
+    ])
+    const run = backend.script("run")
+    await backend.started()
+
+    // When the run is stopped
+    process.kill(-run.pid!, "SIGTERM")
+    await once(run, "exit")
+
+    // Then the backend is gone
+    expect(running(backend.appPid())).toBe(false)
+  })
+
+  it("is stopped with a process it only starts once it has been asked to stop", async () => {
+    // Given a run whose backend starts one more process when it is asked to stop, and stays with it
+    const backend = given()
+    const late = join(backend.root, "late.pid")
+    backend.program(
+      "backend/app",
+      `trap 'trap "" TERM; tail -f /dev/null & echo $! >"${late}"' TERM
+echo $$ >"${join(backend.root, "app.pid")}"
+while :; do /bin/sleep 0.01; done`
+    )
+    const run = backend.script("run")
+    await backend.started()
+
+    // When the run is stopped
+    process.kill(-run.pid!, "SIGTERM")
+    await once(run, "exit")
+
+    // Then that process is gone too
+    expect(running(Number(readFileSync(late, "utf8")))).toBe(false)
   })
 
   it("is killed before its database is deleted when it doesn't stop within the wait", async () => {
