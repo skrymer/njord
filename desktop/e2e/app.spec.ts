@@ -330,6 +330,34 @@ test("the main window opens at 1280 × 800, or what the screen has of it, and ca
   expect(Math.abs(narrowed - size.minWidth)).toBeLessThanOrEqual(1)
 })
 
+withHeldPort(
+  "the failure window opens at the main window's size",
+  async ({ launch, heldPort: port }) => {
+    // Given an app that can't start its backend, since something else holds its port
+    const app = await launch({ env: { DESKTOP_BACKEND_PORT: String(port) } })
+
+    // When the failure window shows
+    await failureWindow(app)
+    const { opened, screen } = await app.evaluate(
+      ({ BrowserWindow, screen }) => {
+        const failure = BrowserWindow.getAllWindows().find((window) =>
+          window.webContents.getURL().startsWith("app://failure/")
+        )!
+        const [width, height] = failure.getSize() as [number, number]
+        return {
+          opened: { width, height },
+          screen: screen.getPrimaryDisplay().workArea,
+        }
+      }
+    )
+
+    // Then its size is the main window's, within the pixel a window manager rounds
+    const size = mainWindowSize(screen)
+    expect(Math.abs(opened.width - size.width)).toBeLessThanOrEqual(1)
+    expect(Math.abs(opened.height - size.height)).toBeLessThanOrEqual(1)
+  }
+)
+
 test("seed answers what the API answers from the newest app the test launched, with environment of its own, and fails on a refusal", async ({
   dirs,
   launch,

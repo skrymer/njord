@@ -399,6 +399,26 @@ const expectToScroll = (page: Page) =>
     )
     .toBe(true)
 
+test("a long list of Imports shows the page's scrollbar, which takes its share of the width", async ({
+  page,
+  network,
+}) => {
+  // Given Imports enough to scroll
+  network.use(handleListImports({ body: earlierImports }))
+
+  // When the user opens the Imports screen
+  await page.goto("/imports")
+
+  // Then the scrollbar leaves the page less than the window's width
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.innerWidth - document.documentElement.clientWidth
+      )
+    )
+    .toBeGreaterThan(0)
+})
+
 test("a file named for its Account and month shows its whole name at the narrowest width the app goes to", async ({
   page,
   network,
