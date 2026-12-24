@@ -396,10 +396,10 @@ test("a file named for its Account and month shows its whole name at the width t
   // When the user opens the Imports screen
   await page.goto("/imports")
 
-  // Then the file's name ends within its cell, not cut short
-  const cell = page.getByRole("cell", { name: fileName })
-  await expect(cell).toBeVisible()
-  await expectTextWithin(cell.getByRole("button", { name: fileName }), cell)
+  // Then the file's name ends within the button that would cut it short
+  const name = page.getByRole("button", { name: fileName })
+  await expect(name).toBeVisible()
+  await expectTextWithin(name, name)
 })
 
 test("an import's outcome stays inside the dialog when the file has a long name", async ({
