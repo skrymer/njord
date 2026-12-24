@@ -402,6 +402,39 @@ test("a file named for its Account and month shows its whole name at the width t
   await expectTextWithin(name, name)
 })
 
+test("an Account's everyday name shows whole beside its file's at the width the app opens at", async ({
+  page,
+  network,
+}) => {
+  // Given the app's launch width and an Import of 5,000 rows into Everyday Offset
+  await page.setViewportSize({ width: 1000, height: 800 })
+  const accountName = "Everyday Offset"
+  network.use(
+    handleListImports({
+      body: [
+        {
+          ...firstImport,
+          fileName: "everyday-november.csv",
+          added: 5000,
+          account: { ...firstImport.account, name: accountName },
+        },
+        refusedImport,
+      ],
+    })
+  )
+
+  // When the user opens the Imports screen
+  await page.goto("/imports")
+
+  // Then the Account's name fits its cell, which would cut it short
+  const cell = page.getByRole("cell", { name: accountName })
+  await expect(cell).toBeVisible()
+  const cutShort = await cell.evaluate(
+    (node) => node.scrollWidth > node.clientWidth
+  )
+  expect(cutShort).toBe(false)
+})
+
 test("an import's outcome stays inside the dialog when the file has a long name", async ({
   page,
 }) => {
