@@ -29,7 +29,10 @@ function project() {
   copyFileSync(SCRIPT, at("scripts/dev-backend.sh"))
   program("bin/curl", `[ -e "${at("answers")}" ]`)
   program("bin/sleep", "exec /bin/sleep 0.01")
-  program("backend/gradlew", `setsid sh "${at("backend/app")}" &\nwait`)
+  program(
+    "backend/gradlew",
+    `echo $$ >"${at("gradle.pid")}"\nsetsid sh "${at("backend/app")}" &\nwait`
+  )
   program(
     "backend/app",
     `mkdir -p "$APP_DATA_DIR"\necho $$ >"${at("app.pid")}"\nexec tail -f /dev/null`
@@ -39,14 +42,18 @@ function project() {
     program,
     data: at("backend/build/dev-backend-data"),
     appPid: () => Number(readFileSync(at("app.pid"), "utf8")),
-    /** Every process a stand-in recorded, as `<name>.pid`. */
+    /** Every process a stand-in recorded, as `<name>.pid`; never 0, which is this test's own group. */
     pids: () =>
       readdirSync(root)
         .filter((name) => name.endsWith(".pid"))
-        .flatMap((name) =>
-          readFileSync(at(name), "utf8").trim().split("\n").map(Number)
-        ),
-    started: () => vi.waitFor(() => readFileSync(at("app.pid"), "utf8").trim()),
+        .map((name) => Number(readFileSync(at(name), "utf8")))
+        .filter((pid) => pid > 0),
+    started: () =>
+      vi.waitFor(() => {
+        const pid = readFileSync(at("app.pid"), "utf8").trim()
+        if (!pid) throw new Error("the number isn't written yet")
+        return pid
+      }),
     script: (command: string) =>
       spawn("sh", [at("scripts/dev-backend.sh"), command], {
         detached: true,
