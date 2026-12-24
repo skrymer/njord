@@ -8,6 +8,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -59,8 +60,9 @@ function project() {
         if (!pid) throw new Error("the number isn't written yet")
         return pid
       }),
-    script: (command: string) =>
-      spawn("sh", [at("scripts/dev-backend.sh"), command], {
+    /** Runs the script, by the project's own path or by [path]. */
+    script: (command: string, path = root) =>
+      spawn("sh", [join(path, "scripts/dev-backend.sh"), command], {
         detached: true,
         stdio: "ignore",
         env: { ...process.env, PATH: `${at("bin")}:${process.env.PATH}` },
@@ -129,6 +131,22 @@ describe("the backend run from source", () => {
 
     // Then the row is still there
     expect(existsSync(row)).toBe(true)
+  })
+
+  it("is stopped through another path to the project than the one it was started by", async () => {
+    // Given a run started through a link to its project
+    const backend = given()
+    const link = join(backend.root, "link")
+    symlinkSync(backend.root, link)
+    const ended = once(backend.script("run", link), "exit")
+    await backend.started()
+
+    // When it is taken down through the project's own path
+    await once(backend.script("down"), "exit")
+
+    // Then the backend is gone
+    expect(alive(backend.appPid())).toBe(false)
+    await ended
   })
 
   it("leaves a program alone that runs on a folder whose path only begins with its database's", async () => {

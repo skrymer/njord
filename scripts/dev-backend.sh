@@ -9,7 +9,8 @@ set -eu
 
 cd "$(dirname "$0")/../backend"
 log=build/dev-backend.log
-data_dir=$PWD/build/dev-backend-data
+# Links resolved, so the project has one such folder whichever path the script is called by.
+data_dir=$(pwd -P)/build/dev-backend-data
 port=47508
 
 # Every process of this project's run, Gradle, the app and its PostgreSQL included: each inherits the
