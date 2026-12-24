@@ -11,7 +11,7 @@ sealed interface Reading {
     /** How the Import of this file ends. */
     val status: ImportStatus
 
-    /** The Imported transactions the Import adds: none from a refused file. */
+    /** Every row read, those the Account already holds included, in the file's order: none from a refused file. */
     val transactions: List<ImportedTransaction>
 
     /** Why the file was refused, or null when it was read. */

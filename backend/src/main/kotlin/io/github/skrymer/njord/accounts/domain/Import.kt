@@ -2,7 +2,7 @@ package io.github.skrymer.njord.accounts.domain
 
 import java.time.Instant
 
-/** How an Import ended: its rows added, or its file refused whole by its Importer. */
+/** How an Import ended: its file read, each row added or skipped, or refused whole by its Importer. */
 enum class ImportStatus { IMPORTED, REFUSED }
 
 /**

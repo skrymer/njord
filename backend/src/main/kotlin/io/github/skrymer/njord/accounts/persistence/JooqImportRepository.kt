@@ -19,11 +19,18 @@ import java.time.ZoneOffset
 @Repository
 class JooqImportRepository(private val dsl: DSLContext) : ImportRepository {
     override fun fingerprints(accountId: Long): Set<Fingerprint> =
-        dsl.selectFrom(IMPORTED_TRANSACTION)
+        dsl.select(
+            IMPORTED_TRANSACTION.DATE,
+            IMPORTED_TRANSACTION.DESCRIPTION,
+            IMPORTED_TRANSACTION.AMOUNT,
+            IMPORTED_TRANSACTION.OCCURRENCE,
+        )
+            .from(IMPORTED_TRANSACTION)
             .where(IMPORTED_TRANSACTION.ACCOUNT_ID.eq(accountId))
-            .fetchSet { stored ->
+            .fetchSet { row ->
+                val stored = row.into(IMPORTED_TRANSACTION)
                 Fingerprint(
-                    stored.accountId,
+                    accountId,
                     stored.date,
                     stored.description,
                     Cents(stored.amount),
