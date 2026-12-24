@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { alive } from "../e2e/support/alive.ts"
 import { javaArgs } from "../src/main/backend.ts"
 import {
   checkArgs,
@@ -272,16 +273,6 @@ describe("the afterPack hook", () => {
     expect(arm).toThrow(/an arm64 app is packaged on arm64, not x64/)
     expect(mac).toThrow(/a darwin app is packaged on darwin/)
   })
-
-  /** Whether [pid] is a process still running. */
-  const alive = (pid: number) => {
-    try {
-      process.kill(pid, 0)
-      return true
-    } catch {
-      return false
-    }
-  }
 
   it("kills a training run's whole process group once its time runs out, and returns only once nothing in it is left", async () => {
     // Given a run that starts a process of its own and then hangs, as a JVM whose server still runs

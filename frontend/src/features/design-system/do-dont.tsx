@@ -17,9 +17,12 @@ function Pair({
   good: React.ReactNode
   bad: React.ReactNode
 }) {
+  const titleId = React.useId()
   return (
-    <div className="flex flex-col gap-3">
-      <h3 className="text-section-title">{rule}</h3>
+    <div role="group" aria-labelledby={titleId} className="flex flex-col gap-3">
+      <h3 id={titleId} className="text-section-title">
+        {rule}
+      </h3>
       <div className="grid grid-cols-2 gap-3">
         <Verdict label="Do">{good}</Verdict>
         <Verdict label="Don't" bad>

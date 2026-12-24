@@ -14,4 +14,18 @@ export default defineConfig({
     // check fails when it differs from what the spec generates.
     ignore: ['frontend/src/features/design-system/**', 'frontend/src/api/generated/**'],
   },
+  signOff: {
+    // A small edit here can misread the user's money or lose it, so it always gets the full sign-off: what reads a
+    // bank's file, what stores its transactions and adds them up, what backs the data up and restores it, and what
+    // runs and upgrades the database that holds it.
+    risky: [
+      'backend/src/main/kotlin/**/*Importer.kt',
+      'backend/src/main/kotlin/io/github/skrymer/njord/accounts/service/Imports.kt',
+      'backend/src/main/kotlin/io/github/skrymer/njord/accounts/persistence/JooqImport*.kt',
+      'backend/src/main/kotlin/io/github/skrymer/njord/accounts/domain/**',
+      'backend/src/main/kotlin/io/github/skrymer/njord/budgeting/**',
+      'backend/src/main/kotlin/io/github/skrymer/njord/backup/**',
+      'backend/src/main/kotlin/io/github/skrymer/njord/database/**',
+    ],
+  },
 })

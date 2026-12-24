@@ -1,4 +1,10 @@
+import type { Locator, Page } from "@playwright/test"
+
 import { expect, test } from "./support/network"
+
+/** The example screen's frames, each named for the mode it keeps. */
+const exampleFrames = (page: Page) =>
+  page.getByRole("group", { name: /^(Light|Dark) mode$/ })
 
 test("a type-scale step on a card sets the card's text size", async ({
   page,
@@ -6,9 +12,9 @@ test("a type-scale step on a card sets the card's text size", async ({
   // Given the design page
   await page.goto("/design")
   // When the hairline rule's example card, which takes the caption step, renders
-  const rule = page
-    .getByRole("heading", { name: "Separate with hairlines, not shadows." })
-    .locator("xpath=..")
+  const rule = page.getByRole("group", {
+    name: "Separate with hairlines, not shadows.",
+  })
   // Then its text is caption-sized, not the card's base size
   await expect(rule.getByText("Money in").first()).toHaveCSS(
     "font-size",
@@ -43,24 +49,23 @@ test("the example screen keeps one light and one dark frame in dark mode", async
 }) => {
   // Given the design page
   await page.goto("/design")
-  const frames = page
-    .locator("[data-slot=card]")
-    .filter({ has: page.getByRole("heading", { name: "December 2026" }) })
-  await expect(frames).toHaveCount(2)
+  const lightFrame = page.getByRole("group", { name: "Light mode" })
+  const darkFrame = page.getByRole("group", { name: "Dark mode" })
+  await expect(exampleFrames(page)).toHaveCount(2)
   // When the user switches the page to dark
   await page.keyboard.press("d")
   // Then the two frames still differ: the first stays light, the second is dark
   await expect(page.locator("html")).toHaveClass(/dark/)
-  const background = (index: number) =>
-    frames
-      .nth(index)
-      .evaluate((frame) => getComputedStyle(frame).backgroundColor)
+  const background = (frame: Locator) =>
+    frame.evaluate((card) => getComputedStyle(card).backgroundColor)
   await expect
-    .poll(async () => (await background(0)) !== (await background(1)))
+    .poll(
+      async () =>
+        (await background(lightFrame)) !== (await background(darkFrame))
+    )
     .toBe(true)
   // And the light frame's fields take no dark-only styles: its search field stays unfilled
-  const search = frames
-    .nth(0)
+  const search = lightFrame
     .getByRole("group")
     .filter({ has: page.getByRole("textbox", { name: "Search descriptions" }) })
   await expect(search).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
@@ -72,13 +77,10 @@ test("the example screen's dark frame takes its dark styles in light mode", asyn
   // Given the design page in light mode
   await page.goto("/design")
   await expect(page.locator("html")).toHaveClass(/light/)
-  const frames = page
-    .locator("[data-slot=card]")
-    .filter({ has: page.getByRole("heading", { name: "December 2026" }) })
-  await expect(frames).toHaveCount(2)
+  await expect(exampleFrames(page)).toHaveCount(2)
   // When the dark frame's search field renders
-  const search = frames
-    .nth(1)
+  const search = page
+    .getByRole("group", { name: "Dark mode" })
     .getByRole("group")
     .filter({ has: page.getByRole("textbox", { name: "Search descriptions" }) })
   // Then it takes its dark-only fill

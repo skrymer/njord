@@ -77,10 +77,10 @@ export function ExampleScreen() {
       title="Example screen"
       lead="The month overview, built only from the tokens and components above."
     >
-      <Frame className="light">
+      <Frame className="light" label="Light mode">
         <MonthScreen />
       </Frame>
-      <Frame className="dark">
+      <Frame className="dark" label="Dark mode">
         <MonthScreen />
       </Frame>
     </Section>

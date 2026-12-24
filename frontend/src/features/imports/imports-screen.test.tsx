@@ -63,15 +63,11 @@ describe("the Imports screen", () => {
     renderWithProviders(<ImportsScreen />)
 
     // Then only the refused row carries the mark
-    const rowOf = async (fileName: string) =>
-      (await screen.findByRole("cell", { name: fileName })).closest("tr")!
+    const refused = await screen.findByRole("row", { name: /other-bank\.csv/ })
+    const imported = screen.getByRole("row", { name: /everyday-december\.csv/ })
     const mark = { name: "Its reason is in the details" }
-    expect(
-      within(await rowOf("other-bank.csv")).getByRole("img", mark)
-    ).toBeInTheDocument()
-    expect(
-      within(await rowOf("everyday-december.csv")).queryByRole("img", mark)
-    ).not.toBeInTheDocument()
+    expect(within(refused).getByRole("img", mark)).toBeInTheDocument()
+    expect(within(imported).queryByRole("img", mark)).not.toBeInTheDocument()
   })
 
   it("opens a Refused import's details from its row, saying why it was refused", async () => {

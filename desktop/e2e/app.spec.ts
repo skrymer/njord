@@ -18,6 +18,7 @@ import { createServer } from "node:net"
 import { join } from "node:path"
 import { BACKEND_PORT } from "../src/main/port.ts"
 import { bootJarIn } from "../src/main/settings.ts"
+import { alive } from "./support/alive.ts"
 import {
   command,
   dirsIn,
@@ -71,15 +72,6 @@ function backendPid(dataDir: string): number | undefined {
       (row) => row.includes("java") && row.includes(`--app.data-dir=${dataDir}`)
     )
   return line ? Number(line.trim().split(/\s+/)[0]) : undefined
-}
-
-const alive = (pid: number) => {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch {
-    return false
-  }
 }
 
 const onlyPackaged = (why: string) =>
