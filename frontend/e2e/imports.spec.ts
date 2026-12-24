@@ -384,8 +384,8 @@ test("a file named for its Account and month shows its whole name at the width t
   page,
   network,
 }) => {
-  // Given the app's launch width, an Import of 5,000 rows and a Refused one
-  await page.setViewportSize({ width: 1000, height: 800 })
+  // Given the app's launch width less a long list's scrollbar, which Playwright hides, an Import of 5,000 rows and a Refused one
+  await page.setViewportSize({ width: 1000 - 15, height: 800 })
   const fileName = "everyday-november.csv"
   network.use(
     handleListImports({
