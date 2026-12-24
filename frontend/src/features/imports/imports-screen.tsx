@@ -67,7 +67,7 @@ function ImportsTable({ imports }: { imports: Import[] }) {
         <TableRow>
           <TableHead className="w-37">When</TableHead>
           <TableHead>File</TableHead>
-          <TableHead className="w-31 xl:w-40">Account</TableHead>
+          <TableHead className="w-31 lg:w-39">Account</TableHead>
           <TableHead className="w-14 text-right">Added</TableHead>
           <TableHead className="w-17 text-right">Skipped</TableHead>
           <TableHead className="w-27">Status</TableHead>

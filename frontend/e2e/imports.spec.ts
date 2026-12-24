@@ -435,6 +435,39 @@ test("an Account's everyday name shows whole beside its file's at the width the 
   expect(cutShort).toBe(false)
 })
 
+test("two Accounts whose names differ at the end show them whole in a window just wider than the app opens at", async ({
+  page,
+  network,
+}) => {
+  // Given a window 1024px wide, and an Import into each of two such Accounts
+  await page.setViewportSize({ width: 1024, height: 800 })
+  const accountNames = ["Everyday Offset Joint", "Everyday Offset Mine"]
+  network.use(
+    handleListImports({
+      body: accountNames.map((name, index) => ({
+        ...firstImport,
+        id: firstImport.id + index,
+        fileName: "everyday-november.csv",
+        added: 5000,
+        account: { ...firstImport.account, name },
+      })),
+    })
+  )
+
+  // When the user opens the Imports screen
+  await page.goto("/imports")
+
+  // Then each Account's name fits its cell, which would cut it short
+  for (const name of accountNames) {
+    const cell = page.getByRole("cell", { name })
+    await expect(cell).toBeVisible()
+    const cutShort = await cell.evaluate(
+      (node) => node.scrollWidth > node.clientWidth
+    )
+    expect(cutShort, name).toBe(false)
+  }
+})
+
 test("an import's outcome stays inside the dialog when the file has a long name", async ({
   page,
 }) => {
