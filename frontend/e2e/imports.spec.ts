@@ -402,52 +402,20 @@ test("a file named for its Account and month shows its whole name at the width t
   await expectTextWithin(name, name)
 })
 
-test("an Account's everyday name shows whole beside its file's at the width the app opens at", async ({
+test("two Accounts whose names differ at the end show them whole, beside their files', at the width the app opens at", async ({
   page,
   network,
 }) => {
-  // Given the app's launch width and an Import of 5,000 rows into Everyday Offset
-  await page.setViewportSize({ width: 1000, height: 800 })
-  const accountName = "Everyday Offset"
-  network.use(
-    handleListImports({
-      body: [
-        {
-          ...firstImport,
-          fileName: "everyday-november.csv",
-          added: 5000,
-          account: { ...firstImport.account, name: accountName },
-        },
-        refusedImport,
-      ],
-    })
-  )
-
-  // When the user opens the Imports screen
-  await page.goto("/imports")
-
-  // Then the Account's name fits its cell, which would cut it short
-  const cell = page.getByRole("cell", { name: accountName })
-  await expect(cell).toBeVisible()
-  const cutShort = await cell.evaluate(
-    (node) => node.scrollWidth > node.clientWidth
-  )
-  expect(cutShort).toBe(false)
-})
-
-test("two Accounts whose names differ at the end show them whole in a window just wider than the app opens at", async ({
-  page,
-  network,
-}) => {
-  // Given a window 1024px wide, and an Import into each of two such Accounts
-  await page.setViewportSize({ width: 1024, height: 800 })
+  // Given the app's launch width less a long list's scrollbar, and an Import into each of two such Accounts
+  await page.setViewportSize({ width: 1000 - 15, height: 800 })
   const accountNames = ["Everyday Offset Joint", "Everyday Offset Mine"]
+  const fileName = "everyday-november.csv"
   network.use(
     handleListImports({
       body: accountNames.map((name, index) => ({
         ...firstImport,
         id: firstImport.id + index,
-        fileName: "everyday-november.csv",
+        fileName,
         added: 5000,
         account: { ...firstImport.account, name },
       })),
@@ -457,14 +425,21 @@ test("two Accounts whose names differ at the end show them whole in a window jus
   // When the user opens the Imports screen
   await page.goto("/imports")
 
-  // Then each Account's name fits its cell, which would cut it short
-  for (const name of accountNames) {
-    const cell = page.getByRole("cell", { name })
-    await expect(cell).toBeVisible()
-    const cutShort = await cell.evaluate(
-      (node) => node.scrollWidth > node.clientWidth
+  // Then each name fits the box that would cut it short, across and down
+  const table = page.getByRole("table", { name: "Imports" })
+  const files = table.getByText(fileName)
+  await expect(files).toHaveCount(2)
+  for (const shown of [
+    ...accountNames.map((name) => table.getByText(name)),
+    files.first(),
+  ]) {
+    await expect(shown).toBeVisible()
+    const cutShort = await shown.evaluate(
+      (node) =>
+        node.scrollWidth > node.clientWidth ||
+        node.scrollHeight > node.clientHeight
     )
-    expect(cutShort, name).toBe(false)
+    expect(cutShort, (await shown.textContent()) ?? "").toBe(false)
   }
 })
 

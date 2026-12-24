@@ -67,7 +67,7 @@ function ImportsTable({ imports }: { imports: Import[] }) {
         <TableRow>
           <TableHead className="w-37">When</TableHead>
           <TableHead>File</TableHead>
-          <TableHead className="w-31 lg:w-39">Account</TableHead>
+          <TableHead className="w-31 xl:w-40">Account</TableHead>
           <TableHead className="w-14 text-right">Added</TableHead>
           <TableHead className="w-17 text-right">Skipped</TableHead>
           <TableHead className="w-27">Status</TableHead>
@@ -82,8 +82,10 @@ function ImportsTable({ imports }: { imports: Import[] }) {
             <TableCell className="max-w-0 truncate" title={item.fileName}>
               <ImportDetails item={item} />
             </TableCell>
-            <TableCell className="max-w-0 truncate" title={item.account.name}>
-              {item.account.name}
+            <TableCell className="max-w-0" title={item.account.name}>
+              <span className="line-clamp-2 wrap-anywhere whitespace-normal">
+                {item.account.name}
+              </span>
             </TableCell>
             <TableCell className="text-right text-figure">
               {item.added}
