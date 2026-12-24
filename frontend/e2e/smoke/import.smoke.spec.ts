@@ -26,11 +26,12 @@ test("the user creates an Account, imports a CommBank file into it and sees the 
   await expect(dialog.getByRole("combobox", { name: "Account" })).toHaveText(
     accountName
   )
-  await dialog.getByLabel("CommBank CSV file").setInputFiles({
+  const file = {
     name: fileName,
     mimeType: "text/csv",
     buffer: Buffer.from(statement),
-  })
+  }
+  await dialog.getByLabel("CommBank CSV file").setInputFiles(file)
   await dialog.getByRole("button", { name: "Import" }).click()
 
   // Then the backend added both rows, the sidebar lists the Account, and the Imports list the
@@ -49,4 +50,14 @@ test("the user creates an Account, imports a CommBank file into it and sees the 
   await expect(newest).toContainText(fileName)
   await expect(newest).toContainText(accountName)
   await expect(newest).toContainText("Imported")
+
+  // And importing the same file into the Account again adds nothing and skips both rows
+  await page.getByRole("button", { name: "Import CSV" }).click()
+  await dialog.getByLabel("CommBank CSV file").setInputFiles(file)
+  await dialog.getByRole("combobox", { name: "Account" }).click()
+  await page.getByRole("option", { name: accountName }).click()
+  await dialog.getByRole("button", { name: "Import" }).click()
+  await expect(dialog.getByRole("status", { name: "Imported" })).toContainText(
+    `${fileName}: 0 rows added to ${accountName}, 2 skipped`
+  )
 })

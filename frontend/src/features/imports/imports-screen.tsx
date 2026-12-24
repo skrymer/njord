@@ -65,11 +65,12 @@ function ImportsTable({ imports }: { imports: Import[] }) {
     <Table aria-label="Imports">
       <TableHeader>
         <TableRow>
-          <TableHead className="w-40">When</TableHead>
+          <TableHead className="w-37">When</TableHead>
           <TableHead>File</TableHead>
-          <TableHead className="w-40">Account</TableHead>
-          <TableHead className="w-20 text-right">Added</TableHead>
-          <TableHead className="w-28">Status</TableHead>
+          <TableHead className="w-31 xl:w-40">Account</TableHead>
+          <TableHead className="w-14 text-right">Added</TableHead>
+          <TableHead className="w-17 text-right">Skipped</TableHead>
+          <TableHead className="w-27">Status</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -81,11 +82,16 @@ function ImportsTable({ imports }: { imports: Import[] }) {
             <TableCell className="max-w-0 truncate" title={item.fileName}>
               <ImportDetails item={item} />
             </TableCell>
-            <TableCell className="max-w-0 truncate" title={item.account.name}>
-              {item.account.name}
+            <TableCell className="max-w-0" title={item.account.name}>
+              <span className="line-clamp-2 wrap-anywhere whitespace-normal">
+                {item.account.name}
+              </span>
             </TableCell>
             <TableCell className="text-right text-figure">
               {item.added}
+            </TableCell>
+            <TableCell className="text-right text-figure">
+              {item.skipped}
             </TableCell>
             <TableCell>
               <span className="flex items-center gap-2">

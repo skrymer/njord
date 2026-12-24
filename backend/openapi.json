@@ -219,12 +219,16 @@
           "reason" : {
             "type" : [ "string", "null" ]
           },
+          "skipped" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "status" : {
             "type" : "string",
             "enum" : [ "IMPORTED", "REFUSED" ]
           }
         },
-        "required" : [ "account", "added", "fileName", "id", "importedAt", "status" ]
+        "required" : [ "account", "added", "fileName", "id", "importedAt", "skipped", "status" ]
       },
       "MoneyInOutResponse" : {
         "type" : "object",

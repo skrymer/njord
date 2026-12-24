@@ -20,6 +20,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import java.time.LocalDate
+import java.util.concurrent.Callable
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
 
 /** Importing a file into an Account, `POST /api/accounts/{id}/imports`, which the import dialog calls. */
 @SpringBootTest
@@ -68,8 +71,8 @@ class ImportControllerTest {
     }
 
     @Test
-    fun `the Imports list holds each Import, newest first, with its time, file, Account, rows added and status`() {
-        // Given two files imported one after the other into an Account
+    fun `the Imports list holds each Import, newest first, with its time, file, Account, row counts and status`() {
+        // Given two files of the same rows imported one after the other into an Account
         val (account, name) = accounts.storeAccount().let { it.id to it.name }
         val older = "older.csv"
         val newer = "newer.csv"
@@ -80,12 +83,13 @@ class ImportControllerTest {
         // When the Imports screen lists them
         val result = mvc.get().uri("/api/imports").with(localCaller()).exchange()
 
-        // Then the newer comes first, each with its time, file, Account, rows added and status
+        // Then the newer comes first, each with its time, file, Account, rows added, rows skipped and status
         assertThat(result).hasStatusOk()
         val json = assertThat(result).bodyJson()
         json.extractingPath("$[?(@.account.id == $account)].fileName").isEqualTo(listOf(newer, older))
         json.extractingPath("$[?(@.account.id == $account)].account.name").isEqualTo(listOf(name, name))
-        json.extractingPath("$[?(@.account.id == $account)].added").isEqualTo(listOf(2, 2))
+        json.extractingPath("$[?(@.account.id == $account)].added").isEqualTo(listOf(0, 2))
+        json.extractingPath("$[?(@.account.id == $account)].skipped").isEqualTo(listOf(2, 0))
         json.extractingPath("$[?(@.account.id == $account)].status").isEqualTo(listOf("IMPORTED", "IMPORTED"))
         json.extractingPath("$[?(@.account.id == $account)].importedAt").asArray().hasSize(2)
     }
@@ -157,6 +161,21 @@ class ImportControllerTest {
         assertThat(durationMs).isBetween(0, 60_000)
         // and nothing logged holds a description or an amount from the file
         assertThat(output.all).doesNotContain("Salary Acme Pty", "Coffee Corner", "2500.00", "-4.50", "3120.45")
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension::class)
+    fun `the log of a re-import counts the rows read apart from the rows added`(output: CapturedOutput) {
+        // Given a CommBank Account the made-up export was imported into
+        val account = accounts.storeAccount().id
+        importFile(account)
+
+        // When the user imports the same file again
+        importFile(account)
+
+        // Then its line says two rows were read and none added
+        val line = output.out.lines().last { "Import into account $account" in it }
+        assertThat(line).contains("rows=2", "added=0")
     }
 
     @Test
@@ -256,6 +275,113 @@ class ImportControllerTest {
         assertThat(result).hasStatus(400)
         assertThat(result).bodyJson().extractingPath("$.detail").isEqualTo("An Import needs the file's name")
     }
+
+    @Test
+    fun `importing the same file twice into an Account adds its rows once, and the second skips every row`() {
+        // Given a CommBank Account the made-up export was imported into
+        val account = accounts.storeAccount().id
+        importFile(account)
+
+        // When the user imports the same file again
+        val result = importFile(account)
+
+        // Then the second Import added nothing and skipped both rows, and the Account holds each row once
+        assertThat(result).hasStatus(201)
+        assertThat(result).bodyJson().isLenientlyEqualTo("""{"added":0,"skipped":2,"status":"IMPORTED"}""")
+        assertThat(dsl.fetchCount(IMPORTED_TRANSACTION, IMPORTED_TRANSACTION.ACCOUNT_ID.eq(account))).isEqualTo(2)
+    }
+
+    @Test
+    fun `a file overlapping an earlier one adds only the rows the Account doesn't hold, and skips the overlap`() {
+        // Given a CommBank Account the made-up export was imported into, and a later export overlapping its newest row
+        val account = accounts.storeAccount().id
+        importFile(account)
+        val later = """
+            "Transaction Date","Description","Amount","Balance"
+            "05/12/2026","Book Shop","-20.00","3100.45"
+            "03/12/2026","Salary Acme Pty","2500.00","3120.45"
+        """.trimIndent()
+
+        // When the user imports the later export
+        val result = importFile(account, content = later)
+
+        // Then only the book is added, and the salary is skipped
+        assertThat(result).bodyJson().isLenientlyEqualTo("""{"added":1,"skipped":1,"status":"IMPORTED"}""")
+        assertThat(descriptionsIn(account)).containsExactlyInAnyOrder("Salary Acme Pty", "Coffee Corner", "Book Shop")
+    }
+
+    @Test
+    fun `two identical rows in a file are both kept, and a re-import listing the day in another order adds neither`() {
+        // Given a CommBank Account, and an export of a day with two identical coffees around a book
+        val account = accounts.storeAccount().id
+        val header = COMMBANK_FILE.lines().first()
+        val day = listOf(
+            header,
+            """"01/12/2026","Coffee Corner","-4.50","71.00"""",
+            """"01/12/2026","Book Shop","-20.00","75.50"""",
+            """"01/12/2026","Coffee Corner","-4.50","95.50"""",
+        )
+        val reordered = listOf(
+            header,
+            """"01/12/2026","Book Shop","-20.00","71.00"""",
+            """"01/12/2026","Coffee Corner","-4.50","91.00"""",
+            """"01/12/2026","Coffee Corner","-4.50","95.50"""",
+        )
+
+        // When the user imports the day, and then an export listing it in another order, so with other balances
+        val first = importFile(account, content = day.joinToString("\n"))
+        val second = importFile(account, content = reordered.joinToString("\n"))
+
+        // Then the first adds both coffees and the book, and the second adds nothing
+        assertThat(first).bodyJson().isLenientlyEqualTo("""{"added":3,"skipped":0}""")
+        assertThat(second).bodyJson().isLenientlyEqualTo("""{"added":0,"skipped":3}""")
+        assertThat(descriptionsIn(account))
+            .containsExactlyInAnyOrder("Coffee Corner", "Book Shop", "Coffee Corner")
+    }
+
+    @Test
+    fun `the same file imported into two Accounts is kept in both`() {
+        // Given two CommBank Accounts, and the made-up export imported into the first
+        val everyday = accounts.storeAccount("Everyday").id
+        val saver = accounts.storeAccount("Saver").id
+        importFile(everyday)
+
+        // When the user imports the same file into the second
+        val result = importFile(saver)
+
+        // Then nothing is skipped, and each Account holds both rows
+        assertThat(result).bodyJson().isLenientlyEqualTo("""{"added":2,"skipped":0}""")
+        assertThat(descriptionsIn(everyday)).containsExactlyInAnyOrder("Salary Acme Pty", "Coffee Corner")
+        assertThat(descriptionsIn(saver)).containsExactlyInAnyOrder("Salary Acme Pty", "Coffee Corner")
+    }
+
+    @Test
+    fun `the same file sent several times at once into an Account is imported each time, its rows added once`() {
+        // Given a CommBank Account, and a file long enough for its Imports to overlap
+        val account = accounts.storeAccount().id
+        val rows = (1..500).map { """"01/12/2026","Coffee $it","-4.50","620.45"""" }
+        val file = (COMMBANK_FILE.lines().take(1) + rows).joinToString("\n")
+
+        // When it is sent four times at once, as a dialog closed and reopened mid-import does
+        val together = CyclicBarrier(4)
+        val results = Executors.newFixedThreadPool(4).use { senders ->
+            val send = Callable {
+                together.await()
+                importFile(account, content = file)
+            }
+            senders.invokeAll(List(4) { send }).map { it.get() }
+        }
+
+        // Then every Import is imported, one of them adding every row and the others skipping them all
+        assertThat(results.map { it.response.status }).containsOnly(201)
+        assertThat(results.map { JsonPath.read<Int>(it.response.contentAsString, "$.added") })
+            .containsExactlyInAnyOrder(500, 0, 0, 0)
+        assertThat(dsl.fetchCount(IMPORTED_TRANSACTION, IMPORTED_TRANSACTION.ACCOUNT_ID.eq(account))).isEqualTo(500)
+    }
+
+    /** The description of each Imported transaction the Account holds. */
+    private fun descriptionsIn(account: Long): List<String> =
+        dsl.selectFrom(IMPORTED_TRANSACTION).where(IMPORTED_TRANSACTION.ACCOUNT_ID.eq(account)).fetch { it.description }
 
     /** Imports [content], the made-up CommBank export unless given, into the Account, as the dialog sends it. */
     private fun importFile(account: Long, fileName: String = "everyday.csv", content: String = COMMBANK_FILE) =

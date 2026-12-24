@@ -32,15 +32,17 @@ class ImportsTest {
 
             override fun all() = error("not used")
 
-            override fun find(id: Long) = error("not used")
+            override fun findLocked(id: Long) = error("not used")
         }
         val NO_IMPORTS = object : ImportRepository {
             override fun record(
                 account: io.github.skrymer.njord.accounts.domain.Account,
                 file: ImportFile,
                 at: java.time.Instant,
-                reading: io.github.skrymer.njord.accounts.domain.Reading,
+                additions: io.github.skrymer.njord.accounts.domain.Additions,
             ) = error("not used")
+
+            override fun fingerprints(accountId: Long) = error("not used")
 
             override fun newestFirst() = error("not used")
         }

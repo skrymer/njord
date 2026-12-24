@@ -2,6 +2,7 @@ package io.github.skrymer.njord.accounts
 
 import io.github.skrymer.njord.accounts.domain.Account
 import io.github.skrymer.njord.accounts.domain.AccountName
+import io.github.skrymer.njord.accounts.domain.Additions
 import io.github.skrymer.njord.accounts.domain.Cents
 import io.github.skrymer.njord.accounts.domain.Import
 import io.github.skrymer.njord.accounts.domain.ImportFile
@@ -33,12 +34,21 @@ fun ImportRepository.storeImport(account: Account, vararg transactions: Imported
         account,
         ImportFile("made-up.csv", byteArrayOf()),
         Instant.parse("2026-12-10T09:30:00Z"),
-        Reading.Read(transactions.toList()),
+        Additions.of(account.id, Reading.Read(transactions.toList()), held = fingerprints(account.id)),
     )
 
 /** An Imported transaction as an Institution reports it, with a balance no test reads unless it names one. */
 fun importedTransaction(date: LocalDate, cents: Long, description: String = "Coffee Corner", balance: Long = 0) =
     ImportedTransaction(date, description, Cents(cents), Cents(balance))
+
+/** ADR 0001's volume: how many Imported transactions a year brings. */
+const val ROWS_A_YEAR = 5_000
+
+/** A date for each of a [year]'s [ROWS_A_YEAR] rows, oldest first and spread over it. */
+fun datesOver(year: Int): List<LocalDate> {
+    val first = LocalDate.of(year, 1, 1)
+    return (0 until ROWS_A_YEAR).map { first.plusDays((it.toLong() * first.lengthOfYear()) / ROWS_A_YEAR) }
+}
 
 /** Stores an Account through the port, at CommBank under a name of its own unless the test names them. */
 fun AccountRepository.storeAccount(

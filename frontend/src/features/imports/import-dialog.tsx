@@ -97,7 +97,8 @@ function Outcome({
       {/* Wrapped, not cut short: the sentence names the file and the Account, and both must read whole. */}
       <AlertDescription className="wrap-anywhere">
         {outcome.fileName}: {outcome.added}{" "}
-        {outcome.added === 1 ? "row" : "rows"} added to {outcome.account.name}
+        {outcome.added === 1 ? "row" : "rows"} added to {outcome.account.name},{" "}
+        {outcome.skipped} skipped as already imported
       </AlertDescription>
     </Alert>
   )

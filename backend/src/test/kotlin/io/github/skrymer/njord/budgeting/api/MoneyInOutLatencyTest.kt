@@ -1,5 +1,6 @@
 package io.github.skrymer.njord.budgeting.api
 
+import io.github.skrymer.njord.accounts.datesOver
 import io.github.skrymer.njord.accounts.importedTransaction
 import io.github.skrymer.njord.accounts.service.AccountRepository
 import io.github.skrymer.njord.accounts.service.ImportRepository
@@ -18,7 +19,6 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
-import java.time.LocalDate
 import kotlin.math.ceil
 
 /**
@@ -46,11 +46,9 @@ class MoneyInOutLatencyTest {
         repeat(ACCOUNTS) {
             val account = accounts.storeAccount()
             for (year in LAST_YEAR - YEARS + 1..LAST_YEAR) {
-                val first = LocalDate.of(year, 1, 1)
-                val days = first.lengthOfYear()
-                val rows = (0 until ROWS_A_YEAR).map { row ->
+                val rows = datesOver(year).mapIndexed { row, date ->
                     val cents = if (row % 10 == 0) 250_000L else -(row % 9_000 + 100L)
-                    importedTransaction(first.plusDays((row.toLong() * days) / ROWS_A_YEAR), cents)
+                    importedTransaction(date, cents)
                 }
                 imports.storeImport(account, *rows.toTypedArray())
             }
@@ -115,7 +113,6 @@ class MoneyInOutLatencyTest {
         const val ACCOUNTS = 3
         const val YEARS = 10
         const val LAST_YEAR = 2026
-        const val ROWS_A_YEAR = 5_000
         const val WARM_UP = 20
         const val SAMPLES = 200
         const val OK = 200

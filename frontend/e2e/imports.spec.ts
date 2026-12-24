@@ -39,15 +39,15 @@ async function chooseAccount(page: Page, dialog: Locator, name: string) {
   await page.getByRole("option", { name }).click()
 }
 
-/** Expects [element]'s text to end within [dialog]'s right edge. */
-async function expectTextWithin(element: Locator, dialog: Locator) {
+/** Expects [element]'s text, cut short or not, to end within [container]'s right edge. */
+async function expectTextWithin(element: Locator, container: Locator) {
   const textRight = await element.evaluate((node) => {
     const range = document.createRange()
     range.selectNodeContents(node)
     return range.getBoundingClientRect().right
   })
-  const dialogBox = (await dialog.boundingBox())!
-  expect(textRight).toBeLessThanOrEqual(dialogBox.x + dialogBox.width)
+  const box = (await container.boundingBox())!
+  expect(textRight).toBeLessThanOrEqual(box.x + box.width)
 }
 
 test("a refused file says why in the dialog, and its Import lists the reason in its details", async ({
@@ -272,13 +272,20 @@ test("the user imports a CommBank file and sees it on the Imports screen", async
   await chooseAccount(page, dialog, "Everyday")
   await dialog.getByRole("button", { name: "Import" }).click()
 
-  // Then the dialog says how many rows it added, and once closed the Imports list it first
+  // Then the dialog says how many rows it added and skipped, and once closed the Imports list it
+  // first, with both counts
   await expect(dialog.getByRole("status", { name: "Imported" })).toContainText(
-    "statement.csv: 3 rows added to Everyday"
+    "statement.csv: 3 rows added to Everyday, 2 skipped"
   )
   await page.keyboard.press("Escape")
   const rows = page.getByRole("table", { name: "Imports" }).getByRole("row")
   await expect(rows.nth(1)).toContainText("statement.csv")
+  await expect(
+    rows.nth(1).getByRole("cell", { name: "3", exact: true })
+  ).toBeVisible()
+  await expect(
+    rows.nth(1).getByRole("cell", { name: "2", exact: true })
+  ).toBeVisible()
   await expect(rows.nth(2)).toContainText("everyday-december.csv")
 })
 
@@ -371,6 +378,69 @@ test("long Account and file names are cut short on the Imports screen, which sta
   })
   await expect(page.getByTitle(accountName)).toBeVisible()
   await expect(page.getByTitle(fileName)).toBeVisible()
+})
+
+test("a file named for its Account and month shows its whole name at the width the app opens at", async ({
+  page,
+  network,
+}) => {
+  // Given the app's launch width less a long list's scrollbar, which Playwright hides, an Import of 5,000 rows and a Refused one
+  await page.setViewportSize({ width: 1000 - 15, height: 800 })
+  const fileName = "everyday-november.csv"
+  network.use(
+    handleListImports({
+      body: [{ ...firstImport, fileName, added: 5000 }, refusedImport],
+    })
+  )
+
+  // When the user opens the Imports screen
+  await page.goto("/imports")
+
+  // Then the file's name ends within the button that would cut it short
+  const name = page.getByRole("button", { name: fileName })
+  await expect(name).toBeVisible()
+  await expectTextWithin(name, name)
+})
+
+test("two Accounts whose names differ at the end show them whole, beside their files', at the width the app opens at", async ({
+  page,
+  network,
+}) => {
+  // Given the app's launch width less a long list's scrollbar, and an Import into each of two such Accounts
+  await page.setViewportSize({ width: 1000 - 15, height: 800 })
+  const accountNames = ["Everyday Offset Joint", "Everyday Offset Mine"]
+  const fileName = "everyday-november.csv"
+  network.use(
+    handleListImports({
+      body: accountNames.map((name, index) => ({
+        ...firstImport,
+        id: firstImport.id + index,
+        fileName,
+        added: 5000,
+        account: { ...firstImport.account, name },
+      })),
+    })
+  )
+
+  // When the user opens the Imports screen
+  await page.goto("/imports")
+
+  // Then each name fits the box that would cut it short, across and down
+  const table = page.getByRole("table", { name: "Imports" })
+  const files = table.getByText(fileName)
+  await expect(files).toHaveCount(2)
+  for (const shown of [
+    ...accountNames.map((name) => table.getByText(name)),
+    files.first(),
+  ]) {
+    await expect(shown).toBeVisible()
+    const cutShort = await shown.evaluate(
+      (node) =>
+        node.scrollWidth > node.clientWidth ||
+        node.scrollHeight > node.clientHeight
+    )
+    expect(cutShort, (await shown.textContent()) ?? "").toBe(false)
+  }
 })
 
 test("an import's outcome stays inside the dialog when the file has a long name", async ({
