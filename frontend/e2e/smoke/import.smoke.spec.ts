@@ -9,9 +9,9 @@ const statement = [
 
 test("the user creates an Account, imports a CommBank file into it and sees the Import listed", async ({
   page,
-}) => {
+}, testInfo) => {
   // Given a new Account's name and file name no earlier run of the smoke has used
-  const run = Date.now()
+  const run = `${process.env.SMOKE_RUN}-${testInfo.testId}-${testInfo.retry}`
   const accountName = `Smoke ${run}`
   const fileName = `smoke-${run}.csv`
   await page.goto("/imports")

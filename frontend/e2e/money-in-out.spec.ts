@@ -44,6 +44,7 @@ function months2026(dollars: [moneyIn: number, moneyOut: number][]) {
 
 /** The hovered month's figures, beside its column. */
 function tooltip(page: Page) {
+  // eslint-disable-next-line playwright/no-raw-locators -- Recharts' own wrapper has no role or name
   return chart(page).locator(".recharts-tooltip-wrapper")
 }
 
@@ -59,6 +60,7 @@ function column(page: Page, month: string) {
 
 /** What draws the band and the focus ring of a month's column. */
 function columnLabel(page: Page, month: string) {
+  // eslint-disable-next-line playwright/no-raw-locators -- a label has no role; its radio button has the name
   return chart(page).locator("label").filter({ hasText: month })
 }
 
@@ -212,9 +214,8 @@ test("while the months load, the screen shows their shape: three cards, the char
   // Then it shows a placeholder for each card's caption and figure, for the chart's title, its
   // totals, its legend and the chart itself, and for each of three rows' description and amount
   const loading = page.getByRole("status", { name: "Loading Money in & out" })
-  await expect(loading.locator('[data-slot="skeleton"]')).toHaveCount(
-    3 * 2 + 4 + 3 * 2
-  )
+  // eslint-disable-next-line playwright/no-restricted-locators -- a placeholder has no role, label or text
+  await expect(loading.getByTestId("skeleton")).toHaveCount(3 * 2 + 4 + 3 * 2)
   letGo()
   await expect(loading).toBeHidden()
 })
@@ -235,11 +236,10 @@ for (const width of [1024, 1280]) {
     )
     await page.setViewportSize({ width, height: 900 })
     await page.goto("/")
-    const placeholder = (await page
-      .getByRole("status", { name: "Loading Money in & out" })
-      .locator('[data-slot="card"]')
-      .first()
-      .boundingBox())!
+    const loading = page.getByRole("status", { name: "Loading Money in & out" })
+    // eslint-disable-next-line playwright/no-restricted-locators -- a placeholder has no role, label or text
+    const chartPlaceholder = loading.getByTestId("card").first()
+    const placeholder = (await chartPlaceholder.boundingBox())!
 
     // When the months arrive
     letGo()
@@ -270,7 +270,7 @@ test("clicking another month's column swaps the table's rows in one go, with no 
   const row = (name: string) => page.getByRole("cell", { name, exact: true })
   await expect(row("Rent")).toBeVisible()
   await page.clock.pauseAt(new Date("2026-12-20T01:10:00Z"))
-  const table = page.locator("table")
+  const table = page.getByRole("table")
   const height = async () => (await table.boundingBox())!.height
   const before = await height()
 
@@ -314,7 +314,8 @@ test("while a month's transactions load, its table shows three rows' shape under
   const loading = table.getByRole("status", {
     name: "Loading December 2026's transactions",
   })
-  await expect(loading.locator('[data-slot="skeleton"]')).toHaveCount(3 * 2)
+  // eslint-disable-next-line playwright/no-restricted-locators -- a placeholder has no role, label or text
+  await expect(loading.getByTestId("skeleton")).toHaveCount(3 * 2)
   letGo()
   await expect(loading).toBeHidden()
 })
@@ -441,6 +442,7 @@ test("the keyboard moves through the chart's months, with a ring on the one in f
 
   // And one Tab leaves the chart
   await page.keyboard.press("Tab")
+  // eslint-disable-next-line playwright/no-raw-locators -- whatever in the chart has the focus, of any role
   await expect(chart(page).locator(":focus")).toHaveCount(0)
 })
 
@@ -608,26 +610,34 @@ test("the chart has issue #56's look: rounded bars fading in their own colours, 
   })
 
   // And the net line glows in the accent colour, over a fill that fades from it
+  // eslint-disable-next-line playwright/no-raw-locators -- the drawn line has no role or name
   const line = plot.locator(".recharts-line-curve")
   await expect(line).toHaveCSS("stroke", accent)
+  // eslint-disable-next-line playwright/no-raw-locators -- the line's group has no role or name
   await expect(plot.locator(".recharts-line")).toHaveCSS(
     "filter",
     /drop-shadow/
   )
+  // eslint-disable-next-line playwright/no-raw-locators -- the fill has no role or name
   expect(await lookOf(plot.locator(".recharts-area-area"))).toEqual({
     fadesFrom: accent,
     curved: true,
   })
 
   // And only the amounts get grid lines, dashed, with a zero line and no axis lines
+  // eslint-disable-next-line playwright/no-raw-locators -- the zero line has no role or name
   await expect(plot.locator(".recharts-reference-line")).toHaveCount(1)
+  // eslint-disable-next-line playwright/no-raw-locators -- grid lines have no role or name
   const gridLines = plot.locator(".recharts-cartesian-grid-horizontal line")
   await expect(gridLines.first()).toHaveCSS("stroke-dasharray", "4px, 4px")
   await expect(gridLines).toHaveCount(await plot.getByText("$").count())
   await expect(
+    // eslint-disable-next-line playwright/no-raw-locators -- grid lines have no role or name
     plot.locator(".recharts-cartesian-grid-vertical line")
   ).toHaveCount(0)
+  // eslint-disable-next-line playwright/no-raw-locators -- axis lines have no role or name
   await expect(plot.locator(".recharts-cartesian-axis-line")).toHaveCount(0)
+  // eslint-disable-next-line playwright/no-raw-locators -- axis lines have no role or name
   await expect(plot.locator(".recharts-cartesian-axis-tick-line")).toHaveCount(
     0
   )
@@ -751,10 +761,13 @@ test("the amount axis names each amount once when every month's amounts are tiny
   await expect(chart(page).getByText("$0", { exact: true })).toBeVisible()
 
   // Then its amounts are whole dollars, none of them twice
-  const amounts = await chart(page)
-    .getByText(/^\$\d+$/)
-    .allTextContents()
-  expect(amounts).toEqual(["$0", "$1", "$2", "$3", "$4"])
+  await expect(chart(page).getByText(/^\$\d+$/)).toHaveText([
+    "$0",
+    "$1",
+    "$2",
+    "$3",
+    "$4",
+  ])
 })
 
 for (const { january, longest } of [
@@ -781,6 +794,7 @@ for (const { january, longest } of [
     // Then the axis's longest label starts inside the chart, and ends before January's column
     await expect(label).toBeVisible()
     const startsInside = async () => {
+      // eslint-disable-next-line playwright/no-raw-locators -- the drawing itself has no role or name
       const plot = (await chart(page)
         .locator("svg.recharts-surface")
         .boundingBox())!
@@ -822,6 +836,7 @@ test("hovering a month adds nothing to the plot but its band and its figures", a
   // Given the chart, with no month hovered
   await page.goto("/")
   await expect(mark(page, "November 2026, net")).toBeVisible()
+  // eslint-disable-next-line playwright/no-raw-locators -- every shape drawn, named or not
   const marks = chart(page).locator("svg.recharts-surface :is(circle, path)")
   const before = await marks.count()
 
@@ -914,6 +929,29 @@ test("figures take their direction's colour, a zero is muted, and the cards' fig
     await colourOf(page, "--muted-foreground")
   )
 })
+
+for (const { january, arrow, colour } of [
+  { january: [6_140, 4_610], arrow: "Up", colour: "--money-in" },
+  { january: [4_480, 5_890], arrow: "Down", colour: "--money-out" },
+] as const) {
+  test(`the ${arrow} arrow beside the months' Net takes its direction's colour`, async ({
+    page,
+    network,
+  }) => {
+    // Given 12 months with transactions in January alone
+    network.use(months2026([[...january]]))
+
+    // When the chart shows
+    await page.goto("/")
+
+    // Then the arrow beside its Net has the colour of the way it points
+    await expect(
+      chart(page)
+        .getByRole("group", { name: "Net" })
+        .getByRole("img", { name: arrow })
+    ).toHaveCSS("color", await colourOf(page, colour))
+  })
+}
 
 test("an Import's transactions show in the figures and the table without a reload", async ({
   page,

@@ -169,7 +169,7 @@ describe("the import dialog's New account", () => {
 
     // Then the Imports weren't read again: they still say they couldn't load
     expect(
-      screen.queryByRole("alert", {
+      screen.getByRole("alert", {
         name: "The Imports couldn't load",
         hidden: true,
       })

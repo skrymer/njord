@@ -3,10 +3,10 @@ import { format } from "date-fns"
 
 test("an Import's transactions this month show on Money in & out, in the table and the figures", async ({
   page,
-}) => {
+}, testInfo) => {
   // Given a new Account, and a CommBank file of two transactions dated today, whose descriptions
   // no earlier run of the smoke has used
-  const run = Date.now()
+  const run = `${process.env.SMOKE_RUN}-${testInfo.testId}-${testInfo.retry}`
   const accountName = `Smoke ${run}`
   const today = format(new Date(), "dd/MM/yyyy")
   const statement = [

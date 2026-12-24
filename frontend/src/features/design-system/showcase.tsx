@@ -87,11 +87,22 @@ export function Example({
 export function Frame({
   children,
   className,
+  label,
 }: {
   children: React.ReactNode
   className?: string
+  /** What tells it from the frames beside it, for a screen reader. */
+  label?: string
 }) {
-  return <Card className={cn("gap-0 py-0", className)}>{children}</Card>
+  return (
+    <Card
+      role={label ? "group" : undefined}
+      aria-label={label}
+      className={cn("gap-0 py-0", className)}
+    >
+      {children}
+    </Card>
+  )
 }
 
 /** The two-column grid blocks sit in. */

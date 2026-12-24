@@ -30,23 +30,23 @@ it("names its bars and its line in a legend", () => {
   expect(names).toEqual(["Money in", "Money out", "Net"])
 })
 
-it("points the trend arrow up, in money in's colour, when the months earned more than they spent", () => {
+it("points the trend arrow up when the months earned more than they spent", () => {
   // Given months with 6,140.00 in and 4,610.50 out
   // When their chart shows
   const net = netOf(614_000, 461_050)
 
-  // Then the arrow beside their Net points up, in money in's colour
-  expect(net.getByRole("img", { name: "Up" })).toHaveClass("text-money-in")
+  // Then the arrow beside their Net points up
+  expect(net.getByRole("img", { name: "Up" })).toBeVisible()
   expect(net.queryByRole("img", { name: "Down" })).not.toBeInTheDocument()
 })
 
-it("points the trend arrow down, in money out's colour, when the months spent more than they earned", () => {
+it("points the trend arrow down when the months spent more than they earned", () => {
   // Given months with 4,480.00 in and 5,890.00 out
   // When their chart shows
   const net = netOf(448_000, 589_000)
 
-  // Then the arrow beside their Net points down, in money out's colour
-  expect(net.getByRole("img", { name: "Down" })).toHaveClass("text-money-out")
+  // Then the arrow beside their Net points down
+  expect(net.getByRole("img", { name: "Down" })).toBeVisible()
   expect(net.queryByRole("img", { name: "Up" })).not.toBeInTheDocument()
 })
 

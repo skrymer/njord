@@ -358,6 +358,7 @@ describe("the Money in & out screen", () => {
     const october = screen.getByRole("option", { name: "October 2026" })
 
     // When the user picks October as 300 ms are up, before the screen draws again
+    // eslint-disable-next-line testing-library/no-unnecessary-act -- both steps must come before React draws again
     act(() => {
       vi.advanceTimersByTime(300)
       fireEvent.keyDown(october, { key: "Enter" })

@@ -3,6 +3,8 @@
 # again, for the verify walk-through (.claude/skrymer-ai.config.mjs) and the smokes' web server.
 # `up` returns once the backend answers on its port; `down` stops what `up` started, and nothing
 # else; `run` is `up` that stays in the foreground until it is stopped, then takes it down.
+# Each `up` starts on an empty database of its own, which `down` deletes, so no run leaves its rows for
+# the next, nor in backend/data, the database `just` runs the app on.
 set -eu
 
 # Its own path, resolved before the cd, so it can call itself however it was invoked.
@@ -10,6 +12,7 @@ self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$0")/../backend"
 pid_file=build/dev-backend.pid
 log=build/dev-backend.log
+data_dir=$PWD/build/dev-backend-data
 port=47508
 
 case "${1:-}" in
@@ -19,9 +22,11 @@ up)
     exit 1
   fi
   mkdir -p build
+  # One that a killed run left behind.
+  rm -rf "$data_dir"
   # No long-lived daemon, so Gradle and the app it forks descend from this process, which `down`
   # stops them through; Gradle's single-use daemon takes a process group of its own.
-  SPRING_PROFILES_ACTIVE=dev ./gradlew --no-daemon bootRun >"$log" 2>&1 &
+  APP_DATA_DIR="$data_dir" SPRING_PROFILES_ACTIVE=dev ./gradlew --no-daemon bootRun >"$log" 2>&1 &
   echo $! >"$pid_file"
   i=0
   until curl -s -o /dev/null "http://127.0.0.1:$port/"; do
@@ -52,6 +57,7 @@ down)
     sleep 1
   done
   rm -f "$pid_file"
+  rm -rf "$data_dir"
   ;;
 run)
   sh "$self" up
