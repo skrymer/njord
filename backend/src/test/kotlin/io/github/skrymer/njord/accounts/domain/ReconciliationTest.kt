@@ -384,6 +384,21 @@ class ReconciliationTest {
     }
 
     @Test
+    fun `the next file isn't flagged for a re-sorted one before it, whose oldest day's amounts cancel out`() {
+        // Given an Account at $100.00 from a file sorted oldest first, $50.00 going in and out on its first day
+        val held = imported(
+            row(1, 5_000, balance = 15_000, "Transfer in"),
+            row(1, -5_000, balance = 10_000, "Bill"),
+        )
+
+        // When the next file, in the bank's own order, is imported
+        val additions = importing(held, row(3, -500, balance = 9_000), row(2, -500, balance = 9_500))
+
+        // Then the Import isn't flagged
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
     fun `a file that fills a gap isn't flagged, once every row between is in`() {
         // Given an Account with a gap: $100.00 at 3 December, and $55.00 at 9 December after $5.00 out
         val held = imported(row(3, -2_000, balance = 10_000)) + imported(row(9, -500, balance = 5_500))
