@@ -47,10 +47,14 @@ class Reconciliation(private val held: List<FingerprintedTransaction>, file: Lis
         val heldDay = Day(held.map { it.transaction }.on(date), before)
         val moves = unlisted.map { it.amount }.runningReduce(Cents::plus)
         val missed = moves.find { heldDay.start + it == fileDay.start }
+        val misfit = mismatchAt(date, expected, fileDay.end)
+            ?: mismatchAt(date, heldDay.start + heldDay.moved - moves.last(), fileDay.end)
+        val everyAmount = balanceAfter(opening, transactions.filter { it.date <= date })
         return when {
+            misfit == null -> null
             missed != null -> mismatchAt(date, expected + missed, fileDay.end)
-            listOf(expected, heldDay.start + heldDay.moved - moves.last()).all { it == fileDay.end } -> null
-            else -> mismatchAt(date, balanceAfter(opening, transactions.filter { it.date <= date }), fileDay.end)
+            // Every amount can come to what a file says that doesn't fit the held rows.
+            else -> mismatchAt(date, everyAmount, fileDay.end) ?: misfit
         }
     }
 

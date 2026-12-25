@@ -183,6 +183,68 @@ class ReconciliationTest {
     }
 
     @Test
+    fun `another Account's file ending on the only day held is flagged though that day's amounts cancel out`() {
+        // Given an Account holding only 10 December, which started from $500.00 and came back to it
+        val held = imported(
+            row(10, -40_000, balance = 50_000, "Rent"),
+            row(10, 40_000, balance = 90_000, "Transfer from savings"),
+        )
+
+        // When another Account's days up to that one are imported, ending at $2,555.00
+        val additions = importing(
+            held,
+            row(10, -4_500, balance = 255_500, "Swim class"),
+            row(1, 180_000, balance = 260_000, "Salary"),
+        )
+
+        // Then it is flagged, for the $500.00 the held rows started from
+        assertEquals(
+            "The balance at 10 Dec 2026 should be $500.00, but the file says $2,555.00. The file may be another " +
+                "Account's, or transactions may be missing.",
+            additions.reason,
+        )
+    }
+
+    @Test
+    fun `a gap is flagged though the missing amount came and went on the Account's oldest day`() {
+        // Given an Account that got $200.00 and paid it back on 1 December, and paid for lunch on the 8th
+        val held = imported(
+            row(8, -5_000, balance = 45_000, "Lunch"),
+            row(1, -20_000, balance = 50_000, "Card repayment"),
+            row(1, 20_000, balance = 70_000, "Transfer from savings"),
+        )
+
+        // When a file of the 8th is imported that leaves out that day's $200.00 transfer
+        val additions = importing(held, row(8, -4_300, balance = 60_700, "Fuel"))
+
+        // Then it is flagged, for the $407.00 the Account's amounts come to
+        assertEquals(
+            "The balance at 8 Dec 2026 should be $407.00, but the file says $607.00. The file may be another " +
+                "Account's, or transactions may be missing.",
+            additions.reason,
+        )
+    }
+
+    @Test
+    fun `an older file isn't flagged when the held row after its last one takes that one back`() {
+        // Given an Account whose oldest row is a $50.00 refund on 10 December, which left $2,556.00
+        val held = imported(
+            row(12, -6_400, balance = 249_200, "Dinner"),
+            row(10, 5_000, balance = 255_600, "Hotel hold refund"),
+        )
+
+        // When the days up to the $50.00 hold before it are imported
+        val additions = importing(
+            held,
+            row(10, -5_000, balance = 250_600, "Hotel hold"),
+            row(1, 180_000, balance = 255_600, "Salary"),
+        )
+
+        // Then the Import isn't flagged
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
     fun `a file that starts partway through the last held day isn't flagged for that day's earlier rows`() {
         // Given an Account whose 5 December started from $100.00: $30.00 out, then $20.00 out
         val held = imported(row(5, -2_000, balance = 5_000, "Dinner"), row(5, -3_000, balance = 7_000, "Lunch"))
