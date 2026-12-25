@@ -21,7 +21,7 @@ class JooqImportRepository(private val dsl: DSLContext) : ImportRepository {
     override fun held(accountId: Long): List<FingerprintedTransaction> =
         dsl.selectFrom(IMPORTED_TRANSACTION)
             .where(IMPORTED_TRANSACTION.ACCOUNT_ID.eq(accountId))
-            // an Import's rows are stored in its file's order, newest first
+            // an Import's rows are stored in its file's order, so a higher id is a row further down the file
             .orderBy(IMPORTED_TRANSACTION.DATE, IMPORTED_TRANSACTION.IMPORT_ID, IMPORTED_TRANSACTION.ID.desc())
             .fetch { stored ->
                 val occurrence = checkNotNull(stored.occurrence) { "A stored transaction has an occurrence" }

@@ -9,8 +9,9 @@ data class Refusal(val row: Int, val field: String, val reason: String)
 /** What an Importer made of a file: every row read, or the whole file refused. */
 sealed interface Reading {
     /**
-     * Every row read, those the Account already holds included: none from a refused file. Newest first, so an
-     * Importer whose format lists its rows otherwise puts them in that order.
+     * Every row read, those the Account already holds included: none from a refused file. They keep the file's order,
+     * which an Importer turns newest first where its format lists rows otherwise. The user may have re-sorted the
+     * file, so a row's date and balance tell its place, not its position.
      */
     val transactions: List<ImportedTransaction>
 

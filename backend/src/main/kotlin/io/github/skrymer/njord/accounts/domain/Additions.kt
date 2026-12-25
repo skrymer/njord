@@ -50,8 +50,8 @@ data class Additions(
         }
 
         /**
-         * Each of a Reading's [rows] with its Fingerprint. They are newest first, so identical rows are counted
-         * from the end: the oldest keeps its occurrence when a newer file lists a later one above it.
+         * Each of a Reading's [rows] with its Fingerprint. A file lists them newest first, so identical ones are
+         * counted from the end: the oldest keeps its occurrence when a newer file lists a later one above it.
          */
         private fun fingerprinted(accountId: Long, rows: List<ImportedTransaction>): List<FingerprintedTransaction> {
             val seen = mutableMapOf<Fingerprint, Int>()

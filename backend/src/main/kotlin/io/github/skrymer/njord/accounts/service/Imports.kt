@@ -17,8 +17,8 @@ import java.time.Instant
 /** Where Imports and the Imported transactions they add are kept. */
 interface ImportRepository {
     /**
-     * The Imported transactions the Account holds, each with its Fingerprint: oldest first, and a day's in the
-     * Institution's own order, an earlier Import's before a later one's.
+     * The Imported transactions the Account holds, each with its Fingerprint: oldest day first, and within a day an
+     * earlier Import's before a later one's, each Import's from its file's last row to its first.
      */
     fun held(accountId: Long): List<FingerprintedTransaction>
 
