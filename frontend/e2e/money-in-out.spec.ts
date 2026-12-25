@@ -859,7 +859,11 @@ test("the chart is drawn whole at once, with nothing sliding in", async ({
       for (const name of ["line-curve", "area-area"]) {
         const drawn = document.querySelector(`.recharts-${name}`)
         if (drawn && !(name in first)) {
-          const clip = drawn.closest("[clip-path*=animationClipPath]")
+          // Recharts names a clip on the fill's first draw even with its animation off. Only one that
+          // exists hides anything.
+          const clip =
+            drawn.closest("[clip-path*=animationClipPath]") &&
+            document.querySelector("clipPath[id^=animationClipPath]")
           first[name] =
             `${drawn.getAttribute("stroke-dasharray") ?? "whole"}${clip ? ", clipped" : ""}`
         }
