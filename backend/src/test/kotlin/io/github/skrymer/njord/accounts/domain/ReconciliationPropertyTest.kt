@@ -51,9 +51,14 @@ class ReconciliationPropertyTest {
         // Given random Accounts, each exported in files that start and end at any row
         val accounts = List(ACCOUNTS) { history().let { rows -> rows to exports(rows) } }
 
-        // When the files are looked through for one that ends on a refund, with a later row of that day in the next
+        // When the files are looked through for one that ends on a hold and its refund, with a new row next
         val dinners = accounts.sumOf { (rows, files) ->
-            files.zipWithNext().count { (file, next) -> next.first == file.last + 1 && rows.dinnerAt(next.first) }
+            files.indices.drop(1).count { index ->
+                val dinner = files[index].first
+                val earlier = files.take(index)
+                val newRow = earlier.none { dinner in it }
+                newRow && earlier.last().last == dinner - 1 && dinner - 2 in earlier.last() && rows.dinnerAt(dinner)
+            }
         }
 
         // Then there are many
@@ -75,40 +80,40 @@ class ReconciliationPropertyTest {
         }.filter { (_, file) -> file.isNotEmpty() }
 
         // When the other Account's file is imported into the first
-        val flags = pairs.mapNotNull { (held, file) ->
+        val (unflagged, flagged) = pairs.map { (held, file) ->
             val everyAmount = held.last().balance.value + file.sumOf { it.amount.value }
-            flagOn(held, file, should = everyAmount, says = file.last().balance.value)
-        }
+            imported(held, file, should = everyAmount, says = file.last().balance.value)
+        }.partition { it.flag == null }
 
         // Then nearly every one is flagged, as few fit by chance, and each flag names both
-        assertTrue(flags.size > pairs.size * 9 / 10, "only ${flags.size} of ${pairs.size} were flagged")
-        assertEquals(emptyList(), flags.filterNot { it.namesBoth }.take(SHOWN))
+        assertTrue(unflagged.size < pairs.size / 10, "${unflagged.size} weren't flagged: ${unflagged.take(SHOWN)}")
+        assertEquals(emptyList(), flagged.filterNot { it.namesBoth }.take(SHOWN))
     }
 
-    /** A flag's reason and the rows it is about, and whether it names both balances it is to name. */
-    private data class Flag(
-        val reason: String,
+    /** A [file] imported into an Account that held [held], its [flag] if any, and whether that names both balances. */
+    private data class Imported(
+        val flag: String?,
         val held: List<ImportedTransaction>,
         val file: List<ImportedTransaction>,
         val namesBoth: Boolean,
     )
 
     /**
-     * The flag on a [file] imported into an Account that holds [held], both as the bank lists them, which is to name
-     * what the balance [should] be and what the file [says]. Null when the file isn't flagged.
+     * Imports a [file] into an Account that holds [held], both as the bank lists them. A flag on it is to name what
+     * the balance [should] be and what the file [says].
      */
-    private fun flagOn(
+    private fun imported(
         held: List<ImportedTransaction>,
         file: List<ImportedTransaction>,
         should: Long,
         says: Long,
-    ): Flag? {
+    ): Imported {
         val holding = Additions.of(EVERYDAY, Reading.Read(held.asReversed()), emptyList()).transactions.asReversed()
-        val reason = Additions.of(EVERYDAY, Reading.Read(file.asReversed()), holding).reason ?: return null
-        val named = DOLLARS.findAll(reason.replace("−\u2060", "-"))
+        val flag = Additions.of(EVERYDAY, Reading.Read(file.asReversed()), holding).reason
+        val named = DOLLARS.findAll(flag.orEmpty().replace("−\u2060", "-"))
             .map { it.destructured }
             .map { (sign, dollars) -> (sign + dollars.filter(Char::isDigit)).toLong() }
-        return Flag(reason, held, file, namesBoth = named.toList() == listOf(should, says))
+        return Imported(flag, held, file, namesBoth = named.toList() == listOf(should, says))
     }
 
     @Test
@@ -120,14 +125,14 @@ class ReconciliationPropertyTest {
         }.filter { (_, file) -> file.isNotEmpty() }
 
         // When the other Account's file is imported into the first
-        val flags = pairs.mapNotNull { (held, file) ->
+        val (unflagged, flagged) = pairs.map { (held, file) ->
             val heldStart = held.first().let { it.balance - it.amount }
-            flagOn(held, file, should = file.last().balance.value, says = heldStart.value)
-        }
+            imported(held, file, should = file.last().balance.value, says = heldStart.value)
+        }.partition { it.flag == null }
 
         // Then nearly every one is flagged, as few fit by chance, and each flag names both
-        assertTrue(flags.size > pairs.size * 9 / 10, "only ${flags.size} of ${pairs.size} were flagged")
-        assertEquals(emptyList(), flags.filterNot { it.namesBoth }.take(SHOWN))
+        assertTrue(unflagged.size < pairs.size / 10, "${unflagged.size} weren't flagged: ${unflagged.take(SHOWN)}")
+        assertEquals(emptyList(), flagged.filterNot { it.namesBoth }.take(SHOWN))
     }
 
     /**
@@ -157,7 +162,8 @@ class ReconciliationPropertyTest {
         var first = random.nextInt(rows.size)
         var last = random.nextInt(first, rows.size)
         return listOf(first..last) + List(FILES - 1) {
-            val from = random.nextInt((last + 2).coerceAtMost(rows.size))
+            val next = (last + 1).coerceAtMost(rows.lastIndex)
+            val from = if (random.nextInt(3) == 0) next else random.nextInt(next + 1)
             val to = random.nextInt(maxOf(from, first - 1), rows.size)
             first = minOf(first, from)
             last = maxOf(last, to)
