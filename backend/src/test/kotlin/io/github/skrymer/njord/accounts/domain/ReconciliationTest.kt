@@ -248,6 +248,106 @@ class ReconciliationTest {
     }
 
     @Test
+    fun `a re-sorted file isn't flagged for a newest day whose amounts cancel out`() {
+        // Given an Account that holds nothing
+        val held = emptyList<FingerprintedTransaction>()
+
+        // When a file sorted oldest first is imported, $50.00 going in and out again on its newest day
+        val additions = importing(
+            held,
+            row(1, 10_000, balance = 10_000, "Salary"),
+            row(2, 5_000, balance = 15_000, "Transfer in"),
+            row(2, -5_000, balance = 10_000, "Bill"),
+        )
+
+        // Then the Import isn't flagged
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
+    fun `an Account whose oldest day's amounts cancel out isn't flagged for not telling where it opened`() {
+        // Given an Account holding only a $30.00 refund, which brought it from $70.00 to $100.00
+        val held = imported(row(5, 3_000, balance = 10_000, "Refund"))
+
+        // When a file adds the $30.00 lunch before it, which had brought the Account down from $100.00, and a coffee
+        val additions = importing(
+            held,
+            row(6, -500, balance = 9_500, "Coffee"),
+            row(5, 3_000, balance = 10_000, "Refund"),
+            row(5, -3_000, balance = 7_000, "Lunch"),
+        )
+
+        // Then both are added, and the Import isn't flagged
+        assertEquals(2, additions.transactions.size)
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
+    fun `an older file joins up with a held day whose amounts cancel out, whichever way that day was sorted`() {
+        // Given an Account holding a day sorted oldest first, $50.00 going in and out again from $100.00
+        val held = imported(row(10, 5_000, balance = 15_000, "Transfer in"), row(10, -5_000, balance = 10_000, "Bill"))
+
+        // When the days before are imported, ending at that $100.00
+        val additions = importing(held, row(5, -2_000, balance = 10_000), row(1, 12_000, balance = 12_000))
+
+        // Then the Import isn't flagged
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
+    fun `importing a file again isn't flagged for a row a later file listed earlier in its day`() {
+        // Given an Account holding a day's $30.00 lunch, and the $20.00 dinner a later file listed before it
+        val lunch = row(5, -3_000, balance = 7_000, "Lunch")
+        val held = imported(lunch).let { first ->
+            val later = importing(
+                first,
+                row(5, -3_000, balance = 5_000, "Lunch"),
+                row(5, -2_000, balance = 8_000, "Dinner"),
+            )
+            first + later.transactions
+        }
+
+        // When the first file is imported again
+        val additions = importing(held, lunch)
+
+        // Then it adds nothing, and isn't flagged
+        assertEquals(0, additions.transactions.size)
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
+    fun `a file that fills a gap in the middle of a held day isn't flagged for that day's other rows`() {
+        // Given an Account holding a day that started from $100.00, the $10.00 lunch between its other rows missing
+        val held = imported(row(5, -2_000, balance = 5_000, "Dinner"), row(5, -2_000, balance = 8_000, "Breakfast"))
+
+        // When a file with the lunch alone is imported
+        val additions = importing(held, row(5, -1_000, balance = 7_000, "Lunch"))
+
+        // Then the Import isn't flagged
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
+    fun `a file made partway through a held day whose amounts cancel out isn't flagged for its later rows`() {
+        // Given an Account at $100.00, holding a day sorted oldest first: a $50.00 bill, then its refund
+        val held = imported(
+            row(1, 10_000, balance = 10_000, "Salary"),
+            row(5, -5_000, balance = 5_000, "Bill"),
+            row(5, 5_000, balance = 10_000, "Refund"),
+        )
+
+        // When a file made before the refund is imported
+        val additions = importing(
+            held,
+            row(5, -5_000, balance = 5_000, "Bill"),
+            row(1, 10_000, balance = 10_000, "Salary"),
+        )
+
+        // Then the Import isn't flagged
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
     fun `another Account's file re-sorted oldest first is flagged at its newest day`() {
         // Given an Account holding $100.00 at 1 December
         val held = imported(row(1, 10_000, balance = 10_000))
@@ -258,6 +358,26 @@ class ReconciliationTest {
         // Then it is flagged there, for the $130.00 expected
         assertEquals(
             "The balance at 5 Dec 2026 should be $130.00, but the file says $800.00. The file may be another " +
+                "Account's, or transactions may be missing.",
+            additions.reason,
+        )
+    }
+
+    @Test
+    fun `another Account's file is flagged though its newest day's amounts cancel out`() {
+        // Given an Account holding $100.00 at 1 December
+        val held = imported(row(1, 10_000, balance = 10_000))
+
+        // When a file is imported whose newest day went from $800.00 to $850.00 and back
+        val additions = importing(
+            held,
+            row(5, -5_000, balance = 80_000, "Bill"),
+            row(5, 5_000, balance = 85_000, "Transfer in"),
+        )
+
+        // Then it is flagged, for the $100.00 expected and the $800.00 reported
+        assertEquals(
+            "The balance at 5 Dec 2026 should be $100.00, but the file says $800.00. The file may be another " +
                 "Account's, or transactions may be missing.",
             additions.reason,
         )

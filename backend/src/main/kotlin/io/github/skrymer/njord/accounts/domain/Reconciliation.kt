@@ -6,8 +6,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * The Imported transactions an Account [held] and the ones a [file], newest row first, lists, checked against the
- * balances the Institution reported. The held ones come in any order of their days, but oldest first within one.
+ * The Imported transactions an Account [held] and the ones a [file] lists, checked against the balances the
+ * Institution reported. A day's rows come in the order of the files they were in, taken as newest first, which holds
+ * unless the user re-sorted one: only where the day's balances don't tell its order does that one decide.
  */
 class Reconciliation(private val held: List<FingerprintedTransaction>, file: List<FingerprintedTransaction>) {
     private val file = file.map { it.transaction }.asReversed()
@@ -24,22 +25,27 @@ class Reconciliation(private val held: List<FingerprintedTransaction>, file: Lis
      */
     fun mismatch(): String? {
         val newest = file.maxOfOrNull { it.date } ?: return null
-        return mismatchAt(newest) ?: mismatchAfter(newest)
+        val mismatches = Day(transactions.on(transactions.first().date)).starts
+            .map { opening -> mismatchAt(newest, opening) ?: mismatchAfter(newest, opening) }
+        return if (null in mismatches) null else mismatches.first()
     }
 
-    private fun mismatchAt(date: LocalDate): String? {
-        val fileDay = Day(file.on(date))
-        val expected = balanceAfter(transactions.filter { it.date < date }) + fileDay.moved
+    private fun mismatchAt(date: LocalDate, opening: Cents): String? {
+        val before = balanceAfter(opening, transactions.filter { it.date < date })
+        val fileDay = Day(file.on(date), before)
+        val expected = before + fileDay.moved
         val unlisted = held.filter { it.fingerprint !in listed }.map { it.transaction }.on(date)
         if (unlisted.isEmpty()) return mismatchAt(date, expected, fileDay.end)
 
-        // The file starts after the held rows of its newest day it doesn't list, or was made before them.
-        val heldDay = Day(held.map { it.transaction }.on(date))
-        val missed = Day(unlisted).moved
-        return if (heldDay.start + missed == fileDay.start) {
+        // The file starts after one or more of the held rows of that day it doesn't list, or was made before them.
+        val heldDay = Day(held.map { it.transaction }.on(date), before)
+        val moves = unlisted.map { it.amount }.runningReduce(Cents::plus)
+        val missed = moves.find { heldDay.start + it == fileDay.start }
+        return if (missed != null) {
             mismatchAt(date, expected + missed, fileDay.end)
         } else {
-            mismatchAt(date, expected, fileDay.end) ?: mismatchAt(date, heldDay.end - missed, fileDay.end)
+            mismatchAt(date, expected, fileDay.end)
+                ?: mismatchAt(date, heldDay.start + heldDay.moved - moves.last(), fileDay.end)
         }
     }
 
@@ -48,10 +54,10 @@ class Reconciliation(private val held: List<FingerprintedTransaction>, file: Lis
             "The balance at ${date.format(DATE)} should be $should, but the file says $says."
         }
 
-    private fun mismatchAfter(date: LocalDate): String? {
+    private fun mismatchAfter(date: LocalDate, opening: Cents): String? {
         val next = transactions.firstOrNull { it.date > date }?.date ?: return null
-        val expected = balanceAfter(transactions.filter { it.date <= date })
-        return compare(expected, Day(transactions.on(next)).start) { should, starts ->
+        val expected = balanceAfter(opening, transactions.filter { it.date <= date })
+        return compare(expected, Day(transactions.on(next), expected).start) { should, starts ->
             "The balance before ${next.format(DATE)} should be $should, " +
                 "but the transactions already imported there start from $starts."
         }
@@ -61,9 +67,9 @@ class Reconciliation(private val held: List<FingerprintedTransaction>, file: Lis
     private fun compare(expected: Cents, reported: Cents, say: (String, String) -> String): String? =
         if (expected == reported) null else "${say(dollars(expected), dollars(reported))} $CAUSES"
 
-    /** What the Account's Opening balance and the amounts of its [oldest] transactions come to. */
-    private fun balanceAfter(oldest: List<ImportedTransaction>) =
-        oldest.fold(Day(transactions.on(transactions.first().date)).start) { balance, row -> balance + row.amount }
+    /** What the Account's [opening] balance and the amounts of its [oldest] transactions come to. */
+    private fun balanceAfter(opening: Cents, oldest: List<ImportedTransaction>) =
+        oldest.fold(opening) { balance, row -> balance + row.amount }
 
     private fun List<ImportedTransaction>.on(date: LocalDate) = filter { it.date == date }
 
@@ -85,14 +91,18 @@ class Reconciliation(private val held: List<FingerprintedTransaction>, file: Lis
 /**
  * One day's [rows], oldest first, at least one. Its balances tell where it starts and ends whatever order the rows
  * came in: a row's balance is what the next one starts from. Where they don't tell, as when the Institution listed
- * the day in another order in between, the first and last row do.
+ * the day in another order in between, the first and last row do. A day whose amounts cancel out may start from any
+ * of its balances, so it starts from the [expected] one when that is among them.
  */
-private class Day(rows: List<ImportedTransaction>) {
+private class Day(rows: List<ImportedTransaction>, private val expected: Cents? = null) {
     private val before = rows.map { it.balance - it.amount }
     private val after = rows.map { it.balance }
 
     /** What the Account held before the day. */
     val start: Cents = onlyOneIn(before, after) ?: before.first()
+
+    /** Every balance the day may start from, [start] first: any of its balances when its amounts cancel out. */
+    val starts: List<Cents> = if (before.sortedBy { it.value } == after.sortedBy { it.value }) before else listOf(start)
 
     /** What the Account held after the day. */
     val end: Cents = onlyOneIn(after, before) ?: after.last()
@@ -100,10 +110,13 @@ private class Day(rows: List<ImportedTransaction>) {
     /** What the day's amounts come to. */
     val moved: Cents = rows.map { it.amount }.reduce(Cents::plus)
 
-    /** The one balance left of [balances] once each of [others] is taken out once, or null when it isn't just one. */
+    /**
+     * The one balance left of [balances] once each of [others] is taken out once. When none is left, the [expected]
+     * one if they hold it. Null when they don't tell.
+     */
     private fun onlyOneIn(balances: List<Cents>, others: List<Cents>): Cents? {
         val left = balances.toMutableList()
         others.forEach { left.remove(it) }
-        return left.distinct().singleOrNull()
+        return if (left.isEmpty()) expected?.takeIf { it in balances } else left.distinct().singleOrNull()
     }
 }
