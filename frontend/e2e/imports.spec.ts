@@ -380,55 +380,103 @@ test("long Account and file names are cut short on the Imports screen, which sta
   await expect(page.getByTitle(fileName)).toBeVisible()
 })
 
-test("a file named for its Account and month shows its whole name at the width the app opens at", async ({
+/** Imports enough to make the page scroll, so its scrollbar takes its share of the width. */
+const earlierImports = Array.from({ length: 40 }, (_, index) => ({
+  ...firstImport,
+  id: firstImport.id + 100 + index,
+  fileName: `earlier-${index}.csv`,
+}))
+
+/** That [page] is longer than its window. */
+const expectToScroll = (page: Page) =>
+  expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document.documentElement.scrollHeight >
+          document.documentElement.clientHeight
+      )
+    )
+    .toBe(true)
+
+test("a long list of Imports shows the page's scrollbar, which takes its share of the width", async ({
   page,
   network,
 }) => {
-  // Given the app's launch width less a long list's scrollbar, which Playwright hides, an Import of 5,000 rows and a Refused one
-  await page.setViewportSize({ width: 1000 - 15, height: 800 })
+  // Given Imports enough to scroll
+  network.use(handleListImports({ body: earlierImports }))
+
+  // When the user opens the Imports screen
+  await page.goto("/imports")
+
+  // Then the scrollbar leaves the page less than the window's width
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.innerWidth - document.documentElement.clientWidth
+      )
+    )
+    .toBeGreaterThan(0)
+})
+
+test("a file named for its Account and month shows its whole name at the narrowest width the app goes to", async ({
+  page,
+  network,
+}) => {
+  // Given the app's narrowest window, an Import of 5,000 rows, a Refused one, and earlier ones enough to scroll
+  await page.setViewportSize({ width: 1024, height: 800 })
   const fileName = "everyday-november.csv"
   network.use(
     handleListImports({
-      body: [{ ...firstImport, fileName, added: 5000 }, refusedImport],
+      body: [
+        { ...firstImport, fileName, added: 5000 },
+        refusedImport,
+        ...earlierImports,
+      ],
     })
   )
 
   // When the user opens the Imports screen
   await page.goto("/imports")
 
-  // Then the file's name ends within the button that would cut it short
+  // Then the page scrolls, and the file's name ends within the button that would cut it short
   const name = page.getByRole("button", { name: fileName })
   await expect(name).toBeVisible()
+  await expectToScroll(page)
   await expectTextWithin(name, name)
 })
 
-test("two Accounts whose names differ at the end show them whole, beside their files', at the width the app opens at", async ({
+test("two Accounts whose names differ at the end show them whole, beside their files', at the narrowest width the app goes to", async ({
   page,
   network,
 }) => {
-  // Given the app's launch width less a long list's scrollbar, and an Import into each of two such Accounts
-  await page.setViewportSize({ width: 1000 - 15, height: 800 })
+  // Given the app's narrowest window, an Import into each of two such Accounts, and earlier ones enough to scroll
+  await page.setViewportSize({ width: 1024, height: 800 })
   const accountNames = ["Everyday Offset Joint", "Everyday Offset Mine"]
   const fileName = "everyday-november.csv"
   network.use(
     handleListImports({
-      body: accountNames.map((name, index) => ({
-        ...firstImport,
-        id: firstImport.id + index,
-        fileName,
-        added: 5000,
-        account: { ...firstImport.account, name },
-      })),
+      body: [
+        ...accountNames.map((name, index) => ({
+          ...firstImport,
+          id: firstImport.id + index,
+          fileName,
+          added: 5000,
+          account: { ...firstImport.account, name },
+        })),
+        ...earlierImports,
+      ],
     })
   )
 
   // When the user opens the Imports screen
   await page.goto("/imports")
 
-  // Then each name fits the box that would cut it short, across and down
+  // Then the page scrolls, and each name fits the box that would cut it short, across and down
   const table = page.getByRole("table", { name: "Imports" })
   const files = table.getByText(fileName)
   await expect(files).toHaveCount(2)
+  await expectToScroll(page)
   for (const shown of [
     ...accountNames.map((name) => table.getByText(name)),
     files.first(),

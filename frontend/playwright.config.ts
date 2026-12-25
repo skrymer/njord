@@ -1,5 +1,12 @@
 import { defineConfig, devices } from "@playwright/test"
 
+// Playwright hides a headless Chromium's scrollbars, which would make a page that scrolls wider here
+// than in a user's browser.
+export const CHROMIUM = {
+  ...devices["Desktop Chrome"],
+  launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] },
+}
+
 export default defineConfig({
   testDir: "./e2e",
   // The real-stack smokes run on their own config: playwright.smoke.config.ts.
@@ -13,7 +20,7 @@ export default defineConfig({
     // The components name their own parts in it, so none carries an attribute for the tests alone.
     testIdAttribute: "data-slot",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [{ name: "chromium", use: CHROMIUM }],
   webServer: {
     command: "pnpm dev",
     url: "http://localhost:5173",

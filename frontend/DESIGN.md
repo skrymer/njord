@@ -11,8 +11,9 @@ that line up.
 - **Density:** compact. 32px controls, 8px radius on controls, tables with 36px rows, generous only
   around page headings.
 - **Signature:** money in a tabular figure, coloured by its direction, never shouted.
-- **Platform:** desktop only, in the Electron shell. Layouts target windows 1024px wide and up.
-  A list's scrollbar takes some of that. Nothing is designed for phones.
+- **Platform:** desktop only, in the Electron shell. Layouts target windows 1024px wide and up,
+  the narrowest the app's window goes. A list's scrollbar takes some of that. Nothing is designed
+  for phones.
 - **Live reference:** the design page renders every token and component below. `just up` opens
   it in the shell, and `just frontend` serves it at `http://localhost:5173/design`.
 

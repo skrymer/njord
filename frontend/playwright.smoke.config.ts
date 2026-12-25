@@ -1,4 +1,5 @@
-import { defineConfig, devices } from "@playwright/test"
+import { defineConfig } from "@playwright/test"
+import { CHROMIUM } from "./playwright.config"
 
 // Keys each run's rows, so they are its own on any database. The workers inherit it.
 process.env.SMOKE_RUN ??= String(Date.now())
@@ -10,7 +11,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: "list",
   use: { baseURL: "http://localhost:5173", trace: "retain-on-failure" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [{ name: "chromium", use: CHROMIUM }],
   webServer: [
     {
       command: "sh ../scripts/dev-backend.sh run",
