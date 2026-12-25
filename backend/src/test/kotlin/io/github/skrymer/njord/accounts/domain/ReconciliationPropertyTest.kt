@@ -8,7 +8,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * What the balance rule holds for any file, on random ones: no two rows of an Account are identical.
+ * What the balance rule holds for any file, on random ones. Only files of whole days list identical rows: which of
+ * two an Account holds isn't told when a file cuts between them.
  *
  * Judge a change of the rule by the files whose verdict changed, and the everyday event each stands for (a hold,
  * its refund, then dinner), never by how few they are.
@@ -19,12 +20,17 @@ class ReconciliationPropertyTest {
     @Test
     fun `a right file of whole days is never flagged, however it was sorted and whenever it is imported`() {
         // Given random Accounts, each exported in files of whole days that overlap or follow on from each other
-        val accounts = List(ACCOUNTS) { history().let { rows -> exports(rows).map { rows.wholeDays(it) } } }
+        val accounts = List(ACCOUNTS) {
+            val rows = history(coffees = 30)
+            exports(rows).map { range -> rows.wholeDays(range) }
+        }
 
         // When each Account's files are imported, one after the other
         val flagged = accounts.flatMap { flagsOf(it) }
 
-        // Then none is flagged
+        // Then none is flagged, though many list the same coffee twice on one day
+        val twice = accounts.flatten().count { file -> file.distinctBy { it.date to it.description }.size < file.size }
+        assertTrue(twice > 1_000, "only $twice such files")
         assertEquals(emptyList(), flagged.take(SHOWN), "${flagged.size} right files were flagged")
     }
 
@@ -69,13 +75,40 @@ class ReconciliationPropertyTest {
         }.filter { (_, file) -> file.isNotEmpty() }
 
         // When the other Account's file is imported into the first
-        val wrong = pairs.mapNotNull { (held, file) ->
+        val flags = pairs.mapNotNull { (held, file) ->
             val everyAmount = held.last().balance.value + file.sumOf { it.amount.value }
-            misnamed(held, file, should = everyAmount, says = file.last().balance.value)
+            flagOn(held, file, should = everyAmount, says = file.last().balance.value)
         }
 
-        // Then each flag names both
-        assertEquals(emptyList(), wrong.take(SHOWN), "${wrong.size} flags named another amount")
+        // Then nearly every one is flagged, as few fit by chance, and each flag names both
+        assertTrue(flags.size > pairs.size * 9 / 10, "only ${flags.size} of ${pairs.size} were flagged")
+        assertEquals(emptyList(), flags.filterNot { it.namesBoth }.take(SHOWN))
+    }
+
+    /** A flag's reason and the rows it is about, and whether it names both balances it is to name. */
+    private data class Flag(
+        val reason: String,
+        val held: List<ImportedTransaction>,
+        val file: List<ImportedTransaction>,
+        val namesBoth: Boolean,
+    )
+
+    /**
+     * The flag on a [file] imported into an Account that holds [held], both as the bank lists them, which is to name
+     * what the balance [should] be and what the file [says]. Null when the file isn't flagged.
+     */
+    private fun flagOn(
+        held: List<ImportedTransaction>,
+        file: List<ImportedTransaction>,
+        should: Long,
+        says: Long,
+    ): Flag? {
+        val holding = Additions.of(EVERYDAY, Reading.Read(held.asReversed()), emptyList()).transactions.asReversed()
+        val reason = Additions.of(EVERYDAY, Reading.Read(file.asReversed()), holding).reason ?: return null
+        val named = DOLLARS.findAll(reason.replace("−\u2060", "-"))
+            .map { it.destructured }
+            .map { (sign, dollars) -> (sign + dollars.filter(Char::isDigit)).toLong() }
+        return Flag(reason, held, file, namesBoth = named.toList() == listOf(should, says))
     }
 
     @Test
@@ -87,44 +120,35 @@ class ReconciliationPropertyTest {
         }.filter { (_, file) -> file.isNotEmpty() }
 
         // When the other Account's file is imported into the first
-        val wrong = pairs.mapNotNull { (held, file) ->
+        val flags = pairs.mapNotNull { (held, file) ->
             val heldStart = held.first().let { it.balance - it.amount }
-            misnamed(held, file, should = file.last().balance.value, says = heldStart.value)
+            flagOn(held, file, should = file.last().balance.value, says = heldStart.value)
         }
 
-        // Then each flag names both
-        assertEquals(emptyList(), wrong.take(SHOWN), "${wrong.size} flags named another amount")
+        // Then nearly every one is flagged, as few fit by chance, and each flag names both
+        assertTrue(flags.size > pairs.size * 9 / 10, "only ${flags.size} of ${pairs.size} were flagged")
+        assertEquals(emptyList(), flags.filterNot { it.namesBoth }.take(SHOWN))
     }
 
     /**
-     * Imports a [file] into an Account that holds [held], both as the bank lists them, and tells of a flag that
-     * names other balances than what it [should] be and what the file [says].
+     * An Account's rows, oldest first: some days hold several, and an amount often comes straight back. So many
+     * [coffees] in a hundred are the same purchase, which a day may hold more than once.
      */
-    private fun misnamed(
-        held: List<ImportedTransaction>,
-        file: List<ImportedTransaction>,
-        should: Long,
-        says: Long,
-    ): String? {
-        val holding = Additions.of(EVERYDAY, Reading.Read(held.asReversed()), emptyList()).transactions.asReversed()
-        val reason = Additions.of(EVERYDAY, Reading.Read(file.asReversed()), holding).reason ?: return null
-        val named = DOLLARS.findAll(reason.replace("−\u2060", "-"))
-            .map { it.destructured }
-            .map { (sign, dollars) -> (sign + dollars.filter(Char::isDigit)).toLong() }
-        return "$reason\n  held: $held\n  file: $file".takeIf { named.toList() != listOf(should, says) }
-    }
-
-    /** An Account's rows, oldest first: some days hold several, and an amount often comes straight back. */
-    private fun history(): List<ImportedTransaction> {
+    private fun history(coffees: Int = 0): List<ImportedTransaction> {
         var date = LocalDate.of(2026, 1, 1)
         var balance = random.nextLong(1, 40) * 10_000
         var last = 0L
         return List(ROWS) { row ->
             if (random.nextInt(100) < 45) date = date.plusDays(random.nextLong(1, 3))
-            val amount = if (last != 0L && random.nextInt(4) == 0) -last else random.nextLong(-60, 60) * 100 + 50
+            val coffee = random.nextInt(100) < coffees
+            val amount = when {
+                coffee -> COFFEE
+                last != 0L && random.nextInt(4) == 0 -> -last
+                else -> random.nextLong(-60, 60) * 100 + 50
+            }
             last = amount
             balance += amount
-            importedTransaction(date, amount, "Row $row", balance)
+            importedTransaction(date, amount, if (coffee) "Coffee Corner" else "Row $row", balance)
         }
     }
 
@@ -169,6 +193,7 @@ class ReconciliationPropertyTest {
         const val ROWS = 14
         const val FILES = 4
         const val SHOWN = 3
+        const val COFFEE = -550L
 
         /** A balance in a reason, with a hyphen for its minus sign once that is put in its place. */
         val DOLLARS = Regex("""(-?)\$([\d,]+\.\d\d)""")
