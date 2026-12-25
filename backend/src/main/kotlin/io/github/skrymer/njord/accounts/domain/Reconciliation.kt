@@ -25,9 +25,15 @@ class Reconciliation(private val held: List<FingerprintedTransaction>, file: Lis
      */
     fun mismatch(): String? {
         val newest = file.maxOfOrNull { it.date } ?: return null
-        val mismatches = Day(transactions.on(transactions.first().date)).starts
-            .map { opening -> mismatchAt(newest, opening) ?: mismatchAfter(newest, opening) }
+        val mismatches = openings().map { mismatchAt(newest, it) ?: mismatchAfter(newest, it) }
         return if (null in mismatches) null else mismatches.first()
+    }
+
+    /** Every balance the Account may have opened with, first the one that leads into its second day. */
+    private fun openings(): List<Cents> {
+        val oldest = transactions.first().date
+        val next = transactions.firstOrNull { it.date > oldest }?.let { Day(transactions.on(it.date)).start }
+        return Day(transactions.on(oldest), next).starts
     }
 
     private fun mismatchAt(date: LocalDate, opening: Cents): String? {
@@ -102,7 +108,8 @@ private class Day(rows: List<ImportedTransaction>, private val expected: Cents? 
     val start: Cents = onlyOneIn(before, after) ?: before.first()
 
     /** Every balance the day may start from, [start] first: any of its balances when its amounts cancel out. */
-    val starts: List<Cents> = if (before.sortedBy { it.value } == after.sortedBy { it.value }) before else listOf(start)
+    val starts: List<Cents> =
+        listOf(start) + if (before.sortedBy { it.value } == after.sortedBy { it.value }) before else emptyList()
 
     /** What the Account held after the day. */
     val end: Cents = onlyOneIn(after, before) ?: after.last()

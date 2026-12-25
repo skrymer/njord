@@ -399,6 +399,44 @@ class ReconciliationTest {
     }
 
     @Test
+    fun `a flag names the balance the Account's next day tells, when its oldest day's amounts cancel out`() {
+        // Given an Account at $95.00, from a file sorted oldest first whose first day ended at $100.00
+        val held = imported(
+            row(1, 5_000, balance = 15_000, "Transfer in"),
+            row(1, -5_000, balance = 10_000, "Bill"),
+            row(2, -500, balance = 9_500),
+        )
+
+        // When another Account's file is imported, which adds $1.00 and ends at $800.00
+        val additions = importing(held, row(5, 100, balance = 80_000))
+
+        // Then the balance expected is $96.00
+        assertEquals(
+            "The balance at 5 Dec 2026 should be $96.00, but the file says $800.00. The file may be another " +
+                "Account's, or transactions may be missing.",
+            additions.reason,
+        )
+    }
+
+    @Test
+    fun `a re-sorted file isn't flagged when the amounts of its first two days both cancel out`() {
+        // Given an Account that holds nothing
+        val held = emptyList<FingerprintedTransaction>()
+
+        // When a file sorted oldest first is imported, which is back at $100.00 after each day's bill and refund
+        val additions = importing(
+            held,
+            row(1, -5_000, balance = 5_000, "Power bill"),
+            row(1, 5_000, balance = 10_000, "Power refund"),
+            row(2, -4_000, balance = 6_000, "Phone bill"),
+            row(2, 4_000, balance = 10_000, "Phone refund"),
+        )
+
+        // Then the Import isn't flagged
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
     fun `a file that fills a gap isn't flagged, once every row between is in`() {
         // Given an Account with a gap: $100.00 at 3 December, and $55.00 at 9 December after $5.00 out
         val held = imported(row(3, -2_000, balance = 10_000)) + imported(row(9, -500, balance = 5_500))
