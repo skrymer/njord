@@ -438,6 +438,64 @@ class ReconciliationTest {
     }
 
     @Test
+    fun `a file of a held day's middle row isn't flagged when held rows on both sides of it came in out of order`() {
+        // Given an Account that held a day's dinner before a file of the whole day added the three rows before it
+        val dinner = row(8, -8_550, balance = 32_000, "Dinner")
+        val fuel = row(8, -6_000, balance = 42_000, "Fuel")
+        val held = imported(dinner).let { first ->
+            val wholeDay = importing(
+                first,
+                dinner,
+                row(8, -1_450, balance = 40_550, "Lunch"),
+                fuel,
+                row(8, -2_000, balance = 48_000, "Coffee"),
+            )
+            first + wholeDay.transactions.asReversed()
+        }
+
+        // When a file of only the fuel, between the coffee and the lunch, is imported
+        val additions = importing(held, fuel)
+
+        // Then the Import isn't flagged
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
+    fun `a gap inside a held day is flagged when the missing row takes back that day's first one`() {
+        // Given an Account whose 8 December started from $500.00: a $60.00 fuel hold, then dinner, ending at $354.50
+        val held = imported(
+            row(8, -8_550, balance = 35_450, "Dinner"),
+            row(8, -6_000, balance = 44_000, "Fuel hold"),
+        )
+
+        // When a file of the taxi after them is imported, without the $60.00 refund in between
+        val additions = importing(held, row(8, -2_340, balance = 39_110, "Taxi"))
+
+        // Then it is flagged, for the $331.10 the Account's amounts come to
+        assertEquals(
+            "The balance at 8 Dec 2026 should be $331.10, but the file says $391.10. The file may be another " +
+                "Account's, or transactions may be missing.",
+            additions.reason,
+        )
+    }
+
+    @Test
+    fun `a file whose row fills the gap its held day had isn't flagged`() {
+        // Given an Account that held a day's last row, then the two before its fuel, so that $60.00 was missing
+        val shopping = row(8, -8_420, balance = 120_030, "Shopping")
+        val coffee = row(8, -550, balance = 134_450, "Coffee")
+        val held = imported(shopping).let { first ->
+            first + importing(first, coffee, row(8, -45_000, balance = 135_000, "Rent")).transactions.asReversed()
+        }
+
+        // When a file from the coffee on is imported, with the fuel
+        val additions = importing(held, shopping, row(8, -6_000, balance = 128_450, "Fuel"), coffee)
+
+        // Then the Import isn't flagged
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
     fun `a file that fills a gap in the middle of a held day isn't flagged for that day's other rows`() {
         // Given an Account holding a day that started from $100.00, the $10.00 lunch between its other rows missing
         val held = imported(row(5, -2_000, balance = 5_000, "Dinner"), row(5, -2_000, balance = 8_000, "Breakfast"))

@@ -47,21 +47,20 @@ class Reconciliation(private val held: List<FingerprintedTransaction>, file: Lis
         val unlisted = held.filter { it.fingerprint !in listed }.map { it.transaction }.on(date)
         if (unlisted.isEmpty()) return mismatchAt(date, expected, fileDay.end)
 
-        // The file starts after one or more of the held rows of that day it doesn't list, or was made before them.
-        val heldDay = Day(held.map { it.transaction }.on(date), before)
-        val amounts = unlisted.map { it.amount }
-        val moves = amounts.runningReduce(Cents::plus)
-        // An older file's rows come in after the later ones, so the missed rows may be the last to come in.
-        val missed = (moves + amounts.asReversed().runningReduce(Cents::plus))
-            .find { heldDay.start + it in fileDay.starts }
-        val listedMoved = heldDay.moved - moves.last()
+        // The file starts from a balance the held rows of that day tell, or was made before those it doesn't list.
+        val heldRows = held.map { it.transaction }.on(date)
+        val heldDay = Day(heldRows)
+        val balances = heldRows.flatMap { listOf(it.balance - it.amount, it.balance) }
+        val dayStart = Day(transactions.on(date), before).start
+        val placed = fileDay.start.takeIf { it != dayStart && it in balances }
+        val listedMoved = heldDay.moved - unlisted.map { it.amount }.reduce(Cents::plus)
         val misfit = mismatchAt(date, expected, fileDay.end)
             ?: mismatchAt(date, heldDay.start + listedMoved, fileDay.end)
                 .takeIf { heldDay.starts.none { start -> start + listedMoved == fileDay.end } }
         val everyAmount = balanceAfter(opening, transactions.filter { it.date <= date })
         return when {
             misfit == null -> null
-            missed != null -> mismatchAt(date, expected + missed, fileDay.endFrom(heldDay.start + missed))
+            placed != null -> mismatchAt(date, expected + (placed - dayStart), fileDay.end)
             // Every amount can come to what a file says that doesn't fit the held rows.
             else -> mismatchAt(date, everyAmount, fileDay.end) ?: misfit
         }
@@ -128,9 +127,6 @@ private class Day(rows: List<ImportedTransaction>, private val expected: Cents? 
 
     /** What the Account held after the day. */
     val end: Cents = onlyOneIn(after, before) ?: after.last()
-
-    /** What the Account held after the day, had it started from [start], one of its [starts]. */
-    fun endFrom(start: Cents): Cents = if (start == this.start) end else start
 
     /** What the day's amounts come to. */
     val moved: Cents = rows.map { it.amount }.reduce(Cents::plus)
