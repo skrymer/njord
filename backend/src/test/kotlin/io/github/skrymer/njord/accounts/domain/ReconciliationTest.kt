@@ -515,6 +515,25 @@ class ReconciliationTest {
     }
 
     @Test
+    fun `a re-sorted file that cancels out isn't flagged when it may follow more than one held row`() {
+        // Given an Account that holds a day's groceries, coffee and lunch
+        val coffee = row(8, -550, balance = 84_800, "Coffee")
+        val lunch = row(8, -1_450, balance = 83_350, "Lunch")
+        val held = imported(
+            lunch,
+            coffee,
+            row(8, -8_420, balance = 85_350, "Groceries"),
+            row(2, -6_230, balance = 93_770, "Fuel"),
+        )
+
+        // When a file from the coffee on, with a $20.00 transfer that brings it back to $853.50, is sorted oldest first
+        val additions = importing(held, coffee, lunch, row(8, 2_000, balance = 85_350, "Transfer in"))
+
+        // Then the Import isn't flagged
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
     fun `a file that left a gap inside a held day is flagged again when it is imported again`() {
         // Given an Account that held a day's lunch, then a dinner whose file left out the $60.00 fuel between them
         val dinner = row(8, -8_550, balance = 34_000, "Dinner")
