@@ -83,10 +83,22 @@ class ReconciliationTest {
 
         // Then both balances read as overdrawn, the five cents one included
         assertEquals(
-            "The balance at 2 Dec 2026 should be −$0.05, but the file says −$1,234.50. The file may be " +
+            "The balance at 2 Dec 2026 should be −\u2060$0.05, but the file says −\u2060$1,234.50. The file may be " +
                 "another Account's, or transactions may be missing.",
             additions.reason,
         )
+    }
+
+    @Test
+    fun `an overdrawn balance joins its minus sign to its dollars, so that no line breaks between them`() {
+        // Given an Account holding $10.00
+        val held = imported(row(1, 1_000, balance = 1_000))
+
+        // When a file is imported that reports $1,234.50 overdrawn
+        val additions = importing(held, row(2, -500, balance = -123_450))
+
+        // Then a word joiner, which shows nothing, stands between the minus and the dollars
+        assertEquals("−\u2060$1,234.50", additions.reason?.substringAfter("the file says ")?.substringBefore(". "))
     }
 
     @Test

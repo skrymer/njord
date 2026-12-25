@@ -71,10 +71,13 @@ class Reconciliation(private val held: List<FingerprintedTransaction>, file: Lis
         const val CAUSES = "The file may be another Account's, or transactions may be missing."
         val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM uuuu", Locale.ENGLISH)
 
-        /** [cents] in dollars, `−$1,234.50`, with the minus sign the app's screens use. */
+        /**
+         * [cents] in dollars, `−$1,234.50`, with the minus sign the app's screens use. A word joiner after it keeps
+         * a line from ending there, where the balance would read as positive.
+         */
         fun dollars(cents: Cents): String {
             val amount = BigDecimal.valueOf(cents.value, 2)
-            return (if (amount.signum() < 0) "−" else "") + "$%,.2f".format(Locale.ENGLISH, amount.abs())
+            return (if (amount.signum() < 0) "−\u2060" else "") + "$%,.2f".format(Locale.ENGLISH, amount.abs())
         }
     }
 }
