@@ -80,40 +80,39 @@ class ReconciliationPropertyTest {
         }.filter { (_, file) -> file.isNotEmpty() }
 
         // When the other Account's file is imported into the first
-        val (unflagged, flagged) = pairs.map { (held, file) ->
+        val wrong = pairs.mapNotNull { (held, file) ->
             val everyAmount = held.last().balance.value + file.sumOf { it.amount.value }
-            imported(held, file, should = everyAmount, says = file.last().balance.value)
-        }.partition { it.flag == null }
+            misnamed(held, file, should = everyAmount, says = file.last().balance.value)
+        }
 
-        // Then nearly every one is flagged, as few fit by chance, and each flag names both
-        assertTrue(unflagged.size < pairs.size / 10, "${unflagged.size} weren't flagged: ${unflagged.take(SHOWN)}")
-        assertEquals(emptyList(), flagged.filterNot { it.namesBoth }.take(SHOWN))
+        // Then each is flagged, naming both, unless they are equal and the file fits by chance
+        assertEquals(emptyList(), wrong.take(SHOWN), "${wrong.size} files weren't flagged so")
     }
 
-    /** A [file] imported into an Account that held [held], its [flag] if any, and whether that names both balances. */
+    /** A [file] imported into an Account that held [held], and the [flag] on it, if any. */
     private data class Imported(
         val flag: String?,
         val held: List<ImportedTransaction>,
         val file: List<ImportedTransaction>,
-        val namesBoth: Boolean,
     )
 
     /**
-     * Imports a [file] into an Account that holds [held], both as the bank lists them. A flag on it is to name what
-     * the balance [should] be and what the file [says].
+     * Imports a [file] into an Account that holds [held], both as the bank lists them, and returns it unless its flag
+     * names what the balance [should] be and what the file [says], or those are equal and it has none.
      */
-    private fun imported(
+    private fun misnamed(
         held: List<ImportedTransaction>,
         file: List<ImportedTransaction>,
         should: Long,
         says: Long,
-    ): Imported {
+    ): Imported? {
         val holding = Additions.of(EVERYDAY, Reading.Read(held.asReversed()), emptyList()).transactions.asReversed()
         val flag = Additions.of(EVERYDAY, Reading.Read(file.asReversed()), holding).reason
         val named = DOLLARS.findAll(flag.orEmpty().replace("−\u2060", "-"))
             .map { it.destructured }
             .map { (sign, dollars) -> (sign + dollars.filter(Char::isDigit)).toLong() }
-        return Imported(flag, held, file, namesBoth = named.toList() == listOf(should, says))
+        val expected = if (should == says) emptyList() else listOf(should, says)
+        return Imported(flag, held, file).takeIf { named.toList() != expected }
     }
 
     @Test
@@ -125,14 +124,13 @@ class ReconciliationPropertyTest {
         }.filter { (_, file) -> file.isNotEmpty() }
 
         // When the other Account's file is imported into the first
-        val (unflagged, flagged) = pairs.map { (held, file) ->
+        val wrong = pairs.mapNotNull { (held, file) ->
             val heldStart = held.first().let { it.balance - it.amount }
-            imported(held, file, should = file.last().balance.value, says = heldStart.value)
-        }.partition { it.flag == null }
+            misnamed(held, file, should = file.last().balance.value, says = heldStart.value)
+        }
 
-        // Then nearly every one is flagged, as few fit by chance, and each flag names both
-        assertTrue(unflagged.size < pairs.size / 10, "${unflagged.size} weren't flagged: ${unflagged.take(SHOWN)}")
-        assertEquals(emptyList(), flagged.filterNot { it.namesBoth }.take(SHOWN))
+        // Then each is flagged, naming both, unless they are equal and the file fits by chance
+        assertEquals(emptyList(), wrong.take(SHOWN), "${wrong.size} files weren't flagged so")
     }
 
     /**
