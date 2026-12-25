@@ -225,7 +225,7 @@
           },
           "status" : {
             "type" : "string",
-            "enum" : [ "IMPORTED", "REFUSED" ]
+            "enum" : [ "IMPORTED", "FLAGGED", "REFUSED" ]
           }
         },
         "required" : [ "account", "added", "fileName", "id", "importedAt", "skipped", "status" ]

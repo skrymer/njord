@@ -4,6 +4,7 @@ import io.github.skrymer.njord.accounts.domain.AccountTransaction
 import io.github.skrymer.njord.accounts.domain.Cents
 import io.github.skrymer.njord.accounts.domain.ImportedTransaction
 import io.github.skrymer.njord.accounts.service.ImportedTransactionRepository
+import io.github.skrymer.njord.jooq.tables.records.ImportedTransactionRecord
 import io.github.skrymer.njord.jooq.tables.references.ACCOUNT
 import io.github.skrymer.njord.jooq.tables.references.IMPORTED_TRANSACTION
 import org.jooq.DSLContext
@@ -30,7 +31,11 @@ class JooqImportedTransactionRepository(private val dsl: DSLContext) : ImportedT
                 AccountTransaction(
                     checkNotNull(stored.id) { "A stored transaction has an id" },
                     row.into(ACCOUNT).toAccount(),
-                    ImportedTransaction(stored.date, stored.description, Cents(stored.amount), Cents(stored.balance)),
+                    stored.toImportedTransaction(),
                 )
             }
 }
+
+/** A stored row's Imported transaction, as the Institution reported it. */
+internal fun ImportedTransactionRecord.toImportedTransaction() =
+    ImportedTransaction(date, description, Cents(amount), Cents(balance))

@@ -63,8 +63,11 @@ _Avoid_: Failed import, rejected upload
 **Flagged import**:
 An **Import** whose reconciliation against the **Institution**'s reported balance or holdings did
 not match: for a bank file, the **Account**'s **Opening balance** plus every amount up to the
-file's newest transaction isn't the balance the **Institution** reported there. A file imported to
-the wrong **Account**, or a gap in the history, shows up this way.
+file's newest transaction isn't the balance the **Institution** reported there, or, when the
+**Account** holds later days than the file's, isn't what the first of those days started with. A file
+imported to the wrong **Account**, or a gap in the history before or after the file, shows up this
+way. Its **Imported transactions** are added all the same, and it stays flagged when a later file
+fills the gap.
 
 ### Budgeting
 

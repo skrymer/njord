@@ -8,8 +8,10 @@ import {
 import { accountsThatGrow } from "../test/mocks/handlers/accounts"
 import {
   firstImport,
+  importsThatFlag,
   importsThatGrow,
   importsThatRefuse,
+  mismatchReason,
   otherBankReason,
   refusedImport,
 } from "../test/mocks/handlers/imports"
@@ -117,6 +119,10 @@ async function themeColour(page: Page, token: string) {
   }, token)
 }
 
+/** The colour of [element]'s text, as the browser computes it. */
+const colourOf = (element: Locator) =>
+  element.evaluate((node) => getComputedStyle(node).color)
+
 /** The Imports row whose file is [fileName]. */
 function importRow(page: Page, fileName: string) {
   return page
@@ -144,9 +150,7 @@ test("an Imported import's badge is the quiet secondary one", async ({
       badge.evaluate((node) => getComputedStyle(node).backgroundColor)
     )
     .toBe(secondary)
-  await expect
-    .poll(() => badge.evaluate((node) => getComputedStyle(node).color))
-    .toBe(secondaryForeground)
+  await expect.poll(() => colourOf(badge)).toBe(secondaryForeground)
 })
 
 test("a Refused import is in the destructive tint: its badge, and its reason in the details", async ({
@@ -161,8 +165,6 @@ test("a Refused import is in the destructive tint: its badge, and its reason in 
 
   // Then its badge is in the destructive colour
   const destructive = await themeColour(page, "destructive")
-  const colourOf = (element: Locator) =>
-    element.evaluate((node) => getComputedStyle(node).color)
   const row = importRow(page, "other-bank.csv")
   await expect.poll(() => colourOf(row.getByText("Refused"))).toBe(destructive)
 
@@ -172,6 +174,59 @@ test("a Refused import is in the destructive tint: its badge, and its reason in 
   await expect
     .poll(() => colourOf(details.getByText(otherBankReason)))
     .toBe(destructive)
+})
+
+test("a refusal quoting one long unbroken value shows it whole within the details", async ({
+  page,
+  network,
+}) => {
+  // Given a Refused import whose reason quotes 40 wide characters with no space between them
+  const quoted = "W".repeat(40)
+  const reason = `Row 2's Date isn't a date: ${quoted}`
+  network.use(handleListImports({ body: [{ ...refusedImport, reason }] }))
+  await page.goto("/imports")
+
+  // When the user opens its details
+  await importRow(page, "other-bank.csv")
+    .getByRole("button", { name: "other-bank.csv" })
+    .click()
+
+  // Then, once they have slid in, the whole reason is inside them
+  const details = page.getByRole("dialog", { name: "other-bank.csv" })
+  await expect(details).toBeInViewport({ ratio: 1 })
+  await expectTextWithin(details.getByText(reason), details)
+})
+
+test("a file of another Account is flagged in the warning tint: in the dialog, its badge and its details", async ({
+  page,
+  network,
+}) => {
+  // Given a backend that flags every file, as one of another Account
+  network.use(...importsThatFlag())
+  await page.goto("/imports")
+  const warning = await themeColour(page, "warning")
+
+  // When the user imports saver.csv into Everyday
+  const dialog = await openImportDialog(page)
+  await pickFile(dialog, "saver.csv")
+  await chooseAccount(page, dialog, "Everyday")
+  await dialog.getByRole("button", { name: "Import" }).click()
+
+  // Then the dialog says it was flagged, and why, in the warning colour
+  const outcome = dialog.getByRole("status", { name: "Flagged" })
+  await expect
+    .poll(() => colourOf(outcome.getByText(mismatchReason)))
+    .toBe(warning)
+
+  // And once closed, its row is badged Flagged and its details give the reason, both in that colour
+  await page.keyboard.press("Escape")
+  const row = importRow(page, "saver.csv")
+  await expect.poll(() => colourOf(row.getByText("Flagged"))).toBe(warning)
+  await row.getByRole("button", { name: "saver.csv" }).click()
+  const details = page.getByRole("dialog", { name: "saver.csv" })
+  await expect
+    .poll(() => colourOf(details.getByText(mismatchReason)))
+    .toBe(warning)
 })
 
 test("an Import's details keep a long file name clear of their Close button", async ({

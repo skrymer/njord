@@ -18,7 +18,7 @@ export type Import = {
     importedAt: string;
     reason?: string | null;
     skipped: number;
-    status: 'IMPORTED' | 'REFUSED';
+    status: 'IMPORTED' | 'FLAGGED' | 'REFUSED';
 };
 
 export type MoneyInOutResponse = {

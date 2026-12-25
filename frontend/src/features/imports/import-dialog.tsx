@@ -7,7 +7,12 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { CircleCheckIcon, CircleXIcon, FileUpIcon } from "lucide-react"
+import {
+  CircleCheckIcon,
+  CircleXIcon,
+  FileUpIcon,
+  TriangleAlertIcon,
+} from "lucide-react"
 
 import type {
   Account,
@@ -90,15 +95,23 @@ function Outcome({
       <RefusedOutcome outcome={outcome} onChooseAnother={onChooseAnother} />
     )
   }
+  const flagged = outcome.status === "FLAGGED"
   return (
     <Alert role="status" aria-labelledby={titleId}>
-      <CircleCheckIcon className="text-success" />
-      <AlertTitle id={titleId}>Imported</AlertTitle>
+      {flagged ? (
+        <TriangleAlertIcon className="text-warning" />
+      ) : (
+        <CircleCheckIcon className="text-success" />
+      )}
+      <AlertTitle id={titleId}>{flagged ? "Flagged" : "Imported"}</AlertTitle>
       {/* Wrapped, not cut short: the sentence names the file and the Account, and both must read whole. */}
       <AlertDescription className="wrap-anywhere">
-        {outcome.fileName}: {outcome.added}{" "}
-        {outcome.added === 1 ? "row" : "rows"} added to {outcome.account.name},{" "}
-        {outcome.skipped} skipped as already imported
+        {flagged && <p className="text-warning">{outcome.reason}</p>}
+        <p>
+          {outcome.fileName}: {outcome.added}{" "}
+          {outcome.added === 1 ? "row" : "rows"} added to {outcome.account.name}
+          , {outcome.skipped} skipped as already imported
+        </p>
       </AlertDescription>
     </Alert>
   )

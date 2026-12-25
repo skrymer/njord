@@ -334,9 +334,76 @@ class ImportControllerTest {
 
         // Then the first adds both coffees and the book, and the second adds nothing
         assertThat(first).bodyJson().isLenientlyEqualTo("""{"added":3,"skipped":0}""")
-        assertThat(second).bodyJson().isLenientlyEqualTo("""{"added":0,"skipped":3}""")
+        assertThat(second).bodyJson().isLenientlyEqualTo("""{"added":0,"skipped":3,"status":"IMPORTED"}""")
         assertThat(descriptionsIn(account))
             .containsExactlyInAnyOrder("Coffee Corner", "Book Shop", "Coffee Corner")
+    }
+
+    @Test
+    fun `a file of another Account is flagged, its reason naming both balances, and its rows are still added`() {
+        // Given a CommBank Account the made-up export was imported into, up to a balance of 3120.45
+        val account = accounts.storeAccount().id
+        importFile(account)
+
+        // When the user imports a Saver's export into it by mistake
+        val result = importFile(account, content = SAVER_FILE)
+
+        // Then the Import is flagged, naming the balance expected and the one reported, and its row is added
+        assertThat(result).hasStatus(201)
+        assertThat(result).bodyJson().isLenientlyEqualTo("""{"added":1,"skipped":0,"status":"FLAGGED"}""")
+        assertThat(result).bodyJson().extractingPath("$.reason").asString().contains("3,132.45", "8,012.00")
+        assertThat(descriptionsIn(account)).containsExactlyInAnyOrder("Salary Acme Pty", "Coffee Corner", "Interest")
+    }
+
+    @Test
+    fun `an Account whose oldest day came in over two Imports still opens from the earlier one's oldest row`() {
+        // Given a CommBank Account that started 1 December from 100.00, imported at midday and again that evening
+        val account = accounts.storeAccount().id
+        val header = COMMBANK_FILE.lines().first()
+        val lunch = """"01/12/2026","Lunch","-10.00","90.00""""
+        val dinner = """"01/12/2026","Dinner","-20.00","70.00""""
+        importFile(account, content = listOf(header, lunch).joinToString("\n"))
+        importFile(account, content = listOf(header, dinner, lunch).joinToString("\n"))
+
+        // When the next day's export is imported
+        val next = """"02/12/2026","Coffee Corner","-5.00","65.00""""
+        val result = importFile(account, content = listOf(header, next).joinToString("\n"))
+
+        // Then it reconciles
+        assertThat(result).bodyJson().isLenientlyEqualTo("""{"added":1,"status":"IMPORTED","reason":null}""")
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension::class)
+    fun `the log of a flagged Import says it was flagged, and never either balance`(output: CapturedOutput) {
+        // Given a CommBank Account the made-up export was imported into
+        val account = accounts.storeAccount().id
+        importFile(account)
+
+        // When the user imports a Saver's export into it by mistake
+        importFile(account, content = SAVER_FILE)
+
+        // Then the Import's line says it was flagged, and nothing logged holds the reason's balances
+        val line = output.out.lines().last { "Import into account $account" in it }
+        assertThat(line).contains("status=FLAGGED")
+        assertThat(output.all).doesNotContain("3,132.45", "8,012.00", "8012.00", "313245", "801200")
+    }
+
+    @Test
+    fun `the Imports list holds a flagged Import as flagged, with the reason its outcome gave`() {
+        // Given a Saver's export imported into the wrong Account
+        val account = accounts.storeAccount().id
+        importFile(account)
+        val outcome = importFile(account, content = SAVER_FILE)
+        val reason = JsonPath.read<String>(outcome.response.contentAsString, "$.reason")
+
+        // When the Imports screen lists them
+        val result = mvc.get().uri("/api/imports").with(localCaller()).exchange()
+
+        // Then the flagged one comes first, with that reason
+        val json = assertThat(result).bodyJson()
+        json.extractingPath("$[?(@.account.id == $account)].status").isEqualTo(listOf("FLAGGED", "IMPORTED"))
+        json.extractingPath("$[?(@.account.id == $account)].reason").isEqualTo(listOf(reason, null))
     }
 
     @Test
@@ -390,6 +457,12 @@ class ImportControllerTest {
             .exchange()
 
     private companion object {
+        /** An export of another CommBank Account, whose balance is nowhere near the made-up export's. */
+        val SAVER_FILE = """
+            "Transaction Date","Description","Amount","Balance"
+            "05/12/2026","Interest","12.00","8012.00"
+        """.trimIndent()
+
         /** Another bank's export, with a row CommBank's layout would read. */
         val OTHER_BANK_FILE = """
             "Date","Memo","Debit","Total"

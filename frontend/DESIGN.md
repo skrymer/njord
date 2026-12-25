@@ -105,7 +105,7 @@ everywhere a number can sit above another.
   this month") and a muted line on what would fill it. It never shows while the table is still
   loading, and adds no second primary button when the view already has one.
 - **Sheet:** a table row's details open in a right-hand sheet, 448px wide (`max-w-md`), never in
-  a dialog or an expanding row. On the Imports screen every row opens one, Imported or Refused,
+  a dialog or an expanding row. On the Imports screen every row opens one, whatever its status,
   and a **Refused import**'s reason sits there, in `destructive` text; the row itself shows only
   the Refused badge and a muted info mark. Chosen by UI prototype, 2026-12-20: a sheet also has
   room for a successful run's details, and the 384px default wrapped the reason too often.
@@ -114,6 +114,10 @@ everywhere a number can sit above another.
   nothing was added, and offers "Choose another file" (back to the form, Account kept, file
   cleared) beside Close. No Retry: the same file is refused again. Chosen by UI prototype,
   2026-12-20.
+- **Flagged outcome:** a **Flagged import** went in, so the dialog shows what Imported does, the
+  rows added and skipped, under the title "Flagged" with a warning triangle and the reason in
+  `warning` text. On the Imports screen it follows the Refused row's pattern in `warning`: the
+  badge and the info mark in the row, the reason in its sheet.
 - **Navigation:** a left sidebar with the bounded contexts (Transactions, Budgets, Investments,
   Imports, Settings).
 

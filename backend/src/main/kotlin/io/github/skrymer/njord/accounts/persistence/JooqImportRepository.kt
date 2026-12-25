@@ -2,8 +2,8 @@ package io.github.skrymer.njord.accounts.persistence
 
 import io.github.skrymer.njord.accounts.domain.Account
 import io.github.skrymer.njord.accounts.domain.Additions
-import io.github.skrymer.njord.accounts.domain.Cents
 import io.github.skrymer.njord.accounts.domain.Fingerprint
+import io.github.skrymer.njord.accounts.domain.FingerprintedTransaction
 import io.github.skrymer.njord.accounts.domain.Import
 import io.github.skrymer.njord.accounts.domain.ImportFile
 import io.github.skrymer.njord.accounts.domain.ImportStatus
@@ -18,28 +18,23 @@ import java.time.ZoneOffset
 
 @Repository
 class JooqImportRepository(private val dsl: DSLContext) : ImportRepository {
-    override fun fingerprints(accountId: Long): Set<Fingerprint> =
-        dsl.select(
-            IMPORTED_TRANSACTION.DATE,
-            IMPORTED_TRANSACTION.DESCRIPTION,
-            IMPORTED_TRANSACTION.AMOUNT,
-            IMPORTED_TRANSACTION.OCCURRENCE,
-        )
-            .from(IMPORTED_TRANSACTION)
+    override fun held(accountId: Long): List<FingerprintedTransaction> =
+        dsl.selectFrom(IMPORTED_TRANSACTION)
             .where(IMPORTED_TRANSACTION.ACCOUNT_ID.eq(accountId))
-            .fetchSet { row ->
-                val stored = row.into(IMPORTED_TRANSACTION)
-                Fingerprint(
-                    accountId,
-                    stored.date,
-                    stored.description,
-                    Cents(stored.amount),
-                    checkNotNull(stored.occurrence) { "A stored transaction has an occurrence" },
+            // an Import's rows are stored in its file's order, so a higher id is a row further down the file
+            .orderBy(IMPORTED_TRANSACTION.DATE, IMPORTED_TRANSACTION.IMPORT_ID, IMPORTED_TRANSACTION.ID.desc())
+            .fetch { stored ->
+                val occurrence = checkNotNull(stored.occurrence) { "A stored transaction has an occurrence" }
+                val transaction = stored.toImportedTransaction()
+                FingerprintedTransaction(
+                    Fingerprint(
+                        accountId, transaction.date, transaction.description, transaction.amount, occurrence,
+                    ),
+                    transaction,
                 )
             }
 
     override fun record(account: Account, file: ImportFile, at: Instant, additions: Additions): Import {
-        val reading = additions.reading
         val transactions = additions.transactions
         val id = dsl.insertInto(IMPORT)
             .set(IMPORT.ACCOUNT_ID, account.id)
@@ -48,8 +43,8 @@ class JooqImportRepository(private val dsl: DSLContext) : ImportRepository {
             .set(IMPORT.IMPORTED_AT, at.atOffset(ZoneOffset.UTC))
             .set(IMPORT.ADDED, transactions.size)
             .set(IMPORT.SKIPPED, additions.skipped)
-            .set(IMPORT.STATUS, reading.status.name)
-            .set(IMPORT.REASON, reading.reason)
+            .set(IMPORT.STATUS, additions.status.name)
+            .set(IMPORT.REASON, additions.reason)
             .returningResult(IMPORT.ID)
             .fetchSingle { checkNotNull(it.value1()) { "A stored import has an id" } }
         dsl.batchInsert(
@@ -66,7 +61,7 @@ class JooqImportRepository(private val dsl: DSLContext) : ImportRepository {
             },
         ).execute()
         return Import(
-            id, at, file.name, account, transactions.size, additions.skipped, reading.status, reading.reason,
+            id, at, file.name, account, transactions.size, additions.skipped, additions.status, additions.reason,
         )
     }
 
