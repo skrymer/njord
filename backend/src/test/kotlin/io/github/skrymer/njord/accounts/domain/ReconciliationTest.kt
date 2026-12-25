@@ -83,8 +83,8 @@ class ReconciliationTest {
 
         // Then both balances read as overdrawn, the five cents one included
         assertEquals(
-            "The balance at 2 Dec 2026 should be −$0.05, but the file says −$1,234.50. The file may be another " +
-                "Account's, or transactions may be missing.",
+            "The balance at 2 Dec 2026 should be −$0.05, but the file says −$1,234.50. The file may be " +
+                "another Account's, or transactions may be missing.",
             additions.reason,
         )
     }
@@ -148,6 +148,91 @@ class ReconciliationTest {
 
         // Then neither Import is flagged
         assertEquals(listOf(ImportStatus.IMPORTED, ImportStatus.IMPORTED), statuses)
+    }
+
+    @Test
+    fun `another Account's file ending on the only day held is flagged, naming what the held day started from`() {
+        // Given an Account holding only 10 December, which went from $150.00 to $100.00
+        val held = imported(row(10, -2_000, balance = 10_000, "Dinner"), row(10, -3_000, balance = 12_000, "Lunch"))
+
+        // When another Account's days up to that one are imported, ending at $800.00
+        val additions = importing(
+            held,
+            row(10, -10_000, balance = 80_000, "Rent"),
+            row(2, 90_000, balance = 90_000, "Salary"),
+        )
+
+        // Then it is flagged, for the $150.00 the held rows started from and the $800.00 reported
+        assertEquals(
+            "The balance at 10 Dec 2026 should be $150.00, but the file says $800.00. The file may be another " +
+                "Account's, or transactions may be missing.",
+            additions.reason,
+        )
+    }
+
+    @Test
+    fun `a file that starts partway through the last held day isn't flagged for that day's earlier rows`() {
+        // Given an Account whose 5 December started from $100.00: $30.00 out, then $20.00 out
+        val held = imported(row(5, -2_000, balance = 5_000, "Dinner"), row(5, -3_000, balance = 7_000, "Lunch"))
+
+        // When a file is imported that starts at that day's dinner, with a coffee after it
+        val additions = importing(
+            held,
+            row(5, -500, balance = 4_500, "Coffee"),
+            row(5, -2_000, balance = 5_000, "Dinner"),
+        )
+
+        // Then the Import isn't flagged
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
+    fun `a file adding the earlier rows of the Account's oldest day moves the Opening balance back to them`() {
+        // Given an Account whose oldest day came in from its dinner on, the $30.00 lunch before it missing
+        val held = imported(row(6, -500, balance = 9_500), row(5, -2_000, balance = 10_000, "Dinner"))
+
+        // When a file with the whole of that day is imported
+        val additions = importing(
+            held,
+            row(6, -500, balance = 9_500),
+            row(5, -2_000, balance = 10_000, "Dinner"),
+            row(5, -3_000, balance = 12_000, "Lunch"),
+        )
+
+        // Then the lunch is added, and the Import isn't flagged
+        assertEquals(1, additions.transactions.size)
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
+    fun `an older file joins up with what the next held day started from, though its first row came in last`() {
+        // Given an Account whose oldest day started from $150.00, its dinner imported before its lunch
+        val held = imported(row(5, -2_000, balance = 10_000, "Dinner")) +
+            imported(row(5, -3_000, balance = 12_000, "Lunch"))
+
+        // When the days before are imported, ending at that $150.00
+        val additions = importing(held, row(4, -5_000, balance = 15_000), row(1, 20_000, balance = 20_000))
+
+        // Then the Import isn't flagged
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
+    fun `a file re-sorted oldest first isn't flagged for its order`() {
+        // Given an Account that holds nothing
+        val held = emptyList<FingerprintedTransaction>()
+
+        // When a file is imported whose rows, two on each of two days, were sorted oldest first
+        val additions = importing(
+            held,
+            row(1, 10_000, balance = 10_000, "Salary"),
+            row(1, -500, balance = 9_500, "Coffee"),
+            row(2, -1_000, balance = 8_500, "Lunch"),
+            row(2, -2_000, balance = 6_500, "Dinner"),
+        )
+
+        // Then the Import isn't flagged
+        assertEquals(null, additions.reason)
     }
 
     @Test

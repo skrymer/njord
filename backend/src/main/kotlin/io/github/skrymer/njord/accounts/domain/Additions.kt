@@ -44,9 +44,9 @@ data class Additions(
         /** The additions to the Account [accountId], which holds the Imported transactions [held], oldest first. */
         fun of(accountId: Long, reading: Reading, held: List<FingerprintedTransaction>): Additions {
             val heldFingerprints = held.map { it.fingerprint }.toSet()
-            val added = fingerprinted(accountId, reading.transactions).filterNot { it.fingerprint in heldFingerprints }
-            val account = Reconciliation((held + added.asReversed()).map { it.transaction })
-            return Additions(reading, added, account.mismatch(reading.transactions))
+            val file = fingerprinted(accountId, reading.transactions)
+            val added = file.filterNot { it.fingerprint in heldFingerprints }
+            return Additions(reading, added, Reconciliation(held, file).mismatch())
         }
 
         /**
