@@ -454,6 +454,22 @@ class ReconciliationTest {
     }
 
     @Test
+    fun `a file starting partway through a re-sorted held day that cancels out isn't flagged for its earlier rows`() {
+        // Given an Account at $100.00, holding a day sorted oldest first: a $50.00 bill, then its refund
+        val held = imported(
+            row(1, 10_000, balance = 10_000, "Salary"),
+            row(5, -5_000, balance = 5_000, "Bill"),
+            row(5, 5_000, balance = 10_000, "Refund"),
+        )
+
+        // When a file that starts after the bill is imported
+        val additions = importing(held, row(5, 5_000, balance = 10_000, "Refund"))
+
+        // Then the Import isn't flagged
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
     fun `another Account's file re-sorted oldest first is flagged at its newest day`() {
         // Given an Account holding $100.00 at 1 December
         val held = imported(row(1, 10_000, balance = 10_000))
