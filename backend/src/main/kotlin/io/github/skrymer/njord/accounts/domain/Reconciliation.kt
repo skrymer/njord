@@ -47,11 +47,10 @@ class Reconciliation(private val held: List<FingerprintedTransaction>, file: Lis
         val heldDay = Day(held.map { it.transaction }.on(date), before)
         val moves = unlisted.map { it.amount }.runningReduce(Cents::plus)
         val missed = moves.find { heldDay.start + it == fileDay.start }
-        return if (missed != null) {
-            mismatchAt(date, expected + missed, fileDay.end)
-        } else {
-            mismatchAt(date, expected, fileDay.end)
-                ?: mismatchAt(date, heldDay.start + heldDay.moved - moves.last(), fileDay.end)
+        return when {
+            missed != null -> mismatchAt(date, expected + missed, fileDay.end)
+            listOf(expected, heldDay.start + heldDay.moved - moves.last()).all { it == fileDay.end } -> null
+            else -> mismatchAt(date, balanceAfter(opening, transactions.filter { it.date <= date }), fileDay.end)
         }
     }
 

@@ -163,7 +163,7 @@ class ReconciliationTest {
     }
 
     @Test
-    fun `another Account's file ending on the only day held is flagged, naming what the held day started from`() {
+    fun `another Account's file ending on the only day held is flagged, counting that day's held rows too`() {
         // Given an Account holding only 10 December, which went from $150.00 to $100.00
         val held = imported(row(10, -2_000, balance = 10_000, "Dinner"), row(10, -3_000, balance = 12_000, "Lunch"))
 
@@ -174,9 +174,9 @@ class ReconciliationTest {
             row(2, 90_000, balance = 90_000, "Salary"),
         )
 
-        // Then it is flagged, for the $150.00 the held rows started from and the $800.00 reported
+        // Then it is flagged, for the $750.00 that every amount of both comes to and the $800.00 reported
         assertEquals(
-            "The balance at 10 Dec 2026 should be $150.00, but the file says $800.00. The file may be another " +
+            "The balance at 10 Dec 2026 should be $750.00, but the file says $800.00. The file may be another " +
                 "Account's, or transactions may be missing.",
             additions.reason,
         )
