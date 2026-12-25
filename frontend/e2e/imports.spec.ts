@@ -176,6 +176,27 @@ test("a Refused import is in the destructive tint: its badge, and its reason in 
     .toBe(destructive)
 })
 
+test("a refusal quoting one long unbroken value shows it whole within the details", async ({
+  page,
+  network,
+}) => {
+  // Given a Refused import whose reason quotes 40 wide characters with no space between them
+  const quoted = "W".repeat(40)
+  const reason = `Row 2's Date isn't a date: ${quoted}`
+  network.use(handleListImports({ body: [{ ...refusedImport, reason }] }))
+  await page.goto("/imports")
+
+  // When the user opens its details
+  await importRow(page, "other-bank.csv")
+    .getByRole("button", { name: "other-bank.csv" })
+    .click()
+
+  // Then, once they have slid in, the whole reason is inside them
+  const details = page.getByRole("dialog", { name: "other-bank.csv" })
+  await expect(details).toBeInViewport({ ratio: 1 })
+  await expectTextWithin(details.getByText(reason), details)
+})
+
 test("a file of another Account is flagged in the warning tint: in the dialog, its badge and its details", async ({
   page,
   network,
