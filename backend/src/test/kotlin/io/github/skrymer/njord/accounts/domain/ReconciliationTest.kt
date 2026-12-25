@@ -422,6 +422,22 @@ class ReconciliationTest {
     }
 
     @Test
+    fun `a file of a held day's middle row isn't flagged when that day's last row was imported first`() {
+        // Given an Account that held a day's last row, dinner, before a file of the whole day added the two before it
+        val dinner = row(8, -8_550, balance = 33_450, "Dinner")
+        val fuel = row(8, -6_000, balance = 42_000, "Fuel")
+        val held = imported(dinner).let { first ->
+            first + importing(first, dinner, fuel, row(8, -2_000, balance = 48_000, "Coffee")).transactions.asReversed()
+        }
+
+        // When a file of only the middle row is imported
+        val additions = importing(held, fuel)
+
+        // Then the Import isn't flagged
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
     fun `a file that fills a gap in the middle of a held day isn't flagged for that day's other rows`() {
         // Given an Account holding a day that started from $100.00, the $10.00 lunch between its other rows missing
         val held = imported(row(5, -2_000, balance = 5_000, "Dinner"), row(5, -2_000, balance = 8_000, "Breakfast"))
@@ -464,6 +480,27 @@ class ReconciliationTest {
 
         // When a file that starts after the bill is imported
         val additions = importing(held, row(5, 5_000, balance = 10_000, "Refund"))
+
+        // Then the Import isn't flagged
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
+    fun `a re-sorted file whose rows cancel out isn't flagged for starting partway through a held day`() {
+        // Given an Account whose 10 December had fuel, then a $250.00 hold and its refund, ending at $1,757.00
+        val held = imported(
+            row(10, 25_000, balance = 175_700, "Hotel hold refund"),
+            row(10, -25_000, balance = 150_700, "Hotel hold"),
+            row(10, -4_300, balance = 175_700, "Fuel"),
+            row(1, 80_000, balance = 180_000, "Salary"),
+        )
+
+        // When a file of only the hold and its refund is imported, sorted oldest first
+        val additions = importing(
+            held,
+            row(10, -25_000, balance = 150_700, "Hotel hold"),
+            row(10, 25_000, balance = 175_700, "Hotel hold refund"),
+        )
 
         // Then the Import isn't flagged
         assertEquals(null, additions.reason)
