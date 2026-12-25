@@ -248,6 +248,22 @@ class ReconciliationTest {
     }
 
     @Test
+    fun `another Account's file re-sorted oldest first is flagged at its newest day`() {
+        // Given an Account holding $100.00 at 1 December
+        val held = imported(row(1, 10_000, balance = 10_000))
+
+        // When a file re-sorted oldest first is imported, whose rows end at $800.00 on 5 December
+        val additions = importing(held, row(3, 1_000, balance = 78_000), row(5, 2_000, balance = 80_000))
+
+        // Then it is flagged there, for the $130.00 expected
+        assertEquals(
+            "The balance at 5 Dec 2026 should be $130.00, but the file says $800.00. The file may be another " +
+                "Account's, or transactions may be missing.",
+            additions.reason,
+        )
+    }
+
+    @Test
     fun `a file that fills a gap isn't flagged, once every row between is in`() {
         // Given an Account with a gap: $100.00 at 3 December, and $55.00 at 9 December after $5.00 out
         val held = imported(row(3, -2_000, balance = 10_000)) + imported(row(9, -500, balance = 5_500))
