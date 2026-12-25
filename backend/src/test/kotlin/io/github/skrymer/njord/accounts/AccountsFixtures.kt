@@ -34,7 +34,7 @@ fun ImportRepository.storeImport(account: Account, vararg transactions: Imported
         account,
         ImportFile("made-up.csv", byteArrayOf()),
         Instant.parse("2026-12-10T09:30:00Z"),
-        Additions.of(account.id, Reading.Read(transactions.toList()), held = fingerprints(account.id)),
+        Additions.of(account.id, Reading.Read(transactions.toList()), held = held(account.id)),
     )
 
 /** An Imported transaction as an Institution reports it, with a balance no test reads unless it names one. */

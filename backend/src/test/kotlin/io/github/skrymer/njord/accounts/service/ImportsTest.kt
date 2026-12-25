@@ -42,7 +42,7 @@ class ImportsTest {
                 additions: io.github.skrymer.njord.accounts.domain.Additions,
             ) = error("not used")
 
-            override fun fingerprints(accountId: Long) = error("not used")
+            override fun held(accountId: Long) = error("not used")
 
             override fun newestFirst() = error("not used")
         }

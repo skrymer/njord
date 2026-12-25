@@ -14,8 +14,10 @@ import {
 import { everyday } from "../../../test/mocks/handlers/accounts"
 import {
   firstImport,
+  importsThatFlag,
   importsThatGrow,
   importsThatRefuse,
+  mismatchReason,
   otherBankReason,
 } from "../../../test/mocks/handlers/imports"
 import { server } from "../../../test/mocks/node"
@@ -83,6 +85,28 @@ describe("the import dialog", () => {
     expect(
       within(dialog).queryByRole("status", { name: "Imported" })
     ).not.toBeInTheDocument()
+  })
+
+  it("says a flagged file was flagged, why, and how many rows it still added", async () => {
+    // Given a backend that flags every file, as one of another Account
+    server.use(...importsThatFlag())
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+
+    // When the user imports one into Everyday
+    const dialog = await importIntoEveryday(
+      user,
+      new File(["x"], "saver.csv", { type: "text/csv" })
+    )
+
+    // Then the dialog says it was flagged, not Imported, with the reason and the rows added
+    const outcome = await within(dialog).findByRole("status")
+    expect(within(outcome).queryByText("Imported")).not.toBeInTheDocument()
+    expect(within(outcome).getByText("Flagged")).toBeVisible()
+    expect(outcome).toHaveTextContent(mismatchReason)
+    expect(outcome).toHaveTextContent(
+      "saver.csv: 3 rows added to Everyday, 2 skipped as already imported"
+    )
   })
 
   it("goes back to the form from a refusal on Choose another file, keeping the Account and clearing the file", async () => {

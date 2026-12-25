@@ -2,13 +2,17 @@ package io.github.skrymer.njord.accounts.domain
 
 import java.time.Instant
 
-/** How an Import ended: its file read, each row added or skipped, or refused whole by its Importer. */
-enum class ImportStatus { IMPORTED, REFUSED }
+/**
+ * How an Import ended: its file read, each row added or skipped, and flagged when the Account's balances then
+ * don't reconcile; or refused whole by its Importer.
+ */
+enum class ImportStatus { IMPORTED, FLAGGED, REFUSED }
 
 /**
  * One run that brought a file into an Account, committed whole: how many Imported transactions it [added], and
  * how many of its rows it [skipped], as the Account already held them.
- * A Refused import has the Importer's [reason] and adds nothing; an imported one has no reason.
+ * A Refused import has the Importer's [reason] and adds nothing, a Flagged one's names the balances that don't
+ * match, and an imported one has none.
  */
 data class Import(
     val id: Long,
@@ -21,8 +25,8 @@ data class Import(
     val reason: String?,
 ) {
     init {
-        require((status == ImportStatus.REFUSED) == (reason != null)) {
-            "A Refused import has its Importer's reason, and an imported one has none"
+        require((status == ImportStatus.IMPORTED) == (reason == null)) {
+            "A Refused or Flagged import has its reason, and an imported one has none"
         }
     }
 }

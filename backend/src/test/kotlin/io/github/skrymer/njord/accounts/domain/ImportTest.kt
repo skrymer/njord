@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test
 import java.time.Instant
 import kotlin.test.assertFailsWith
 
-/** An Import, whose status and reason are kept in step: a reason exactly when it was refused. */
+/** An Import, whose status and reason are kept in step: a reason exactly when it was refused or flagged. */
 class ImportTest {
     @Test
     fun `a Refused import without a reason can't be made`() {
@@ -12,6 +12,14 @@ class ImportTest {
         // When an Import is made of them
         // Then it is refused as an illegal Import
         assertFailsWith<IllegalArgumentException> { anImport(ImportStatus.REFUSED, reason = null) }
+    }
+
+    @Test
+    fun `a Flagged import without a reason can't be made`() {
+        // Given a flagged status and no reason
+        // When an Import is made of them
+        // Then it is refused as an illegal Import
+        assertFailsWith<IllegalArgumentException> { anImport(ImportStatus.FLAGGED, reason = null) }
     }
 
     @Test

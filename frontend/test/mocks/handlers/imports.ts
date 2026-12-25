@@ -97,6 +97,34 @@ export function importsThatRefuse() {
   }))
 }
 
+/** The reason the backend gives for a file whose balance doesn't continue from the Account's. */
+export const mismatchReason =
+  "The balance at 12 Dec 2026 should be $105.00, but the file says $800.00. The file may be another Account's, or transactions may be missing."
+
+/** An earlier Import of a Saver's export into Everyday by mistake, which the backend flagged. */
+export const flaggedImport: Import = {
+  ...firstImport,
+  id: 4,
+  importedAt: "2026-12-13T08:00:00Z",
+  fileName: "saver-december.csv",
+  added: 5,
+  skipped: 0,
+  status: "FLAGGED",
+  reason: mismatchReason,
+}
+
+/**
+ * A backend that flags every file as one whose balance doesn't continue from the Account's: its rows
+ * are added all the same.
+ */
+export function importsThatFlag() {
+  return importsThatGrow((imported) => ({
+    ...imported,
+    status: "FLAGGED",
+    reason: mismatchReason,
+  }))
+}
+
 export const importHandlers = [
   handleListImports({ body: [firstImport] }),
   handleImportFile(async ({ request, params }) => {

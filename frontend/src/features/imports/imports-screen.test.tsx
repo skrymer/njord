@@ -4,6 +4,8 @@ import userEvent from "@testing-library/user-event"
 import { handleListImports } from "@/api/generated/msw.gen"
 import {
   firstImport,
+  flaggedImport,
+  mismatchReason,
   otherBankReason,
   refusedImport,
 } from "../../../test/mocks/handlers/imports"
@@ -87,6 +89,31 @@ describe("the Imports screen", () => {
       name: "other-bank.csv",
     })
     expect(details).toHaveTextContent(otherBankReason)
+  })
+
+  it("shows a Flagged import as Flagged with the rows it added, its reason a click away in its details", async () => {
+    // Given an earlier Import the backend flagged, which added 5 rows
+    server.use(handleListImports({ body: [flaggedImport] }))
+    const user = userEvent.setup()
+
+    // When the screen opens
+    renderWithProviders(<ImportsScreen />)
+
+    // Then its row says Flagged, with 5 added, and is marked as having its reason in the details
+    const row = await screen.findByRole("row", { name: /saver-december\.csv/ })
+    expect(cellIn(row, "Status")).toHaveTextContent(/^Flagged$/)
+    expect(cellIn(row, "Added")).toHaveTextContent(/^5$/)
+    expect(
+      within(row).getByRole("img", { name: "Its reason is in the details" })
+    ).toBeInTheDocument()
+
+    // And once the user opens it, the details give the reason
+    await user.click(
+      within(row).getByRole("button", { name: "saver-december.csv" })
+    )
+    expect(
+      await screen.findByRole("dialog", { name: "saver-december.csv" })
+    ).toHaveTextContent(mismatchReason)
   })
 
   it("opens an imported Import's details with no reason in them", async () => {

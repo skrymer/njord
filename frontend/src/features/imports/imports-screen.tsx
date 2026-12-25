@@ -26,17 +26,28 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { cn } from "@/lib/utils"
 
-const statusBadges: Record<
+/** Each status' badge, and the colour of its reason; an Imported import has none. */
+const statusStyles: Record<
   Import["status"],
-  { label: string; variant: "secondary" | "destructive" }
+  {
+    label: string
+    variant: "secondary" | "warning" | "destructive"
+    reason?: string
+  }
 > = {
   IMPORTED: { label: "Imported", variant: "secondary" },
-  REFUSED: { label: "Refused", variant: "destructive" },
+  FLAGGED: { label: "Flagged", variant: "warning", reason: "text-warning" },
+  REFUSED: {
+    label: "Refused",
+    variant: "destructive",
+    reason: "text-destructive",
+  },
 }
 
 function StatusBadge({ status }: { status: Import["status"] }) {
-  const { label, variant } = statusBadges[status]
+  const { label, variant } = statusStyles[status]
   return <Badge variant={variant}>{label}</Badge>
 }
 
@@ -53,7 +64,14 @@ function ImportDetails({ item }: { item: Import }) {
           <SheetTitle className="wrap-anywhere">{item.fileName}</SheetTitle>
         </SheetHeader>
         {item.reason && (
-          <p className="px-4 wrap-anywhere text-destructive">{item.reason}</p>
+          <p
+            className={cn(
+              "px-4 wrap-anywhere",
+              statusStyles[item.status].reason
+            )}
+          >
+            {item.reason}
+          </p>
         )}
       </SheetContent>
     </Sheet>

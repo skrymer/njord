@@ -2,7 +2,7 @@ package io.github.skrymer.njord.accounts.service
 
 import io.github.skrymer.njord.accounts.domain.Account
 import io.github.skrymer.njord.accounts.domain.Additions
-import io.github.skrymer.njord.accounts.domain.Fingerprint
+import io.github.skrymer.njord.accounts.domain.FingerprintedTransaction
 import io.github.skrymer.njord.accounts.domain.Import
 import io.github.skrymer.njord.accounts.domain.ImportFile
 import io.github.skrymer.njord.accounts.domain.Institution
@@ -16,10 +16,13 @@ import java.time.Instant
 
 /** Where Imports and the Imported transactions they add are kept. */
 interface ImportRepository {
-    /** The Fingerprints of the Imported transactions the Account holds. */
-    fun fingerprints(accountId: Long): Set<Fingerprint>
+    /**
+     * The Imported transactions the Account holds, each with its Fingerprint: oldest first, and a day's in the
+     * Institution's own order, an earlier Import's before a later one's.
+     */
+    fun held(accountId: Long): List<FingerprintedTransaction>
 
-    /** Stores [file] as an Import into [account] with its [additions], ending as their reading says, and returns it. */
+    /** Stores [file] as an Import into [account] with its [additions], ending as they say, and returns it. */
     fun record(account: Account, file: ImportFile, at: Instant, additions: Additions): Import
 
     fun newestFirst(): List<Import>
@@ -47,7 +50,7 @@ class Imports(
         val account = accounts.findLocked(accountId) ?: throw NoSuchAccount(accountId)
         val importer = importers.getValue(account.institution)
         val reading = importer.read(file.bytes)
-        val additions = Additions.of(account.id, reading, held = imports.fingerprints(account.id))
+        val additions = Additions.of(account.id, reading, held = imports.held(account.id))
         val import = imports.record(account, file, clock.instant(), additions)
         val refusedAt = reading.refusal?.let { " refusedAt=row ${it.row}, ${it.field}" }.orEmpty()
         log.info(
