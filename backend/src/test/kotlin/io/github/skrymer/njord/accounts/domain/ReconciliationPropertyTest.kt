@@ -172,13 +172,13 @@ class ReconciliationPropertyTest {
     private fun List<ImportedTransaction>.wholeDays(range: IntRange) =
         filter { it.date in this[range.first].date..this[range.last].date }
 
-    /** Imports an Account's [files], each sorted one way or another, and tells of every one that is flagged. */
-    private fun flagsOf(files: List<List<ImportedTransaction>>): List<String> {
+    /** Imports an Account's [files], each sorted one way or another, and returns every one that is flagged. */
+    private fun flagsOf(files: List<List<ImportedTransaction>>): List<Imported> {
         var held = emptyList<FingerprintedTransaction>()
         return files.mapNotNull { rows ->
             val file = sorted(rows)
             val additions = Additions.of(EVERYDAY, Reading.Read(file), held)
-            val flag = additions.reason?.let { "$it\n  held: ${held.map { row -> row.transaction }}\n  file: $file" }
+            val flag = additions.reason?.let { Imported(it, held.map { row -> row.transaction }, file) }
             held = (held + additions.transactions.asReversed()).sortedBy { it.transaction.date }
             flag
         }
