@@ -29,11 +29,15 @@ class Reconciliation(private val held: List<FingerprintedTransaction>, file: Lis
         return if (null in mismatches) null else mismatches.first()
     }
 
-    /** Every balance the Account may have opened with, first the one that leads into its second day. */
+    /**
+     * Every balance the Account may have opened with, first the one that leads into its second day, or that one alone
+     * when the second day's balances tell where it starts.
+     */
     private fun openings(): List<Cents> {
         val oldest = transactions.first().date
-        val next = transactions.firstOrNull { it.date > oldest }?.let { Day(transactions.on(it.date)).start }
-        return Day(transactions.on(oldest), next).starts
+        val next = transactions.firstOrNull { it.date > oldest }?.let { Day(transactions.on(it.date)) }
+        val starts = Day(transactions.on(oldest), next?.start).starts
+        return starts.filter { it == next?.toldStart }.ifEmpty { starts }
     }
 
     private fun mismatchAt(date: LocalDate, opening: Cents): String? {
@@ -47,8 +51,10 @@ class Reconciliation(private val held: List<FingerprintedTransaction>, file: Lis
         val heldDay = Day(held.map { it.transaction }.on(date), before)
         val moves = unlisted.map { it.amount }.runningReduce(Cents::plus)
         val missed = moves.find { heldDay.start + it == fileDay.start }
+        val listedMoved = heldDay.moved - moves.last()
         val misfit = mismatchAt(date, expected, fileDay.end)
-            ?: mismatchAt(date, heldDay.start + heldDay.moved - moves.last(), fileDay.end)
+            ?: mismatchAt(date, heldDay.start + listedMoved, fileDay.end)
+                .takeIf { heldDay.starts.none { it + listedMoved == fileDay.end } }
         val everyAmount = balanceAfter(opening, transactions.filter { it.date <= date })
         return when {
             misfit == null -> null
@@ -107,8 +113,11 @@ private class Day(rows: List<ImportedTransaction>, private val expected: Cents? 
     private val before = rows.map { it.balance - it.amount }
     private val after = rows.map { it.balance }
 
+    /** The day's [start] when its balances or the [expected] one tell it, or null when only its rows' order does. */
+    val toldStart: Cents? = onlyOneIn(before, after)
+
     /** What the Account held before the day. */
-    val start: Cents = onlyOneIn(before, after) ?: before.first()
+    val start: Cents = toldStart ?: before.first()
 
     /** Every balance the day may start from, [start] first: any of its balances when its amounts cancel out. */
     val starts: List<Cents> =

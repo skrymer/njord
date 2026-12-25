@@ -245,6 +245,50 @@ class ReconciliationTest {
     }
 
     @Test
+    fun `a gap is flagged when the Account's second day tells which balance its oldest day ended on`() {
+        // Given an Account that got $200.00 and paid it back on 1 December, then paid for lunch from the $500.00 left
+        val held = imported(
+            row(8, -5_000, balance = 45_000, "Lunch"),
+            row(1, -20_000, balance = 50_000, "Card repayment"),
+            row(1, 20_000, balance = 70_000, "Transfer from savings"),
+        )
+
+        // When the days from the 10th are imported, without the $200.00 transfer of the 9th
+        val additions = importing(
+            held,
+            row(12, -6_000, balance = 54_700, "Dinner"),
+            row(10, -4_300, balance = 60_700, "Fuel"),
+        )
+
+        // Then it is flagged, for the $347.00 the Account's amounts come to
+        assertEquals(
+            "The balance at 12 Dec 2026 should be $347.00, but the file says $547.00. The file may be another " +
+                "Account's, or transactions may be missing.",
+            additions.reason,
+        )
+    }
+
+    @Test
+    fun `an older file isn't flagged when it ends on a re-sorted held day whose amounts cancel out`() {
+        // Given an Account whose file was sorted oldest first: a $250.00 hold and its refund, back at $1,374.50
+        val held = imported(
+            row(10, -25_000, balance = 112_450, "Hotel hold"),
+            row(10, 25_000, balance = 137_450, "Hotel hold refund"),
+            row(12, -6_400, balance = 131_050, "Dinner"),
+        )
+
+        // When the days up to the coffee just before the hold are imported
+        val additions = importing(
+            held,
+            row(10, -550, balance = 137_450, "Coffee"),
+            row(1, 100_000, balance = 138_000, "Salary"),
+        )
+
+        // Then the Import isn't flagged
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
     fun `a file that starts partway through the last held day isn't flagged for that day's earlier rows`() {
         // Given an Account whose 5 December started from $100.00: $30.00 out, then $20.00 out
         val held = imported(row(5, -2_000, balance = 5_000, "Dinner"), row(5, -3_000, balance = 7_000, "Lunch"))
