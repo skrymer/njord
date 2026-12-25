@@ -480,6 +480,60 @@ class ReconciliationTest {
     }
 
     @Test
+    fun `a file of the rest of a day isn't flagged when that day's held rows cancel out`() {
+        // Given an Account whose 8 December so far has a $250.00 hotel hold and its refund, back at $937.70
+        val held = imported(
+            row(8, 25_000, balance = 93_770, "Hotel hold refund"),
+            row(8, -25_000, balance = 68_770, "Hotel hold"),
+            row(2, -6_230, balance = 93_770, "Fuel"),
+        )
+
+        // When a file of only that evening's dinner is imported
+        val additions = importing(held, row(8, -5_500, balance = 88_270, "Dinner"))
+
+        // Then the Import isn't flagged
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
+    fun `a re-sorted file whose new rows cancel out isn't flagged for following a held row of its day`() {
+        // Given an Account whose 8 December so far has a lunch, leaving it overdrawn at -$116.80
+        val held = imported(
+            row(8, -1_450, balance = -11_680, "Lunch"),
+            row(2, -6_230, balance = -10_230, "Fuel"),
+        )
+
+        // When a file of the hotel hold after it and its refund is imported, sorted oldest first
+        val additions = importing(
+            held,
+            row(8, -25_000, balance = -36_680, "Hotel hold"),
+            row(8, 25_000, balance = -11_680, "Hotel hold refund"),
+        )
+
+        // Then the Import isn't flagged
+        assertEquals(null, additions.reason)
+    }
+
+    @Test
+    fun `a file that left a gap inside a held day is flagged again when it is imported again`() {
+        // Given an Account that held a day's lunch, then a dinner whose file left out the $60.00 fuel between them
+        val dinner = row(8, -8_550, balance = 34_000, "Dinner")
+        val held = imported(row(8, -1_450, balance = 48_550, "Lunch")).let { first ->
+            first + importing(first, dinner).transactions
+        }
+
+        // When the dinner's file is imported again
+        val additions = importing(held, dinner)
+
+        // Then it is flagged, for the $400.00 the Account's amounts come to
+        assertEquals(
+            "The balance at 8 Dec 2026 should be $400.00, but the file says $340.00. The file may be another " +
+                "Account's, or transactions may be missing.",
+            additions.reason,
+        )
+    }
+
+    @Test
     fun `a file whose row fills the gap its held day had isn't flagged`() {
         // Given an Account that held a day's last row, then the two before its fuel, so that $60.00 was missing
         val shopping = row(8, -8_420, balance = 120_030, "Shopping")
