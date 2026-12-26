@@ -5,7 +5,9 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
 import java.util.HexFormat
 import java.util.concurrent.TimeUnit
@@ -416,9 +418,16 @@ tasks.bootRun {
 // its own there, which the tests' ForkDataFolder names.
 val testDataOnDisk = layout.buildDirectory.dir("test-data").get().asFile
 val testDataInMemory = File("/dev/shm/njord-test-data-${System.getProperty("user.name")}")
-val testRun = "run-${System.currentTimeMillis()}"
+val testRun = "run-${ProcessHandle.current().pid()}-${System.currentTimeMillis()}"
 
-fun testDataFolders() = listOf(testDataOnDisk, testDataInMemory).flatMap { it.listFiles().orEmpty().toList() }
+/** Whether the folder in memory, where every user may write, is this user's own, not one another user put there. */
+fun ownsTestDataInMemory() = testDataInMemory.toPath().let {
+	Files.isDirectory(it, LinkOption.NOFOLLOW_LINKS) &&
+		Files.getOwner(it, LinkOption.NOFOLLOW_LINKS).name == System.getProperty("user.name")
+}
+
+fun testDataFolders() = listOfNotNull(testDataOnDisk, testDataInMemory.takeIf { ownsTestDataInMemory() })
+	.flatMap { it.listFiles().orEmpty().toList() }
 
 /**
  * Deletes [folder], a run's data, once any server a killed run left there is stopped, unless a live run uses it: one
@@ -428,13 +437,35 @@ fun deleteTestData(folder: File) {
 	val servers = CodegenPostgresql.serversUnder(folder)
 	if (servers.any(CodegenPostgresql::isLiveRun)) return
 	servers.forEach(CodegenPostgresql::stop)
-	folder.deleteRecursively()
+	delete(folder)
 }
 
-/** Whether the fast suite's data, some 2 GB at its most, fits in memory with room to spare for all else that runs. */
-fun hasRoomInMemory(): Boolean {
+/**
+ * Deletes what killed builds left: a run whose build's Gradle, the process its name starts with, is gone or is this
+ * one, and any other folder older than a minute, since the server of a younger one may not have started yet.
+ */
+fun deleteAbandonedTestData() {
+	val settled = System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(1)
+	val gradle = ProcessHandle.current().pid()
+	testDataFolders().filterNot { it.name.startsWith(testRun) }.filter { folder ->
+		val builtBy = Regex("run-(\\d+)-").find(folder.name)?.groupValues?.get(1)?.toLong()
+		if (builtBy == null) folder.lastModified() < settled
+		else builtBy == gradle || ProcessHandle.of(builtBy).isEmpty
+	}.forEach(::deleteTestData)
+}
+
+/**
+ * Whether the fast suite's data can go in memory: some 2 GB at its most, it fits with room to spare for all else that
+ * runs, the servers' binaries copied there may run, and the folder is this user's, which no other may write in.
+ */
+fun canUseMemory(): Boolean {
 	val needed = 4L shl 30
 	if (File("/dev/shm").usableSpace < needed) return false
+	val mount = File("/proc/mounts").readLines().map { it.split(' ') }.lastOrNull { it[1] == "/dev/shm" } ?: return false
+	if ("noexec" in mount[3].split(',')) return false
+	testDataInMemory.mkdir()
+	if (!ownsTestDataInMemory()) return false
+	Files.setPosixFilePermissions(testDataInMemory.toPath(), PosixFilePermissions.fromString("rwx------"))
 	val available = File("/proc/meminfo").readLines().first { it.startsWith("MemAvailable:") }
 	return available.filter(Char::isDigit).toLong() * 1024 >= needed
 }
@@ -444,18 +475,19 @@ val deleteTestRuns by tasks.registering {
 	doLast { testDataFolders().filter { it.name.startsWith(testRun) }.forEach(::deleteTestData) }
 }
 
+// The folder in memory is outside build/, which is all that clean deletes.
+tasks.clean { doLast { deleteAbandonedTestData() } }
+
 tasks.withType<Test>().configureEach {
 	dependsOn(postgresqlBinaries, previousPostgresqlBinaries)
 	finalizedBy(deleteTestRuns)
 	environment("APP_POSTGRES_BINARIES", postgresql.get().asFile.absolutePath)
 	environment("APP_POSTGRES_PREVIOUS_BINARIES", postgresqlPrevious.get().asFile.absolutePath)
 	doFirst {
-		// What a killed build left, but not a folder younger than a minute, whose server may not have started yet.
-		val settled = System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(1)
-		testDataFolders().filter { it.lastModified() < settled }.forEach(::deleteTestData)
+		deleteAbandonedTestData()
 		// The fast suite's forks would wait on one another's flushes to the disk, and take as long together as one after
 		// another. The latency targets are measured on the disk, where the app's data is.
-		val inMemory = name == "test" && hasRoomInMemory()
+		val inMemory = name == "test" && canUseMemory()
 		val run = (if (inMemory) testDataInMemory else testDataOnDisk).resolve("$testRun-$name").also { it.mkdirs() }
 		logger.info("The tests' data is in $run")
 		systemProperty("app.data-dir", run.absolutePath)
