@@ -1,6 +1,7 @@
 package io.github.skrymer.njord.database
 
 import io.github.skrymer.njord.Application
+import io.github.skrymer.njord.testData
 import com.zaxxer.hikari.HikariDataSource
 import java.util.UUID
 import org.assertj.core.api.Assertions.assertThat
@@ -68,9 +69,8 @@ class EmbeddedPostgresContextTest {
         assertThat(warmed).isTrue()
     }
 
-    /** A data folder of its own for a test about [what], in the run's folder, which Gradle names in app.data-dir. */
-    private fun dataDir(what: String) =
-        "${System.getProperty("app.data-dir", "build/test-data/default")}/$what-${UUID.randomUUID()}"
+    /** A data folder of its own for a test about [what]. */
+    private fun dataDir(what: String) = testData("$what-${UUID.randomUUID()}")
 
     /** A bean that queries the database once every singleton is made, recording whether it was answered. */
     @Configuration(proxyBeanMethods = false)

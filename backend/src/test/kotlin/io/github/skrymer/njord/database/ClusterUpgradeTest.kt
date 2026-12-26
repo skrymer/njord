@@ -1,6 +1,7 @@
 package io.github.skrymer.njord.database
 
 import io.github.skrymer.njord.Application
+import io.github.skrymer.njord.testData
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.DriverManager
@@ -15,6 +16,7 @@ import org.flywaydb.core.Flyway
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
+import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
@@ -30,8 +32,7 @@ import org.springframework.boot.builder.SpringApplicationBuilder
  * it. Each test upgrades a copy of it in a folder of its own.
  */
 class ClusterUpgradeTest {
-    private val dataDir = Path.of(System.getProperty(DATA_DIR, DEFAULT_DATA_DIR), "upgrade-${UUID.randomUUID()}")
-        .toAbsolutePath()
+    private val dataDir = testData("upgrade-${UUID.randomUUID()}")
     private val home = dataDir.resolve("postgres")
     private val started = mutableListOf<EmbeddedPostgres.Server>()
     private val spawned = mutableListOf<ProcessHandle>()
@@ -40,6 +41,7 @@ class ClusterUpgradeTest {
     fun stopEverything() {
         started.forEach { it.stop() }
         spawned.forEach(EmbeddedPostgres::stop)
+        dataDir.toFile().deleteRecursively()
     }
 
     /** The app's PostgreSQL on [home], from the bundled [binaries], as the updated app starts it, with [options]. */
@@ -373,11 +375,11 @@ class ClusterUpgradeTest {
         }
     }
 
-    /** A copy of the bundled binaries, hard-linked, whose [tool] is a shell script running [script]. */
+    /** A copy of the bundled binaries, whose [tool] is a shell script running [script]. */
     private fun binariesWith(tool: String, script: String): Path {
         val copy = dataDir.resolve("binaries")
         Files.createDirectories(dataDir)
-        assertThat(ProcessBuilder("cp", "-al", BINARIES.toString(), copy.toString()).start().waitFor()).isZero()
+        assertThat(ProcessBuilder("cp", "-a", BINARIES.toString(), copy.toString()).start().waitFor()).isZero()
         val file = copy.resolve("bin/$tool")
         Files.delete(file)
         Files.writeString(file, "#!/bin/sh\n$script\n")
@@ -402,8 +404,6 @@ class ClusterUpgradeTest {
         private val PREVIOUS_BINARIES = binaries("APP_POSTGRES_PREVIOUS_BINARIES")
         private val BUNDLED = majorOf(BINARIES)
         private val PREVIOUS = majorOf(PREVIOUS_BINARIES)
-        private const val DATA_DIR = "app.data-dir"
-        private const val DEFAULT_DATA_DIR = "build/test-data/default"
         private const val ONE_MB = 1L shl 20
         private const val KILL_SECONDS = 10L
         private const val ROWS = 500
@@ -424,8 +424,7 @@ class ClusterUpgradeTest {
         @BeforeAll
         @JvmStatic
         fun makeOlderCluster() {
-            FIXTURE_HOME = Path.of(System.getProperty(DATA_DIR, DEFAULT_DATA_DIR))
-                .resolve("upgrade-fixture-${UUID.randomUUID()}").toAbsolutePath()
+            FIXTURE_HOME = testData("upgrade-fixture-${UUID.randomUUID()}")
             val server = EmbeddedPostgres(PREVIOUS_BINARIES, FIXTURE_HOME).start()
             try {
                 Flyway.configure().dataSource(server.url, server.username, server.password).load().migrate()
@@ -457,6 +456,12 @@ class ClusterUpgradeTest {
             } finally {
                 server.stop()
             }
+        }
+
+        @AfterAll
+        @JvmStatic
+        fun deleteOlderCluster() {
+            FIXTURE_HOME.toFile().deleteRecursively()
         }
 
         private fun binaries(variable: String) =

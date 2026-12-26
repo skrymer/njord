@@ -4,7 +4,6 @@ import io.github.skrymer.njord.Application
 import java.net.BindException
 import java.net.InetAddress
 import java.net.ServerSocket
-import java.net.Socket
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.boot.builder.SpringApplicationBuilder
@@ -91,14 +90,12 @@ private fun configuredPort(): Int =
         ?: SPRING_DEFAULT_PORT
 
 /**
- * A socket holding [port] on the loopback address, or none when a process already listens there,
- * as the running app does: held either way, or the test fails.
+ * A socket holding [port] on the loopback address, or none when another process has it: the running app, or
+ * another test fork, one of whose outgoing connections Linux gave that port.
  */
 private fun hold(port: Int): ServerSocket? =
     try {
         ServerSocket(port, 1, LOOPBACK)
-    } catch (taken: BindException) {
-        val listening = runCatching { Socket(LOOPBACK, port).close() }.isSuccess
-        if (!listening) throw AssertionError("could not hold port $port", taken)
+    } catch (_: BindException) {
         null
     }

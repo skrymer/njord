@@ -1,5 +1,6 @@
 package io.github.skrymer.njord.database
 
+import io.github.skrymer.njord.testData
 import java.nio.file.Path
 import java.time.Duration
 import java.util.UUID
@@ -16,8 +17,7 @@ class ClustersTest {
         System.getenv("APP_POSTGRES_BINARIES") ?: error("run the tests through Gradle, which names the binaries"),
     )
 
-    private fun home() =
-        Path.of(System.getProperty(DATA_DIR, DEFAULT_DATA_DIR), "clusters-${UUID.randomUUID()}").toAbsolutePath()
+    private fun home() = testData("clusters-${UUID.randomUUID()}")
 
     @Test
     fun `at exit every server still running is stopped, a context's among them, once its time to close has run out`() {
@@ -52,8 +52,6 @@ class ClustersTest {
     }
 
     private companion object {
-        const val DATA_DIR = "app.data-dir"
-        const val DEFAULT_DATA_DIR = "build/test-data/default"
         const val WAIT_SECONDS = 20L
         val CLOSES_AFTER: Duration = Duration.ofMillis(200)
     }

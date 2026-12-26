@@ -5,7 +5,9 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
 import java.util.HexFormat
 import java.util.concurrent.TimeUnit
@@ -64,7 +66,7 @@ dependencies {
 	testImplementation("org.springframework.boot:spring-boot-starter-security-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
 	testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
-	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+	testImplementation("org.junit.platform:junit-platform-launcher")
 	jooqCodegen("org.jooq:jooq-codegen")
 	jooqCodegen("org.flywaydb:flyway-database-postgresql")
 	jooqCodegen("org.postgresql:postgresql")
@@ -86,6 +88,8 @@ tasks.withType<Test> {
 // /api/openapi: committed with the change, and the check and CI fail on a difference (skrymer-ai ADR 0040).
 tasks.test {
 	useJUnitPlatform { excludeTags("performance") }
+	// Most of the suite's time is four classes that each start servers of their own, so more forks than that gain little.
+	maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
 	systemProperty("openapi.document", "openapi.json")
 	outputs.file("openapi.json")
 }
@@ -410,25 +414,82 @@ tasks.bootRun {
 }
 
 // Tests run on the same binaries, never the app's data or a container, the upgrade's on the previous major's too:
-// each run on clusters in a folder of its own under build/test-data, named in app.data-dir. A folder an earlier run
-// left is deleted, once any server a killed run left there is stopped, unless a live run uses it: one whose server's
-// parent is a running Java, such as the IDE's, or one younger than a minute, whose server may not have started yet.
-// Every test task does so.
+// each run of a test task on clusters in a folder of its own, named in app.data-dir, and each of its forks in one of
+// its own there, which the tests' ForkDataFolder names.
+val testDataOnDisk = layout.buildDirectory.dir("test-data").get().asFile
+val testDataInMemory = File("/dev/shm/njord-test-data-${System.getProperty("user.name")}")
+val testRun = "run-${ProcessHandle.current().pid()}-${System.currentTimeMillis()}"
+
+/** Whether the folder in memory, where every user may write, is this user's own, not one another user put there. */
+fun ownsTestDataInMemory() = testDataInMemory.toPath().let {
+	Files.isDirectory(it, LinkOption.NOFOLLOW_LINKS) &&
+		Files.getOwner(it, LinkOption.NOFOLLOW_LINKS).name == System.getProperty("user.name")
+}
+
+fun testDataFolders() = listOfNotNull(testDataOnDisk, testDataInMemory.takeIf { ownsTestDataInMemory() })
+	.flatMap { it.listFiles().orEmpty().toList() }
+
+/**
+ * Deletes [folder], a run's data, once any server a killed run left there is stopped, unless a live run uses it: one
+ * whose server's parent is a running Java, such as the IDE's.
+ */
+fun deleteTestData(folder: File) {
+	val servers = CodegenPostgresql.serversUnder(folder)
+	if (servers.any(CodegenPostgresql::isLiveRun)) return
+	servers.forEach(CodegenPostgresql::stop)
+	runCatching { delete(folder) }.onFailure { logger.warn("$folder is left for the next run to delete: ${it.message}") }
+}
+
+/**
+ * Deletes what killed builds left: a run whose build's Gradle, the process its name starts with, is gone or is this
+ * one, and any other folder older than a minute, since the server of a younger one may not have started yet.
+ */
+fun deleteAbandonedTestData() {
+	val settled = System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(1)
+	val gradle = ProcessHandle.current().pid()
+	testDataFolders().filterNot { it.name.startsWith(testRun) }.filter { folder ->
+		val builtBy = Regex("run-(\\d+)-").find(folder.name)?.groupValues?.get(1)?.toLong()
+		if (builtBy == null) folder.lastModified() < settled
+		else builtBy == gradle || ProcessHandle.of(builtBy).isEmpty
+	}.forEach(::deleteTestData)
+}
+
+/**
+ * Whether the fast suite's data can go in memory: some 2 GB at its most, it fits with room to spare for all else that
+ * runs, the servers' binaries copied there may run, and the folder is this user's, which no other may write in.
+ */
+fun canUseMemory(): Boolean {
+	val needed = 4L shl 30
+	if (File("/dev/shm").usableSpace < needed) return false
+	val mount = File("/proc/mounts").readLines().map { it.split(' ') }.lastOrNull { it[1] == "/dev/shm" } ?: return false
+	if ("noexec" in mount[3].split(',')) return false
+	testDataInMemory.mkdir()
+	if (!ownsTestDataInMemory()) return false
+	Files.setPosixFilePermissions(testDataInMemory.toPath(), PosixFilePermissions.fromString("rwx------"))
+	val available = File("/proc/meminfo").readLines().first { it.startsWith("MemAvailable:") }
+	return available.filter(Char::isDigit).toLong() * 1024 >= needed
+}
+
+// Deletes the data of this build's test runs, also when a test failed.
+val deleteTestRuns by tasks.registering {
+	doLast { testDataFolders().filter { it.name.startsWith(testRun) }.forEach(::deleteTestData) }
+}
+
+// The folder in memory is outside build/, which is all that clean deletes.
+tasks.clean { doLast { deleteAbandonedTestData() } }
+
 tasks.withType<Test>().configureEach {
 	dependsOn(postgresqlBinaries, previousPostgresqlBinaries)
+	finalizedBy(deleteTestRuns)
 	environment("APP_POSTGRES_BINARIES", postgresql.get().asFile.absolutePath)
 	environment("APP_POSTGRES_PREVIOUS_BINARIES", postgresqlPrevious.get().asFile.absolutePath)
-	val testData = layout.buildDirectory.dir("test-data").get().asFile
 	doFirst {
-		val settled = System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(1)
-		testData.listFiles().orEmpty().filter { it.lastModified() < settled }.forEach { folder ->
-			val servers = CodegenPostgresql.serversUnder(folder)
-			if (servers.none(CodegenPostgresql::isLiveRun)) {
-				servers.forEach(CodegenPostgresql::stop)
-				folder.deleteRecursively()
-			}
-		}
-		val run = testData.resolve("run-${System.currentTimeMillis()}").also { it.mkdirs() }
+		deleteAbandonedTestData()
+		// The fast suite's forks would wait on one another's flushes to the disk, and take as long together as one after
+		// another. The latency targets are measured on the disk, where the app's data is.
+		val inMemory = name == "test" && canUseMemory()
+		val run = (if (inMemory) testDataInMemory else testDataOnDisk).resolve("$testRun-$name").also { it.mkdirs() }
+		logger.info("The tests' data is in $run")
 		systemProperty("app.data-dir", run.absolutePath)
 	}
 }

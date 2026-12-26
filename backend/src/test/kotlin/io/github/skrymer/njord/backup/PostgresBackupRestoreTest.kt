@@ -8,6 +8,7 @@ import io.github.skrymer.njord.localapi.ApiKeys
 import io.github.skrymer.njord.localapi.TEST_SHELL_TOKEN
 import io.github.skrymer.njord.localapi.TEST_UI_TOKEN
 import io.github.skrymer.njord.localapi.localCaller
+import io.github.skrymer.njord.testData
 import java.io.ByteArrayInputStream
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -51,9 +52,10 @@ import tools.jackson.databind.json.JsonMapper
  */
 @SpringBootTest(
     properties = [
-        "app.data-dir=build/test-data/pg-backup",
+        // Here, not in a @DynamicPropertySource, which Spring applies only once the server has started.
+        "app.data-dir=\${test.data-dir:build/test-data/default}/pg-backup",
+        "app.backup.staging-dir=\${app.data-dir}-staging",
         "app.backup.max-restore-size=1MB",
-        "app.backup.staging-dir=build/test-data/pg-backup-staging",
     ],
 )
 @AutoConfigureMockMvc
@@ -80,6 +82,18 @@ class PostgresBackupRestoreTest {
     fun stop() {
         started.forEach(ConfigurableApplicationContext::close)
         dsl.dropTableIfExists(BACKUP_TEST).execute()
+    }
+
+    @Test
+    fun `the data a restore replaces is in a cluster of this class's own, not the one the other tests share`() {
+        // Given the folder this class names for its data
+        val own = testData("pg-backup").resolve("postgres/data")
+
+        // When the server this class's app is connected to says where its data is
+        val served = jdbc.sql("show data_directory").query(String::class.java).single()
+
+        // Then it is that folder
+        assertThat(java.nio.file.Path.of(served)).isEqualTo(own)
     }
 
     @Test
@@ -601,7 +615,7 @@ class PostgresBackupRestoreTest {
     private fun newerApp(): ConfigurableApplicationContext =
         SpringApplicationBuilder(Application::class.java)
             .run(
-                "--app.data-dir=build/test-data/pg-backup-${UUID.randomUUID()}",
+                "--app.data-dir=${testData("pg-backup-${UUID.randomUUID()}")}",
                 "--spring.flyway.locations=classpath:db/migration,classpath:backup-test/migration",
             )
             .also(started::add)
@@ -686,7 +700,7 @@ private val HISTORY_VERSION = field(name("version"), SQLDataType.VARCHAR)
 private val HISTORY_DESCRIPTION = field(name("description"), SQLDataType.VARCHAR)
 private val HISTORY_SUCCESS = field(name("success"), SQLDataType.BOOLEAN)
 
-private val STAGING = java.nio.file.Path.of("build/test-data/pg-backup-staging")
+private val STAGING = testData("pg-backup-staging")
 private const val BACKUP = "/api/backup"
 private const val HEALTH = "/api/actuator/health"
 private const val NEWER_VERSION = "9999"
