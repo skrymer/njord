@@ -1,6 +1,7 @@
 package io.github.skrymer.njord.database
 
 import io.github.skrymer.njord.Application
+import io.github.skrymer.njord.testData
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.DriverManager
@@ -31,8 +32,7 @@ import org.springframework.boot.builder.SpringApplicationBuilder
  * it. Each test upgrades a copy of it in a folder of its own.
  */
 class ClusterUpgradeTest {
-    private val dataDir = Path.of(System.getProperty(DATA_DIR, DEFAULT_DATA_DIR), "upgrade-${UUID.randomUUID()}")
-        .toAbsolutePath()
+    private val dataDir = testData("upgrade-${UUID.randomUUID()}")
     private val home = dataDir.resolve("postgres")
     private val started = mutableListOf<EmbeddedPostgres.Server>()
     private val spawned = mutableListOf<ProcessHandle>()
@@ -404,8 +404,6 @@ class ClusterUpgradeTest {
         private val PREVIOUS_BINARIES = binaries("APP_POSTGRES_PREVIOUS_BINARIES")
         private val BUNDLED = majorOf(BINARIES)
         private val PREVIOUS = majorOf(PREVIOUS_BINARIES)
-        private const val DATA_DIR = "app.data-dir"
-        private const val DEFAULT_DATA_DIR = "build/test-data/default"
         private const val ONE_MB = 1L shl 20
         private const val KILL_SECONDS = 10L
         private const val ROWS = 500
@@ -426,8 +424,7 @@ class ClusterUpgradeTest {
         @BeforeAll
         @JvmStatic
         fun makeOlderCluster() {
-            FIXTURE_HOME = Path.of(System.getProperty(DATA_DIR, DEFAULT_DATA_DIR))
-                .resolve("upgrade-fixture-${UUID.randomUUID()}").toAbsolutePath()
+            FIXTURE_HOME = testData("upgrade-fixture-${UUID.randomUUID()}")
             val server = EmbeddedPostgres(PREVIOUS_BINARIES, FIXTURE_HOME).start()
             try {
                 Flyway.configure().dataSource(server.url, server.username, server.password).load().migrate()

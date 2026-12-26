@@ -1,5 +1,6 @@
 package io.github.skrymer.njord.database
 
+import io.github.skrymer.njord.testData
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.DriverManager
@@ -28,8 +29,7 @@ import org.junit.jupiter.params.provider.EnumSource
  * can't express, stay SQL.
  */
 class AppDatabaseTest {
-    private val home = Path.of(System.getProperty(DATA_DIR, DEFAULT_DATA_DIR), "swap-${UUID.randomUUID()}", "postgres")
-        .toAbsolutePath()
+    private val home = testData("swap-${UUID.randomUUID()}").resolve("postgres")
     private val started = mutableListOf<EmbeddedPostgres.Server>()
     private val spawned = mutableListOf<ProcessHandle>()
 
@@ -279,8 +279,6 @@ class AppDatabaseTest {
             System.getenv("APP_POSTGRES_BINARIES")
                 ?: error("run the tests through Gradle, which names APP_POSTGRES_BINARIES"),
         )
-        const val DATA_DIR = "app.data-dir"
-        const val DEFAULT_DATA_DIR = "build/test-data/default"
         const val KILL_SECONDS = 10L
         const val RESTORES = 4
         const val KEEP = 3

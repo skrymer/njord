@@ -1,6 +1,7 @@
 package io.github.skrymer.njord.localapi
 
 import io.github.skrymer.njord.Application
+import io.github.skrymer.njord.testData
 import io.modelcontextprotocol.server.McpSyncServer
 import java.io.InputStream
 import java.net.URI
@@ -55,9 +56,8 @@ class McpSessionsTest {
     @Test
     fun `quitting with an agent's stream open stops the app in seconds, not the shutdown phase`() {
         // Given the app running on its own, and an agent's session on it with its stream open
-        val testData = System.getProperty("app.data-dir", "build/test-data/default")
         val app = SpringApplicationBuilder(Application::class.java)
-            .run("--app.data-dir=$testData/mcp-${UUID.randomUUID()}")
+            .run("--app.data-dir=${testData("mcp-${UUID.randomUUID()}")}")
         val port = app.environment.getRequiredProperty("local.server.port", Int::class.java)
         val session = McpSession.open(port, app.getBean(ApiKeys::class.java).generate().key)
         val stream = session.listen(app.getBean(McpSyncServer::class.java))

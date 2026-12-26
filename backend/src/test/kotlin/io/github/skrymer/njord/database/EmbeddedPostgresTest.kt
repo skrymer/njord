@@ -1,5 +1,6 @@
 package io.github.skrymer.njord.database
 
+import io.github.skrymer.njord.testData
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -30,8 +31,7 @@ class EmbeddedPostgresTest {
     private val binaries = Path.of(
         System.getenv("APP_POSTGRES_BINARIES") ?: error("run the tests through Gradle, which names the binaries"),
     )
-    private val dataDir = Path.of(System.getProperty(DATA_DIR, DEFAULT_DATA_DIR), "embedded-${UUID.randomUUID()}")
-        .toAbsolutePath()
+    private val dataDir = testData("embedded-${UUID.randomUUID()}")
     private val home = dataDir.resolve("postgres")
     private val started = mutableListOf<EmbeddedPostgres.Server>()
     private val orphans = mutableListOf<Long>()
@@ -450,7 +450,5 @@ class EmbeddedPostgresTest {
                 }
             }
         """
-        const val DATA_DIR = "app.data-dir"
-        const val DEFAULT_DATA_DIR = "build/test-data/default"
     }
 }
