@@ -30,8 +30,9 @@ class EmbeddedPostgresTest {
     private val binaries = Path.of(
         System.getenv("APP_POSTGRES_BINARIES") ?: error("run the tests through Gradle, which names the binaries"),
     )
-    private val home = Path.of(System.getProperty(DATA_DIR, DEFAULT_DATA_DIR), "embedded-postgres-${UUID.randomUUID()}")
+    private val dataDir = Path.of(System.getProperty(DATA_DIR, DEFAULT_DATA_DIR), "embedded-${UUID.randomUUID()}")
         .toAbsolutePath()
+    private val home = dataDir.resolve("postgres")
     private val started = mutableListOf<EmbeddedPostgres.Server>()
     private val orphans = mutableListOf<Long>()
 
@@ -39,6 +40,7 @@ class EmbeddedPostgresTest {
     fun stopEverything() {
         started.forEach { it.stop() }
         orphans.forEach { pid -> ProcessHandle.of(pid).ifPresent(EmbeddedPostgres::stop) }
+        dataDir.toFile().deleteRecursively()
     }
 
     private fun start(at: Path = home) = EmbeddedPostgres(binaries, at).start().also { started += it }
@@ -142,7 +144,7 @@ class EmbeddedPostgresTest {
         // Given a cluster whose orphaned server runs from a copy of the binaries, its postgres then deleted
         start().stop()
         val copy = home.resolveSibling("${home.fileName}-binaries")
-        ProcessBuilder("cp", "-al", binaries.toString(), copy.toString()).start().waitFor()
+        ProcessBuilder("cp", "-a", binaries.toString(), copy.toString()).start().waitFor()
         ProcessBuilder(
             "sh", "-c", ORPHANED,
             copy.resolve("bin/postgres").toString(), home.resolve("data").toString(), freePort().toString(),
@@ -225,8 +227,9 @@ class EmbeddedPostgresTest {
     @Test
     fun `an initdb that hangs is stopped once its time is up, with what it started, and the start fails saying so`() {
         // Given a bundled initdb that hangs
+        Files.createDirectories(dataDir)
         val copy = home.resolveSibling("${home.fileName}-binaries")
-        assertThat(ProcessBuilder("cp", "-al", binaries.toString(), copy.toString()).start().waitFor()).isZero()
+        assertThat(ProcessBuilder("cp", "-a", binaries.toString(), copy.toString()).start().waitFor()).isZero()
         val initdb = copy.resolve("bin/initdb")
         val pid = home.resolveSibling("${home.fileName}-sleep.pid")
         Files.delete(initdb)

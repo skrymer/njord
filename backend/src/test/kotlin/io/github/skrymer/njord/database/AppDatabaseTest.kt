@@ -37,6 +37,7 @@ class AppDatabaseTest {
     fun stopEverything() {
         started.forEach { it.stop() }
         spawned.forEach(EmbeddedPostgres::stop)
+        home.parent.toFile().deleteRecursively()
     }
 
     private fun postgres() = EmbeddedPostgres(BINARIES, home, spawned = { spawned += it })

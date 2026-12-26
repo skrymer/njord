@@ -35,6 +35,8 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.event.EventListener
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder
 import org.springframework.web.context.WebApplicationContext
@@ -49,13 +51,7 @@ import tools.jackson.databind.json.JsonMapper
  * the whole of its notes table in its Given. [jdbc] runs only what the DSL can't express: the
  * functions, triggers and defaults a hostile backup carries, and reads of PostgreSQL's catalogs.
  */
-@SpringBootTest(
-    properties = [
-        "app.data-dir=build/test-data/pg-backup",
-        "app.backup.max-restore-size=1MB",
-        "app.backup.staging-dir=build/test-data/pg-backup-staging",
-    ],
-)
+@SpringBootTest(properties = ["app.backup.max-restore-size=1MB"])
 @AutoConfigureMockMvc
 class PostgresBackupRestoreTest {
     @Autowired
@@ -75,6 +71,15 @@ class PostgresBackupRestoreTest {
 
     private val json = JsonMapper()
     private val started = mutableListOf<ConfigurableApplicationContext>()
+
+    companion object {
+        @DynamicPropertySource
+        @JvmStatic
+        fun ownFolders(properties: DynamicPropertyRegistry) {
+            properties.add("app.data-dir") { TEST_DATA.resolve("pg-backup") }
+            properties.add("app.backup.staging-dir") { STAGING }
+        }
+    }
 
     @AfterEach
     fun stop() {
@@ -601,7 +606,7 @@ class PostgresBackupRestoreTest {
     private fun newerApp(): ConfigurableApplicationContext =
         SpringApplicationBuilder(Application::class.java)
             .run(
-                "--app.data-dir=build/test-data/pg-backup-${UUID.randomUUID()}",
+                "--app.data-dir=${TEST_DATA.resolve("pg-backup-${UUID.randomUUID()}")}",
                 "--spring.flyway.locations=classpath:db/migration,classpath:backup-test/migration",
             )
             .also(started::add)
@@ -686,7 +691,8 @@ private val HISTORY_VERSION = field(name("version"), SQLDataType.VARCHAR)
 private val HISTORY_DESCRIPTION = field(name("description"), SQLDataType.VARCHAR)
 private val HISTORY_SUCCESS = field(name("success"), SQLDataType.BOOLEAN)
 
-private val STAGING = java.nio.file.Path.of("build/test-data/pg-backup-staging")
+private val TEST_DATA = java.nio.file.Path.of(System.getProperty("app.data-dir", "build/test-data/default"))
+private val STAGING = TEST_DATA.resolve("pg-backup-staging")
 private const val BACKUP = "/api/backup"
 private const val HEALTH = "/api/actuator/health"
 private const val NEWER_VERSION = "9999"

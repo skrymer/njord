@@ -64,7 +64,7 @@ dependencies {
 	testImplementation("org.springframework.boot:spring-boot-starter-security-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
 	testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
-	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+	testImplementation("org.junit.platform:junit-platform-launcher")
 	jooqCodegen("org.jooq:jooq-codegen")
 	jooqCodegen("org.flywaydb:flyway-database-postgresql")
 	jooqCodegen("org.postgresql:postgresql")
@@ -86,6 +86,8 @@ tasks.withType<Test> {
 // /api/openapi: committed with the change, and the check and CI fail on a difference (skrymer-ai ADR 0040).
 tasks.test {
 	useJUnitPlatform { excludeTags("performance") }
+	// Most of the suite's time is four classes that each start servers of their own, so more forks than that gain little.
+	maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
 	systemProperty("openapi.document", "openapi.json")
 	outputs.file("openapi.json")
 }
@@ -410,25 +412,52 @@ tasks.bootRun {
 }
 
 // Tests run on the same binaries, never the app's data or a container, the upgrade's on the previous major's too:
-// each run on clusters in a folder of its own under build/test-data, named in app.data-dir. A folder an earlier run
-// left is deleted, once any server a killed run left there is stopped, unless a live run uses it: one whose server's
-// parent is a running Java, such as the IDE's, or one younger than a minute, whose server may not have started yet.
-// Every test task does so.
+// each run of a test task on clusters in a folder of its own, named in app.data-dir, and each of its forks in one of
+// its own there, which the tests' ForkDataFolder names.
+val testDataOnDisk = layout.buildDirectory.dir("test-data").get().asFile
+val testDataInMemory = File("/dev/shm/njord-test-data-${System.getProperty("user.name")}")
+val testRun = "run-${System.currentTimeMillis()}"
+
+fun testDataFolders() = listOf(testDataOnDisk, testDataInMemory).flatMap { it.listFiles().orEmpty().toList() }
+
+/**
+ * Deletes [folder], a run's data, once any server a killed run left there is stopped, unless a live run uses it: one
+ * whose server's parent is a running Java, such as the IDE's.
+ */
+fun deleteTestData(folder: File) {
+	val servers = CodegenPostgresql.serversUnder(folder)
+	if (servers.any(CodegenPostgresql::isLiveRun)) return
+	servers.forEach(CodegenPostgresql::stop)
+	folder.deleteRecursively()
+}
+
+/** Whether the fast suite's data, some 2 GB at its most, fits in memory with room to spare for all else that runs. */
+fun hasRoomInMemory(): Boolean {
+	val needed = 4L shl 30
+	if (File("/dev/shm").usableSpace < needed) return false
+	val available = File("/proc/meminfo").readLines().first { it.startsWith("MemAvailable:") }
+	return available.filter(Char::isDigit).toLong() * 1024 >= needed
+}
+
+// Deletes the data of this build's test runs, also when a test failed.
+val deleteTestRuns by tasks.registering {
+	doLast { testDataFolders().filter { it.name.startsWith(testRun) }.forEach(::deleteTestData) }
+}
+
 tasks.withType<Test>().configureEach {
 	dependsOn(postgresqlBinaries, previousPostgresqlBinaries)
+	finalizedBy(deleteTestRuns)
 	environment("APP_POSTGRES_BINARIES", postgresql.get().asFile.absolutePath)
 	environment("APP_POSTGRES_PREVIOUS_BINARIES", postgresqlPrevious.get().asFile.absolutePath)
-	val testData = layout.buildDirectory.dir("test-data").get().asFile
 	doFirst {
+		// What a killed build left, but not a folder younger than a minute, whose server may not have started yet.
 		val settled = System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(1)
-		testData.listFiles().orEmpty().filter { it.lastModified() < settled }.forEach { folder ->
-			val servers = CodegenPostgresql.serversUnder(folder)
-			if (servers.none(CodegenPostgresql::isLiveRun)) {
-				servers.forEach(CodegenPostgresql::stop)
-				folder.deleteRecursively()
-			}
-		}
-		val run = testData.resolve("run-${System.currentTimeMillis()}").also { it.mkdirs() }
+		testDataFolders().filter { it.lastModified() < settled }.forEach(::deleteTestData)
+		// The fast suite's forks would wait on one another's flushes to the disk, and take as long together as one after
+		// another. The latency targets are measured on the disk, where the app's data is.
+		val inMemory = name == "test" && hasRoomInMemory()
+		val run = (if (inMemory) testDataInMemory else testDataOnDisk).resolve("$testRun-$name").also { it.mkdirs() }
+		logger.info("The tests' data is in $run")
 		systemProperty("app.data-dir", run.absolutePath)
 	}
 }

@@ -15,6 +15,7 @@ import org.flywaydb.core.Flyway
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
+import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
@@ -40,6 +41,7 @@ class ClusterUpgradeTest {
     fun stopEverything() {
         started.forEach { it.stop() }
         spawned.forEach(EmbeddedPostgres::stop)
+        dataDir.toFile().deleteRecursively()
     }
 
     /** The app's PostgreSQL on [home], from the bundled [binaries], as the updated app starts it, with [options]. */
@@ -373,11 +375,11 @@ class ClusterUpgradeTest {
         }
     }
 
-    /** A copy of the bundled binaries, hard-linked, whose [tool] is a shell script running [script]. */
+    /** A copy of the bundled binaries, whose [tool] is a shell script running [script]. */
     private fun binariesWith(tool: String, script: String): Path {
         val copy = dataDir.resolve("binaries")
         Files.createDirectories(dataDir)
-        assertThat(ProcessBuilder("cp", "-al", BINARIES.toString(), copy.toString()).start().waitFor()).isZero()
+        assertThat(ProcessBuilder("cp", "-a", BINARIES.toString(), copy.toString()).start().waitFor()).isZero()
         val file = copy.resolve("bin/$tool")
         Files.delete(file)
         Files.writeString(file, "#!/bin/sh\n$script\n")
@@ -457,6 +459,12 @@ class ClusterUpgradeTest {
             } finally {
                 server.stop()
             }
+        }
+
+        @AfterAll
+        @JvmStatic
+        fun deleteOlderCluster() {
+            FIXTURE_HOME.toFile().deleteRecursively()
         }
 
         private fun binaries(variable: String) =
