@@ -14,7 +14,7 @@
       "source": {
         "source": "github",
         "repo": "skrymer/skrymer-ai",
-        "ref": "v0.10.2"
+        "ref": "v0.10.3"
       }
     },
     "spring-tools-marketplace": {
