@@ -437,7 +437,7 @@ fun deleteTestData(folder: File) {
 	val servers = CodegenPostgresql.serversUnder(folder)
 	if (servers.any(CodegenPostgresql::isLiveRun)) return
 	servers.forEach(CodegenPostgresql::stop)
-	delete(folder)
+	runCatching { delete(folder) }.onFailure { logger.warn("$folder is left for the next run to delete: ${it.message}") }
 }
 
 /**
