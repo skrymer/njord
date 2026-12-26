@@ -35,8 +35,6 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.event.EventListener
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder
 import org.springframework.web.context.WebApplicationContext
@@ -51,7 +49,14 @@ import tools.jackson.databind.json.JsonMapper
  * the whole of its notes table in its Given. [jdbc] runs only what the DSL can't express: the
  * functions, triggers and defaults a hostile backup carries, and reads of PostgreSQL's catalogs.
  */
-@SpringBootTest(properties = ["app.backup.max-restore-size=1MB"])
+@SpringBootTest(
+    properties = [
+        // Here, not in a @DynamicPropertySource, which Spring applies only once the server has started.
+        "app.data-dir=\${test.data-dir:build/test-data/default}/pg-backup",
+        "app.backup.staging-dir=\${app.data-dir}-staging",
+        "app.backup.max-restore-size=1MB",
+    ],
+)
 @AutoConfigureMockMvc
 class PostgresBackupRestoreTest {
     @Autowired
@@ -72,19 +77,22 @@ class PostgresBackupRestoreTest {
     private val json = JsonMapper()
     private val started = mutableListOf<ConfigurableApplicationContext>()
 
-    companion object {
-        @DynamicPropertySource
-        @JvmStatic
-        fun ownFolders(properties: DynamicPropertyRegistry) {
-            properties.add("app.data-dir") { TEST_DATA.resolve("pg-backup") }
-            properties.add("app.backup.staging-dir") { STAGING }
-        }
-    }
-
     @AfterEach
     fun stop() {
         started.forEach(ConfigurableApplicationContext::close)
         dsl.dropTableIfExists(BACKUP_TEST).execute()
+    }
+
+    @Test
+    fun `the data a restore replaces is in a cluster of this class's own, not the one the other tests share`() {
+        // Given the folder this class names for its data
+        val own = TEST_DATA.resolve("pg-backup/postgres/data").toAbsolutePath().normalize()
+
+        // When the server this class's app is connected to says where its data is
+        val served = jdbc.sql("show data_directory").query(String::class.java).single()
+
+        // Then it is that folder
+        assertThat(java.nio.file.Path.of(served)).isEqualTo(own)
     }
 
     @Test
