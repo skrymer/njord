@@ -65,7 +65,7 @@ dependencies {
 	testImplementation("org.springframework.boot:spring-boot-starter-jooq-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-security-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
-	// Draws the domain modules as C4 diagrams, in ModuleDocumentationTest. The app ships none of it.
+	// Draws the backend's modules as C4 diagrams, in ModuleDocumentationTest. The app ships none of it.
 	testImplementation("org.springframework.modulith:spring-modulith-starter-test")
 	testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
 	testImplementation("org.junit.platform:junit-platform-launcher")
@@ -94,7 +94,7 @@ tasks.test {
 	maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
 	systemProperty("openapi.document", "openapi.json")
 	outputs.file("openapi.json")
-	// The domain modules' C4 diagrams, so a run redraws them once they are deleted.
+	// The backend's modules' C4 diagrams, so a run redraws them once they are deleted.
 	outputs.dir(layout.buildDirectory.dir("spring-modulith-docs"))
 }
 
