@@ -65,6 +65,8 @@ dependencies {
 	testImplementation("org.springframework.boot:spring-boot-starter-jooq-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-security-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+	// Draws the domain modules as C4 diagrams, in ModuleDocumentationTest. The app ships none of it.
+	testImplementation("org.springframework.modulith:spring-modulith-starter-test")
 	testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
 	testImplementation("org.junit.platform:junit-platform-launcher")
 	jooqCodegen("org.jooq:jooq-codegen")
@@ -92,6 +94,8 @@ tasks.test {
 	maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
 	systemProperty("openapi.document", "openapi.json")
 	outputs.file("openapi.json")
+	// The domain modules' C4 diagrams, so a run redraws them once they are deleted.
+	outputs.dir(layout.buildDirectory.dir("spring-modulith-docs"))
 }
 
 // The latency targets ADR 0001 records, measured over ten years of made-up data: kept out of the fast suite and pitest,
@@ -513,6 +517,7 @@ tasks.bootJar {
 dependencyManagement {
 	imports {
 		mavenBom("org.springframework.ai:spring-ai-bom:2.1.0")
+		mavenBom("org.springframework.modulith:spring-modulith-bom:2.2.0")
 	}
 }
 
