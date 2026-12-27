@@ -48,6 +48,7 @@ import {
 
 import { MutationError } from "./mutation-error"
 import { type StampedMutation, useDialogMutation } from "./use-dialog-mutation"
+import { useRereadAll } from "./use-reread-all"
 
 /** The one Institution an Account can be at, which the New account form shows and creates the Account at. */
 const INSTITUTION: Account["institution"] = "COMMBANK"
@@ -218,9 +219,7 @@ function ImportForm() {
   const queryClient = useQueryClient()
   const importFile = useDialogMutation({
     ...importFileMutation(),
-    // Every query: an Import changes every read of transactions, whichever feature it is in. Not
-    // awaited: the Import has succeeded whether or not they can be read again.
-    onSuccess: () => void queryClient.invalidateQueries(),
+    onSuccess: useRereadAll(),
   })
   const [created, setCreated] = useState<Account[]>([])
   // Whether a create's success may choose its Account: not once the user has used the select since

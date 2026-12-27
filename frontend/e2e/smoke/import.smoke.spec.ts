@@ -52,11 +52,14 @@ test("the user creates an Account, imports a CommBank file into it, sees the Imp
   await expect(newest).toContainText("Imported")
 
   // And importing the same file into the Account again adds nothing and skips both rows
-  await page.getByRole("button", { name: "Import CSV" }).click()
-  await dialog.getByLabel("CommBank CSV file").setInputFiles(file)
-  await dialog.getByRole("combobox", { name: "Account" }).click()
-  await page.getByRole("option", { name: accountName }).click()
-  await dialog.getByRole("button", { name: "Import" }).click()
+  const importAgain = async () => {
+    await page.getByRole("button", { name: "Import CSV" }).click()
+    await dialog.getByLabel("CommBank CSV file").setInputFiles(file)
+    await dialog.getByRole("combobox", { name: "Account" }).click()
+    await page.getByRole("option", { name: accountName }).click()
+    await dialog.getByRole("button", { name: "Import" }).click()
+  }
+  await importAgain()
   await expect(dialog.getByRole("status", { name: "Imported" })).toContainText(
     `${fileName}: 0 rows added to ${accountName}, 2 skipped`
   )
@@ -79,11 +82,7 @@ test("the user creates an Account, imports a CommBank file into it, sees the Imp
   await expect(details.getByText("Undone")).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(first).toContainText("Undone")
-  await page.getByRole("button", { name: "Import CSV" }).click()
-  await dialog.getByLabel("CommBank CSV file").setInputFiles(file)
-  await dialog.getByRole("combobox", { name: "Account" }).click()
-  await page.getByRole("option", { name: accountName }).click()
-  await dialog.getByRole("button", { name: "Import" }).click()
+  await importAgain()
   await expect(dialog.getByRole("status", { name: "Imported" })).toContainText(
     `${fileName}: 2 rows added to ${accountName}, 0 skipped`
   )

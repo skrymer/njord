@@ -126,6 +126,23 @@ const decemberAfterImport = {
   ],
 }
 
+/** The months, whose December is [decemberAfterImport] for as long as [held] says so. */
+function moneyWithImportWhile(held: () => boolean) {
+  return moneyInOutOf(
+    () =>
+      held()
+        ? { ...totalsByMonth, "2026-12": decemberAfterImport.totals }
+        : totalsByMonth,
+    () =>
+      held()
+        ? {
+            ...transactionsByMonth,
+            "2026-12": decemberAfterImport.transactions,
+          }
+        : transactionsByMonth
+  )
+}
+
 /**
  * A backend whose December grows by [decemberAfterImport] once a file is imported into Everyday.
  * For a test that imports a file and reads the months again.
@@ -137,19 +154,7 @@ export function moneyThatGrowsOnImport() {
       imported = true
       return created
     }),
-    ...moneyInOutOf(
-      () =>
-        imported
-          ? { ...totalsByMonth, "2026-12": decemberAfterImport.totals }
-          : totalsByMonth,
-      () =>
-        imported
-          ? {
-              ...transactionsByMonth,
-              "2026-12": decemberAfterImport.transactions,
-            }
-          : transactionsByMonth
-    ),
+    ...moneyWithImportWhile(() => imported),
   ]
 }
 
@@ -169,22 +174,9 @@ export const laterImport: Import = {
  */
 export function moneyThatShrinksOnUndo() {
   const imports = [laterImport, firstImport]
-  const undone = () => imports[0].status === "UNDONE"
   return [
     ...importsThatUndo(imports),
-    ...moneyInOutOf(
-      () =>
-        undone()
-          ? totalsByMonth
-          : { ...totalsByMonth, "2026-12": decemberAfterImport.totals },
-      () =>
-        undone()
-          ? transactionsByMonth
-          : {
-              ...transactionsByMonth,
-              "2026-12": decemberAfterImport.transactions,
-            }
-    ),
+    ...moneyWithImportWhile(() => imports[0].status !== "UNDONE"),
   ]
 }
 

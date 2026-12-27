@@ -61,7 +61,7 @@ class ImportUndoTest {
         val result = undo(flagged.id)
 
         // Then the history holds it as undone, its reason and counts as they were, and the earlier Import unchanged
-        val history = assertThat(mvc.get().uri("/api/imports").with(localCaller()).exchange()).bodyJson()
+        val history = history()
         val own = "$[?(@.account.id == ${account.id})]"
         history.extractingPath("$own.id").isEqualTo(listOf(flagged.id.toInt(), first.id.toInt()))
         history.extractingPath("$own.status").isEqualTo(listOf("UNDONE", "IMPORTED"))
@@ -130,7 +130,7 @@ class ImportUndoTest {
         imports.storeImport(account, INTEREST)
 
         // When the Imports screen lists them, newest first
-        val history = assertThat(mvc.get().uri("/api/imports").with(localCaller()).exchange()).bodyJson()
+        val history = history()
 
         // Then only the flagged and the imported one can be undone
         val own = "$[?(@.account.id == ${account.id})]"
@@ -229,6 +229,9 @@ class ImportUndoTest {
         // and nothing logged holds a description
         assertThat(output.all).doesNotContain("Coffee Corner", "Book Shop")
     }
+
+    /** The Imports list, as the Imports screen reads it. */
+    private fun history() = assertThat(mvc.get().uri("/api/imports").with(localCaller()).exchange()).bodyJson()
 
     private fun undo(id: Long) = mvc.post().uri("/api/imports/$id/undo").with(localCaller()).exchange()
 

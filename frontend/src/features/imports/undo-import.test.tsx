@@ -27,12 +27,15 @@ async function openDetails(item: Import) {
   return { user, details }
 }
 
+/** Presses Undo in [details], and returns the dialog that asks. */
+async function pressUndo(user: UserEvent, details: HTMLElement) {
+  await user.click(within(details).getByRole("button", { name: "Undo" }))
+  return screen.findByRole("dialog", { name: "Undo this import?" })
+}
+
 /** Presses Undo in [details], and again in the dialog that asks, which it returns. */
 async function confirmUndo(user: UserEvent, details: HTMLElement) {
-  await user.click(within(details).getByRole("button", { name: "Undo" }))
-  const asking = await screen.findByRole("dialog", {
-    name: "Undo this import?",
-  })
+  const asking = await pressUndo(user, details)
   await user.click(within(asking).getByRole("button", { name: "Undo" }))
   return asking
 }
@@ -110,10 +113,7 @@ describe("undoing an Import", () => {
   it("leaves the Import as it was when the user cancels", async () => {
     // Given an Import's details, and the dialog that asks before undoing it
     const { user, details } = await openDetails(firstImport)
-    await user.click(within(details).getByRole("button", { name: "Undo" }))
-    const asking = await screen.findByRole("dialog", {
-      name: "Undo this import?",
-    })
+    const asking = await pressUndo(user, details)
 
     // When the user cancels
     await user.click(within(asking).getByRole("button", { name: "Cancel" }))

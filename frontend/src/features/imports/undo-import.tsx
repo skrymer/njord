@@ -19,6 +19,7 @@ import {
 
 import { MutationError } from "./mutation-error"
 import { useDialogMutation } from "./use-dialog-mutation"
+import { useRereadAll } from "./use-reread-all"
 
 /** What undoing an Import that added [added] transactions does, as the user reads it. */
 function consequence(added: number) {
@@ -31,15 +32,14 @@ function consequence(added: number) {
 /** The dialog's buttons. Once the Import is undone, its details drop the Undo, and this dialog with it. */
 function ConfirmUndo({ item }: { item: Import }) {
   const queryClient = useQueryClient()
+  const rereadAll = useRereadAll()
   const undo = useDialogMutation({
     ...undoImportMutation(),
     onSuccess: (undone) => {
       queryClient.setQueryData<Import[]>(listImportsQueryKey(), (imports) =>
         imports?.map((listed) => (listed.id === undone.id ? undone : listed))
       )
-      // Every query: an undo changes every read of transactions, whichever feature it is in. Not
-      // awaited: the Import is undone whether or not they can be read again.
-      void queryClient.invalidateQueries()
+      rereadAll()
     },
   })
   return (
