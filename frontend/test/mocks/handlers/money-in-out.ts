@@ -1,6 +1,7 @@
 import { HttpResponse } from "msw"
 
 import type {
+  Import,
   MoneyInOutResponse,
   MonthInOutResponse,
   MonthTransactionResponse,
@@ -13,7 +14,7 @@ import {
 
 import { problem } from "../responses"
 import { everyday } from "./accounts"
-import { importsThatGrow } from "./imports"
+import { firstImport, importsThatGrow, importsThatUndo } from "./imports"
 
 /** A second Account, so a month's transactions span more than one. */
 const saver = {
@@ -148,6 +149,41 @@ export function moneyThatGrowsOnImport() {
               "2026-12": decemberAfterImport.transactions,
             }
           : transactionsByMonth
+    ),
+  ]
+}
+
+/** A later Import into Everyday, which added December's 3 newest rows. */
+export const laterImport: Import = {
+  ...firstImport,
+  id: 2,
+  importedAt: "2026-12-16T01:00:00Z",
+  fileName: "statement.csv",
+  added: 3,
+  skipped: 2,
+}
+
+/**
+ * A backend whose December is [decemberAfterImport] until [laterImport] is undone. For a test that
+ * undoes an Import and reads the months again.
+ */
+export function moneyThatShrinksOnUndo() {
+  const imports = [laterImport, firstImport]
+  const undone = () => imports[0].status === "UNDONE"
+  return [
+    ...importsThatUndo(imports),
+    ...moneyInOutOf(
+      () =>
+        undone()
+          ? totalsByMonth
+          : { ...totalsByMonth, "2026-12": decemberAfterImport.totals },
+      () =>
+        undone()
+          ? transactionsByMonth
+          : {
+              ...transactionsByMonth,
+              "2026-12": decemberAfterImport.transactions,
+            }
     ),
   ]
 }

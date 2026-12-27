@@ -7,6 +7,7 @@ import io.github.skrymer.njord.accounts.domain.Import
 import io.github.skrymer.njord.accounts.domain.ImportFile
 import io.github.skrymer.njord.accounts.domain.Institution
 import io.github.skrymer.njord.accounts.domain.NoSuchAccount
+import io.github.skrymer.njord.accounts.domain.NoSuchImport
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -26,6 +27,18 @@ interface ImportRepository {
     fun record(account: Account, file: ImportFile, at: Instant, additions: Additions): Import
 
     fun newestFirst(): List<Import>
+
+    /**
+     * The Import with this id, or null: it and its Account locked until the transaction ends, so no other Import or
+     * undo changes what the Account holds meanwhile.
+     */
+    fun findLocked(id: Long): Import?
+
+    /**
+     * Stores that [import] is undone, and removes the Imported transactions it added; those it skipped are an
+     * earlier Import's, and stay. Returns how many it removed.
+     */
+    fun undo(import: Import): Int
 }
 
 /** Imports a file into an Account through its Institution's Importer, whole or not at all. */
@@ -59,6 +72,15 @@ class Imports(
             clock.millis() - started,
         )
         return import
+    }
+
+    /** Undoes the whole Import: its Account no longer holds the Imported transactions it added. */
+    @Transactional
+    fun undo(id: Long): Import {
+        val undone = (imports.findLocked(id) ?: throw NoSuchImport(id)).undone()
+        val removed = imports.undo(undone)
+        log.info("Undo of import {}: account={} removed={}", undone.id, undone.account.id, removed)
+        return undone
     }
 
     /** Every Import, newest first. */

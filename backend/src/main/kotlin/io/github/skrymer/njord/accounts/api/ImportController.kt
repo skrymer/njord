@@ -4,6 +4,8 @@ import io.github.skrymer.njord.accounts.domain.Import
 import io.github.skrymer.njord.accounts.domain.NoSuchAccount
 import io.github.skrymer.njord.accounts.domain.FileNameMissing
 import io.github.skrymer.njord.accounts.domain.ImportFile
+import io.github.skrymer.njord.accounts.domain.NoSuchImport
+import io.github.skrymer.njord.accounts.domain.NothingToUndo
 import io.github.skrymer.njord.accounts.service.Imports
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -24,6 +26,9 @@ class ImportController(private val imports: Imports) {
     fun importFile(@PathVariable accountId: Long, @RequestParam file: MultipartFile): Import =
         imports.import(accountId, ImportFile(file.originalFilename.orEmpty(), file.bytes))
 
+    @PostMapping("/api/imports/{importId}/undo")
+    fun undoImport(@PathVariable importId: Long): Import = imports.undo(importId)
+
     @GetMapping("/api/imports")
     fun listImports(): List<Import> = imports.list()
 
@@ -34,4 +39,12 @@ class ImportController(private val imports: Imports) {
     @ExceptionHandler
     fun noSuchAccount(error: NoSuchAccount): ProblemDetail =
         ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, error.message.orEmpty())
+
+    @ExceptionHandler
+    fun noSuchImport(error: NoSuchImport): ProblemDetail =
+        ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, error.message.orEmpty())
+
+    @ExceptionHandler
+    fun nothingToUndo(error: NothingToUndo): ProblemDetail =
+        ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, error.message.orEmpty())
 }

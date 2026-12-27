@@ -7,7 +7,7 @@ const statement = [
   '"01/12/2026","Pay from Acme","1000.00","1000.00"',
 ].join("\n")
 
-test("the user creates an Account, imports a CommBank file into it and sees the Import listed", async ({
+test("the user creates an Account, imports a CommBank file into it, sees the Import listed and undoes it", async ({
   page,
 }, testInfo) => {
   // Given a new Account's name and file name no earlier run of the smoke has used
@@ -59,5 +59,32 @@ test("the user creates an Account, imports a CommBank file into it and sees the 
   await dialog.getByRole("button", { name: "Import" }).click()
   await expect(dialog.getByRole("status", { name: "Imported" })).toContainText(
     `${fileName}: 0 rows added to ${accountName}, 2 skipped`
+  )
+  await page.keyboard.press("Escape")
+
+  // And once the first Import is undone, the file's rows go in again
+  const own = page
+    .getByRole("table", { name: "Imports" })
+    .getByRole("row")
+    .filter({ hasText: fileName })
+  await expect(own).toHaveCount(2)
+  const first = own.last()
+  await first.getByRole("button", { name: fileName }).click()
+  const details = page.getByRole("dialog", { name: fileName })
+  await details.getByRole("button", { name: "Undo" }).click()
+  await page
+    .getByRole("dialog", { name: "Undo this import?" })
+    .getByRole("button", { name: "Undo" })
+    .click()
+  await expect(details.getByText("Undone")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(first).toContainText("Undone")
+  await page.getByRole("button", { name: "Import CSV" }).click()
+  await dialog.getByLabel("CommBank CSV file").setInputFiles(file)
+  await dialog.getByRole("combobox", { name: "Account" }).click()
+  await page.getByRole("option", { name: accountName }).click()
+  await dialog.getByRole("button", { name: "Import" }).click()
+  await expect(dialog.getByRole("status", { name: "Imported" })).toContainText(
+    `${fileName}: 2 rows added to ${accountName}, 0 skipped`
   )
 })

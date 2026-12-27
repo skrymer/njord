@@ -45,6 +45,10 @@ class ImportsTest {
             override fun held(accountId: Long) = error("not used")
 
             override fun newestFirst() = error("not used")
+
+            override fun findLocked(id: Long) = error("not used")
+
+            override fun undo(import: io.github.skrymer.njord.accounts.domain.Import) = error("not used")
         }
     }
 }

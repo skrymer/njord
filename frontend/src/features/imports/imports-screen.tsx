@@ -9,11 +9,13 @@ import {
 } from "@/api/generated/@tanstack/react-query.gen"
 import { LoadError } from "@/components/load-error"
 import { ImportDialog } from "./import-dialog"
+import { UndoImport } from "./undo-import"
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
 import {
   Sheet,
   SheetContent,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -28,15 +30,20 @@ import {
 } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 
-/** Each status' badge, and the colour of its reason; an Imported import has none. */
+/** Each status' badge, and the colour of its reason; an Imported import has none, and an undone one may. */
 const statusStyles: Record<
   Import["status"],
   {
     label: string
-    variant: "secondary" | "warning" | "destructive"
+    variant: "secondary" | "warning" | "destructive" | "outline"
     reason?: string
   }
 > = {
+  UNDONE: {
+    label: "Undone",
+    variant: "outline",
+    reason: "text-muted-foreground",
+  },
   IMPORTED: { label: "Imported", variant: "secondary" },
   FLAGGED: { label: "Flagged", variant: "warning", reason: "text-warning" },
   REFUSED: {
@@ -60,8 +67,9 @@ function ImportDetails({ item }: { item: Import }) {
       </SheetTrigger>
       <SheetContent className="data-[side=right]:sm:max-w-md">
         {/* Right padding clear of the sheet's Close (X), which sits over the header's top-right corner. */}
-        <SheetHeader className="pr-12">
+        <SheetHeader className="gap-2 pr-12">
           <SheetTitle className="wrap-anywhere">{item.fileName}</SheetTitle>
+          <StatusBadge status={item.status} />
         </SheetHeader>
         {item.reason && (
           <p
@@ -72,6 +80,11 @@ function ImportDetails({ item }: { item: Import }) {
           >
             {item.reason}
           </p>
+        )}
+        {item.undoable && (
+          <SheetFooter>
+            <UndoImport item={item} />
+          </SheetFooter>
         )}
       </SheetContent>
     </Sheet>
@@ -114,7 +127,8 @@ function ImportsTable({ imports }: { imports: Import[] }) {
             <TableCell>
               <span className="flex items-center gap-2">
                 <StatusBadge status={item.status} />
-                {item.reason && (
+                {/* Not once undone: its reason stands for nothing the Account still holds. */}
+                {item.reason && item.status !== "UNDONE" && (
                   <InfoIcon
                     role="img"
                     aria-label="Its reason is in the details"
