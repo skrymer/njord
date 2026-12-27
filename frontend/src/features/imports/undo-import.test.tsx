@@ -164,6 +164,23 @@ describe("undoing an Import", () => {
     expect(await within(details).findByText("Undone")).toBeVisible()
   })
 
+  it("keeps the details open when the Imports can't be read again after the undo, and says so", async () => {
+    // Given an Import's details, and a backend whose next read of the Imports fails
+    const { user, details } = await openDetails(firstImport)
+    server.use(handleListImports(() => backendUnavailable()))
+
+    // When the user undoes it
+    await confirmUndo(user, details)
+
+    // Then the screen, behind the details, says the Imports couldn't load
+    expect(
+      await screen.findByRole("alert", { hidden: true })
+    ).toHaveAccessibleName("The Imports couldn't load")
+
+    // And the details are still there, saying Undone
+    expect(within(details).queryByText("Undone")).toBeVisible()
+  })
+
   it("shows the Import as Undone from the undo's own answer, before the Imports are read again", async () => {
     // Given an Import's details, and a backend whose next read of the Imports never answers
     const { user, details } = await openDetails(firstImport)

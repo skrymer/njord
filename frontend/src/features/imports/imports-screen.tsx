@@ -146,11 +146,7 @@ function ImportsTable({ imports }: { imports: Import[] }) {
 
 /** The Imports screen: every Import, newest first as the API lists them, with its outcome. */
 export function ImportsScreen() {
-  const {
-    data: imports = [],
-    isError,
-    refetch,
-  } = useQuery(listImportsOptions())
+  const { data: imports, isError, refetch } = useQuery(listImportsOptions())
   const accounts = useQuery(listAccountsOptions())
   return (
     <div className="flex flex-col gap-6 p-6">
@@ -165,14 +161,16 @@ export function ImportsScreen() {
         <h1 className="text-page-title">Imports</h1>
         <ImportDialog />
       </header>
-      {isError ? (
+      {isError && (
         <LoadError
           title="The Imports couldn't load"
           onRetry={() => void refetch()}
         />
-      ) : (
+      )}
+      {/* A failed re-read keeps the last ones, and the details open over them. */}
+      {(imports || !isError) && (
         <Card className="gap-0 py-0">
-          <ImportsTable imports={imports} />
+          <ImportsTable imports={imports ?? []} />
         </Card>
       )}
     </div>
