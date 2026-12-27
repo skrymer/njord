@@ -11,9 +11,11 @@ import {
   importsThatFlag,
   importsThatGrow,
   importsThatRefuse,
+  importsThatUndo,
   mismatchReason,
   otherBankReason,
   refusedImport,
+  undoneImport,
 } from "../test/mocks/handlers/imports"
 import { backendUnavailable } from "../test/mocks/responses"
 import { expect, test } from "./support/network"
@@ -227,6 +229,69 @@ test("a file of another Account is flagged in the warning tint: in the dialog, i
   await expect
     .poll(() => colourOf(details.getByText(mismatchReason)))
     .toBe(warning)
+})
+
+test("an undone Import's reason is muted in its details, no longer a warning", async ({
+  page,
+  network,
+}) => {
+  // Given an Import that was flagged and then undone
+  network.use(handleListImports({ body: [undoneImport] }))
+  await page.goto("/imports")
+
+  // When the user opens its details
+  await importRow(page, undoneImport.fileName)
+    .getByRole("button", { name: undoneImport.fileName })
+    .click()
+
+  // Then the reason it was flagged for is in the muted colour
+  const muted = await themeColour(page, "muted-foreground")
+  const details = page.getByRole("dialog", { name: undoneImport.fileName })
+  await expect
+    .poll(() => colourOf(details.getByText(mismatchReason)))
+    .toBe(muted)
+})
+
+test("an undo goes through while the computer is offline, as njord's backend is on it", async ({
+  page,
+  network,
+}) => {
+  // Given an Import's details, and a computer that has since lost its network
+  network.use(...importsThatUndo([firstImport]))
+  await page.goto("/imports")
+  await importRow(page, firstImport.fileName)
+    .getByRole("button", { name: firstImport.fileName })
+    .click()
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")))
+
+  // When the user undoes it
+  const details = page.getByRole("dialog", { name: firstImport.fileName })
+  await details.getByRole("button", { name: "Undo" }).click()
+  await page
+    .getByRole("dialog", { name: "Undo this import?" })
+    .getByRole("button", { name: "Undo" })
+    .click()
+
+  // Then its details say Undone
+  await expect(details.getByText("Undone")).toBeVisible()
+})
+
+test("the Imports load while the computer is offline, as njord's backend is on it", async ({
+  page,
+  network,
+}) => {
+  // Given another screen, and a computer that has since lost its network
+  network.use(...importsThatUndo([firstImport]))
+  await page.goto("/")
+  const workspace = page.getByRole("navigation", { name: "Workspace" })
+  await expect(workspace).toBeVisible()
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")))
+
+  // When the user opens the Imports
+  await workspace.getByRole("link", { name: "Imports" }).click()
+
+  // Then they are listed
+  await expect(importRow(page, firstImport.fileName)).toBeVisible()
 })
 
 test("an Import's details keep a long file name clear of their Close button", async ({

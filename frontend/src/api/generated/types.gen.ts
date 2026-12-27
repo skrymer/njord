@@ -18,7 +18,8 @@ export type Import = {
     importedAt: string;
     reason?: string | null;
     skipped: number;
-    status: 'IMPORTED' | 'FLAGGED' | 'REFUSED';
+    status: 'IMPORTED' | 'FLAGGED' | 'REFUSED' | 'UNDONE';
+    undoable: boolean;
 };
 
 export type MoneyInOutResponse = {
@@ -120,6 +121,24 @@ export type ListImportsResponses = {
 };
 
 export type ListImportsResponse = ListImportsResponses[keyof ListImportsResponses];
+
+export type UndoImportData = {
+    body?: never;
+    path: {
+        importId: number;
+    };
+    query?: never;
+    url: '/api/imports/{importId}/undo';
+};
+
+export type UndoImportResponses = {
+    /**
+     * OK
+     */
+    200: Import;
+};
+
+export type UndoImportResponse = UndoImportResponses[keyof UndoImportResponses];
 
 export type MoneyInOutData = {
     body?: never;

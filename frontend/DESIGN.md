@@ -109,6 +109,12 @@ everywhere a number can sit above another.
   and a **Refused import**'s reason sits there, in `destructive` text; the row itself shows only
   the Refused badge and a muted info mark. Chosen by UI prototype, 2026-12-20: a sheet also has
   room for a successful run's details, and the 384px default wrapped the reason too often.
+- **Undo:** an **Import**'s sheet shows its status badge under the file name and, while it can be
+  undone, an outline Undo at its foot, never in a table column, which would take its width from the
+  file names. Undo asks first, in a small dialog that says how many transactions go, with Cancel and
+  a `destructive` Undo, both disabled while it runs, when the dialog can't be closed and has no X,
+  so a failure always shows. An undone **Import** has an outline Undone badge and no info mark in its
+  row; a flagged one's reason stays in its sheet, in `muted-foreground`. Ruled on #14, 2026-12-27.
 - **Refused outcome:** a file the backend refused is an outcome, not a failed request, so it is
   no error banner: it replaces the dialog's form, as Imported does, with the reason and that
   nothing was added, and offers "Choose another file" (back to the form, Account kept, file

@@ -2,7 +2,7 @@
 
 import { http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { ClientOptions, CreateAccountData, CreateAccountResponses, ImportFileData, ImportFileResponses, ListAccountsResponses, ListImportsResponses, MoneyInOutResponses, MonthTransactionsResponses } from './types.gen';
+import type { ClientOptions, CreateAccountData, CreateAccountResponses, ImportFileData, ImportFileResponses, ListAccountsResponses, ListImportsResponses, MoneyInOutResponses, MonthTransactionsResponses, UndoImportResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -121,6 +121,37 @@ export function handleListImports(response?: HandleListImportsResponse | HttpRes
     }, options);
 }
 
+export type HandleUndoImportResponse = {
+    body: UndoImportResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `POST /api/imports/{importId}/undo` operation.
+ */
+export function handleUndoImport(response?: HandleUndoImportResponse | HttpResponseResolver<{
+    importId: string;
+}, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<{
+        importId: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/imports/:importId/undo`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type HandleMoneyInOutResponse = {
     body: MoneyInOutResponses[200];
     status?: 200;
@@ -193,6 +224,10 @@ export type MswHandlerFactories = {
      */
     listImports: typeof handleListImports;
     /**
+     * Handler for the `POST /api/imports/{importId}/undo` operation.
+     */
+    undoImport: typeof handleUndoImport;
+    /**
      * Handler for the `GET /api/money-in-out` operation.
      */
     moneyInOut: typeof handleMoneyInOut;
@@ -221,6 +256,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         createAccount: wrap(handleCreateAccount),
         importFile: wrap(handleImportFile),
         listImports: wrap(handleListImports),
+        undoImport: wrap(handleUndoImport),
         moneyInOut: wrap(handleMoneyInOut),
         monthTransactions: wrap(handleMonthTransactions)
     };
@@ -235,6 +271,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         const overrides = options.pick ?? {};
         return [
             invoke(pick.importFile, overrides.importFile),
+            invoke(pick.undoImport, overrides.undoImport),
             invoke(pick.monthTransactions, overrides.monthTransactions),
             invoke(pick.listAccounts, overrides.listAccounts),
             invoke(pick.createAccount, overrides.createAccount),

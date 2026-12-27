@@ -8,6 +8,7 @@ import {
   mismatchReason,
   otherBankReason,
   refusedImport,
+  undoneImport,
 } from "../../../test/mocks/handlers/imports"
 import { server } from "../../../test/mocks/node"
 import { backendUnavailable } from "../../../test/mocks/responses"
@@ -116,6 +117,44 @@ describe("the Imports screen", () => {
     ).toHaveTextContent(mismatchReason)
   })
 
+  it("shows an undone Import as Undone, its row without the mark, and the reason it was flagged for in its details", async () => {
+    // Given an Import the backend flagged, which the user has undone
+    server.use(handleListImports({ body: [undoneImport] }))
+    const user = userEvent.setup()
+
+    // When the screen opens
+    renderWithProviders(<ImportsScreen />)
+
+    // Then its row says Undone, and isn't marked as having a reason
+    const row = await screen.findByRole("row", { name: /undone-december\.csv/ })
+    expect(cellIn(row, "Status")).toHaveTextContent(/^Undone$/)
+    expect(within(row).queryByRole("img")).not.toBeInTheDocument()
+
+    // And once the user opens it, the details say Undone too, and still give the reason
+    await user.click(
+      within(row).getByRole("button", { name: "undone-december.csv" })
+    )
+    const details = await screen.findByRole("dialog", {
+      name: "undone-december.csv",
+    })
+    expect(within(details).getByText("Undone")).toBeVisible()
+    expect(details).toHaveTextContent(mismatchReason)
+  })
+
+  it("shows an undone Import's badge as an outline, as the design has it", async () => {
+    // Given an Import the user undid
+    server.use(handleListImports({ body: [undoneImport] }))
+
+    // When the screen renders
+    renderWithProviders(<ImportsScreen />)
+
+    // Then its badge is the outline one
+    expect(await screen.findByText("Undone")).toHaveAttribute(
+      "data-variant",
+      "outline"
+    )
+  })
+
   it("opens an imported Import's details with no reason in them", async () => {
     // Given an earlier Import the backend imported
     server.use(handleListImports({ body: [firstImport] }))
@@ -132,6 +171,20 @@ describe("the Imports screen", () => {
       name: "everyday-december.csv",
     })
     expect(within(details).queryByRole("paragraph")).not.toBeInTheDocument()
+  })
+
+  it("shows no table when the Imports have never loaded, which would look like having none", async () => {
+    // Given the Imports API fails
+    server.use(handleListImports(() => backendUnavailable()))
+
+    // When the screen renders
+    renderWithProviders(<ImportsScreen />)
+
+    // Then it says the Imports couldn't load, with no table
+    await screen.findByRole("alert", { name: "The Imports couldn't load" })
+    expect(
+      screen.queryByRole("table", { name: "Imports" })
+    ).not.toBeInTheDocument()
   })
 
   it("says the Imports couldn't load, and shows them once a retry succeeds", async () => {

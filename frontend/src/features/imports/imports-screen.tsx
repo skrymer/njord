@@ -1,3 +1,4 @@
+import { useRef } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { format } from "date-fns"
 import { InfoIcon } from "lucide-react"
@@ -9,11 +10,13 @@ import {
 } from "@/api/generated/@tanstack/react-query.gen"
 import { LoadError } from "@/components/load-error"
 import { ImportDialog } from "./import-dialog"
+import { UndoImport } from "./undo-import"
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
 import {
   Sheet,
   SheetContent,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -28,15 +31,20 @@ import {
 } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 
-/** Each status' badge, and the colour of its reason; an Imported import has none. */
+/** Each status' badge, and the colour of its reason; an Imported import has none, and an undone one may. */
 const statusStyles: Record<
   Import["status"],
   {
     label: string
-    variant: "secondary" | "warning" | "destructive"
+    variant: "secondary" | "warning" | "destructive" | "outline"
     reason?: string
   }
 > = {
+  UNDONE: {
+    label: "Undone",
+    variant: "outline",
+    reason: "text-muted-foreground",
+  },
   IMPORTED: { label: "Imported", variant: "secondary" },
   FLAGGED: { label: "Flagged", variant: "warning", reason: "text-warning" },
   REFUSED: {
@@ -53,15 +61,17 @@ function StatusBadge({ status }: { status: Import["status"] }) {
 
 /** An Import's details, in a right-hand sheet its file name opens. */
 function ImportDetails({ item }: { item: Import }) {
+  const details = useRef<HTMLDivElement>(null)
   return (
     <Sheet>
       <SheetTrigger className="max-w-full truncate text-left hover:underline">
         {item.fileName}
       </SheetTrigger>
-      <SheetContent className="data-[side=right]:sm:max-w-md">
+      <SheetContent ref={details} className="data-[side=right]:sm:max-w-md">
         {/* Right padding clear of the sheet's Close (X), which sits over the header's top-right corner. */}
-        <SheetHeader className="pr-12">
+        <SheetHeader className="gap-2 pr-12">
           <SheetTitle className="wrap-anywhere">{item.fileName}</SheetTitle>
+          <StatusBadge status={item.status} />
         </SheetHeader>
         {item.reason && (
           <p
@@ -72,6 +82,11 @@ function ImportDetails({ item }: { item: Import }) {
           >
             {item.reason}
           </p>
+        )}
+        {item.undoable && (
+          <SheetFooter>
+            <UndoImport item={item} details={details} />
+          </SheetFooter>
         )}
       </SheetContent>
     </Sheet>
@@ -114,7 +129,8 @@ function ImportsTable({ imports }: { imports: Import[] }) {
             <TableCell>
               <span className="flex items-center gap-2">
                 <StatusBadge status={item.status} />
-                {item.reason && (
+                {/* Not once undone: its reason stands for nothing the Account still holds. */}
+                {item.reason && item.status !== "UNDONE" && (
                   <InfoIcon
                     role="img"
                     aria-label="Its reason is in the details"
@@ -132,11 +148,7 @@ function ImportsTable({ imports }: { imports: Import[] }) {
 
 /** The Imports screen: every Import, newest first as the API lists them, with its outcome. */
 export function ImportsScreen() {
-  const {
-    data: imports = [],
-    isError,
-    refetch,
-  } = useQuery(listImportsOptions())
+  const { data: imports, isError, refetch } = useQuery(listImportsOptions())
   const accounts = useQuery(listAccountsOptions())
   return (
     <div className="flex flex-col gap-6 p-6">
@@ -151,14 +163,16 @@ export function ImportsScreen() {
         <h1 className="text-page-title">Imports</h1>
         <ImportDialog />
       </header>
-      {isError ? (
+      {isError && (
         <LoadError
           title="The Imports couldn't load"
           onRetry={() => void refetch()}
         />
-      ) : (
+      )}
+      {/* A failed re-read keeps the last ones, and the details open over them. */}
+      {(imports || !isError) && (
         <Card className="gap-0 py-0">
-          <ImportsTable imports={imports} />
+          <ImportsTable imports={imports ?? []} />
         </Card>
       )}
     </div>

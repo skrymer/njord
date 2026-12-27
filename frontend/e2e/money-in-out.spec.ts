@@ -7,7 +7,9 @@ import {
 
 import { everyday } from "../test/mocks/handlers/accounts"
 import {
+  laterImport,
   moneyThatGrowsOnImport,
+  moneyThatShrinksOnUndo,
   summaryOf,
 } from "../test/mocks/handlers/money-in-out"
 import { expect, test } from "./support/network"
@@ -992,6 +994,39 @@ test("an Import's transactions show in the figures and the table without a reloa
       .getByRole("group", { name: "Money out" })
   ).toHaveText(/−589\.95/)
   await expect(table.getByRole("row")).toHaveCount(8)
+})
+
+test("an undone Import's transactions leave the figures and the table without a reload", async ({
+  page,
+  network,
+}) => {
+  // Given December with the three rows a later Import added, already read by the screen
+  network.use(...moneyThatShrinksOnUndo())
+  await page.goto("/")
+  const table = page.getByRole("table", {
+    name: "December 2026's transactions",
+  })
+  await expect(table.getByRole("row")).toHaveCount(8)
+  const sidebar = page.getByRole("navigation", { name: "Workspace" })
+
+  // When the user undoes that Import from its details on the Imports screen, and comes back
+  await sidebar.getByRole("link", { name: "Imports" }).click()
+  await page.getByRole("button", { name: laterImport.fileName }).click()
+  const details = page.getByRole("dialog", { name: laterImport.fileName })
+  await details.getByRole("button", { name: "Undo" }).click()
+  const asking = page.getByRole("dialog", { name: "Undo this import?" })
+  await asking.getByRole("button", { name: "Undo" }).click()
+  await expect(details.getByText("Undone")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await sidebar.getByRole("link", { name: "Money in & out" }).click()
+
+  // Then December's Money out and the table are as they were before that Import
+  await expect(
+    page
+      .getByRole("region", { name: "December 2026" })
+      .getByRole("group", { name: "Money out" })
+  ).toHaveText(/−573\.45/)
+  await expect(table.getByRole("row")).toHaveCount(5)
 })
 
 test("a month with no transactions shows zero figures and says it has none", async ({

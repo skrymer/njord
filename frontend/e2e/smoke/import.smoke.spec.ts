@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test"
 
+import type { Account, NewAccount } from "../../src/api/generated"
+
 // A made-up CommBank export in the newer NetBank layout: every field quoted, newest first.
 const statement = [
   '"Transaction Date","Description","Amount","Balance"',
@@ -59,5 +61,55 @@ test("the user creates an Account, imports a CommBank file into it and sees the 
   await dialog.getByRole("button", { name: "Import" }).click()
   await expect(dialog.getByRole("status", { name: "Imported" })).toContainText(
     `${fileName}: 0 rows added to ${accountName}, 2 skipped`
+  )
+})
+
+test("the user undoes an Import, whose file's rows then go in again", async ({
+  page,
+  request,
+}, testInfo) => {
+  // Given an Account of this run's own, with a file imported into it
+  const run = `${process.env.SMOKE_RUN}-${testInfo.testId}-${testInfo.retry}`
+  const account: NewAccount = { name: `Smoke ${run}`, institution: "COMMBANK" }
+  const file = {
+    name: `smoke-${run}.csv`,
+    mimeType: "text/csv",
+    buffer: Buffer.from(statement),
+  }
+  const created = await request.post("/api/accounts", { data: account })
+  await expect(created).toBeOK()
+  const { id } = (await created.json()) as Account
+  await expect(
+    await request.post(`/api/accounts/${id}/imports`, { multipart: { file } })
+  ).toBeOK()
+  await page.goto("/imports")
+
+  // When the user undoes that Import from its details
+  const row = page
+    .getByRole("table", { name: "Imports" })
+    .getByRole("row")
+    .filter({ hasText: file.name })
+  await row.getByRole("button", { name: file.name }).click()
+  const details = page.getByRole("dialog", { name: file.name })
+  await details.getByRole("button", { name: "Undo" }).click()
+  await page
+    .getByRole("dialog", { name: "Undo this import?" })
+    .getByRole("button", { name: "Undo" })
+    .click()
+
+  // Then its details and its row say Undone
+  await expect(details.getByText("Undone")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(row).toContainText("Undone")
+
+  // And importing the file again adds both rows, skipping none
+  await page.getByRole("button", { name: "Import CSV" }).click()
+  const dialog = page.getByRole("dialog", { name: "Import CSV" })
+  await dialog.getByLabel("CommBank CSV file").setInputFiles(file)
+  await dialog.getByRole("combobox", { name: "Account" }).click()
+  await page.getByRole("option", { name: account.name }).click()
+  await dialog.getByRole("button", { name: "Import" }).click()
+  await expect(dialog.getByRole("status", { name: "Imported" })).toContainText(
+    `${file.name}: 2 rows added to ${account.name}, 0 skipped`
   )
 })

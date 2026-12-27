@@ -119,6 +119,33 @@
         "tags" : [ "import-controller" ]
       }
     },
+    "/api/imports/{importId}/undo" : {
+      "post" : {
+        "operationId" : "undoImport",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "importId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Import"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "import-controller" ]
+      }
+    },
     "/api/money-in-out" : {
       "get" : {
         "operationId" : "moneyInOut",
@@ -225,10 +252,13 @@
           },
           "status" : {
             "type" : "string",
-            "enum" : [ "IMPORTED", "FLAGGED", "REFUSED" ]
+            "enum" : [ "IMPORTED", "FLAGGED", "REFUSED", "UNDONE" ]
+          },
+          "undoable" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "account", "added", "fileName", "id", "importedAt", "skipped", "status" ]
+        "required" : [ "account", "added", "fileName", "id", "importedAt", "skipped", "status", "undoable" ]
       },
       "MoneyInOutResponse" : {
         "type" : "object",

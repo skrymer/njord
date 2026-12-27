@@ -9,6 +9,7 @@ import io.github.skrymer.njord.accounts.domain.ImportFile
 import io.github.skrymer.njord.accounts.domain.ImportedTransaction
 import io.github.skrymer.njord.accounts.domain.Institution
 import io.github.skrymer.njord.accounts.domain.Reading
+import io.github.skrymer.njord.accounts.domain.Refusal
 import io.github.skrymer.njord.accounts.service.AccountRepository
 import io.github.skrymer.njord.accounts.service.ImportRepository
 import java.time.Instant
@@ -30,11 +31,18 @@ fun nextAccountName(label: String = "Everyday") = "$label $run-${next.incrementA
 
 /** Stores an Import of [transactions] into [account] through the port, as a file read whole. */
 fun ImportRepository.storeImport(account: Account, vararg transactions: ImportedTransaction): Import =
+    storeReading(account, Reading.Read(transactions.toList()))
+
+/** Stores a Refused import into [account] through the port. */
+fun ImportRepository.storeRefusedImport(account: Account): Import =
+    storeReading(account, Reading.Refused(Refusal(row = 2, field = "Amount", reason = "Row 2: Amount isn't a number")))
+
+private fun ImportRepository.storeReading(account: Account, reading: Reading): Import =
     record(
         account,
         ImportFile("made-up.csv", byteArrayOf()),
         Instant.parse("2026-12-10T09:30:00Z"),
-        Additions.of(account.id, Reading.Read(transactions.toList()), held = held(account.id)),
+        Additions.of(account.id, reading, held = held(account.id)),
     )
 
 /** An Imported transaction as an Institution reports it, with a balance no test reads unless it names one. */

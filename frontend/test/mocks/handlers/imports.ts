@@ -1,7 +1,11 @@
 import { HttpResponse } from "msw"
 
 import type { Import } from "@/api/generated"
-import { handleImportFile, handleListImports } from "@/api/generated/msw.gen"
+import {
+  handleImportFile,
+  handleListImports,
+  handleUndoImport,
+} from "@/api/generated/msw.gen"
 
 import { problem } from "../responses"
 import { everyday } from "./accounts"
@@ -15,6 +19,7 @@ export const firstImport: Import = {
   added: 42,
   skipped: 7,
   status: "IMPORTED",
+  undoable: true,
 }
 
 /**
@@ -41,6 +46,37 @@ async function importOf(request: Request, accountId: string, id: number) {
     added: 3,
     skipped: 2,
   } satisfies Import
+}
+
+/**
+ * The Import of [imports] with this id, undone and kept in its place there. As the backend does, it refuses an
+ * id that isn't a number (400), one it doesn't know (404), and an Import that is refused or already
+ * undone (409), in the backend's words.
+ */
+function undoIn(imports: Import[], importId: string) {
+  if (!/^\d+$/.test(importId)) return problem(400)
+  const index = imports.findIndex(({ id }) => id === Number(importId))
+  if (index < 0) return problem(404, `No Import ${importId}`)
+  const found = imports[index]
+  if (found.status === "REFUSED") {
+    return problem(
+      409,
+      `Import ${importId} was refused, so there is nothing to undo`
+    )
+  }
+  if (found.status === "UNDONE") {
+    return problem(409, `Import ${importId} is already undone`)
+  }
+  imports[index] = { ...found, status: "UNDONE", undoable: false }
+  return HttpResponse.json(imports[index])
+}
+
+/** A backend holding [imports], newest first, in which an undone one keeps its place. */
+export function importsThatUndo(imports: Import[]) {
+  return [
+    handleListImports(() => HttpResponse.json(imports)),
+    handleUndoImport(({ params }) => undoIn(imports, params.importId)),
+  ]
 }
 
 /**
@@ -80,6 +116,7 @@ export const refusedImport: Import = {
   added: 0,
   skipped: 0,
   status: "REFUSED",
+  undoable: false,
   reason: otherBankReason,
 }
 
@@ -93,6 +130,7 @@ export function importsThatRefuse() {
     added: 0,
     skipped: 0,
     status: "REFUSED",
+    undoable: false,
     reason: otherBankReason,
   }))
 }
@@ -111,6 +149,16 @@ export const flaggedImport: Import = {
   skipped: 0,
   status: "FLAGGED",
   reason: mismatchReason,
+}
+
+/** An earlier Import into Everyday that the backend flagged and the user then undid. */
+export const undoneImport: Import = {
+  ...flaggedImport,
+  id: 5,
+  importedAt: "2026-12-14T08:00:00Z",
+  fileName: "undone-december.csv",
+  status: "UNDONE",
+  undoable: false,
 }
 
 /**
@@ -132,4 +180,5 @@ export const importHandlers = [
     if (imported instanceof Response) return imported
     return HttpResponse.json(imported, { status: 201 })
   }),
+  handleUndoImport(({ params }) => undoIn([firstImport], params.importId)),
 ]

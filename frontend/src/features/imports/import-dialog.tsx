@@ -1,9 +1,6 @@
 import { useId, useRef, useState } from "react"
 import {
-  type UseMutationOptions,
-  type UseMutationResult,
   type UseQueryResult,
-  useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
@@ -48,6 +45,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+
+import { MutationError } from "./mutation-error"
+import { type StampedMutation, useDialogMutation } from "./use-dialog-mutation"
+import { useRereadAll } from "./use-reread-all"
 
 /** The one Institution an Account can be at, which the New account form shows and creates the Account at. */
 const INSTITUTION: Account["institution"] = "COMMBANK"
@@ -115,69 +116,6 @@ function Outcome({
       </AlertDescription>
     </Alert>
   )
-}
-
-/**
- * A failed mutation's banner, with the backend's reason and a Retry that sends the same request again,
- * unless the request was too large (413), which the same request always is.
- */
-function MutationError<TVariables>({
-  mutation,
-  title,
-}: {
-  mutation: UseMutationResult<unknown, unknown, TVariables>
-  title: string
-}) {
-  const tooLarge =
-    typeof mutation.error === "object" &&
-    mutation.error !== null &&
-    "status" in mutation.error &&
-    mutation.error.status === 413
-  return (
-    <LoadError
-      title={title}
-      error={mutation.error}
-      onRetry={
-        tooLarge
-          ? undefined
-          : () => mutation.mutate(mutation.variables as TVariables)
-      }
-    />
-  )
-}
-
-/** A mutation, with when it last failed: its own state records when it was sent, not when it failed. */
-type StampedMutation<TData, TVariables> = UseMutationResult<
-  TData,
-  Error,
-  TVariables
-> & { failedAt: number }
-
-/**
- * A dialog's mutation: it sends one request at a time, ignoring a send while one is in flight, and
- * records when it last failed. It takes no onError or onSettled, since those are its own.
- */
-function useDialogMutation<TData, TVariables>(
-  options: Omit<
-    UseMutationOptions<TData, Error, TVariables>,
-    "onError" | "onSettled"
-  >
-): StampedMutation<TData, TVariables> {
-  const [failedAt, setFailedAt] = useState(0)
-  // Read at the send, not from the render: a double-click's second press lands before isPending
-  // disables the button.
-  const sending = useRef(false)
-  const mutation = useMutation({
-    ...options,
-    onError: () => setFailedAt(Date.now()),
-    onSettled: () => (sending.current = false),
-  })
-  const mutate: typeof mutation.mutate = (...args) => {
-    if (sending.current) return
-    sending.current = true
-    mutation.mutate(...args)
-  }
-  return { ...mutation, mutate, failedAt }
 }
 
 /**
@@ -281,9 +219,7 @@ function ImportForm() {
   const queryClient = useQueryClient()
   const importFile = useDialogMutation({
     ...importFileMutation(),
-    // Every query: an Import changes every read of transactions, whichever feature it is in. Not
-    // awaited: the Import has succeeded whether or not they can be read again.
-    onSuccess: () => void queryClient.invalidateQueries(),
+    onSuccess: useRereadAll(),
   })
   const [created, setCreated] = useState<Account[]>([])
   // Whether a create's success may choose its Account: not once the user has used the select since

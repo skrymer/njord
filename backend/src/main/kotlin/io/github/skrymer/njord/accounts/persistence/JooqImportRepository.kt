@@ -12,6 +12,7 @@ import io.github.skrymer.njord.jooq.tables.references.ACCOUNT
 import io.github.skrymer.njord.jooq.tables.references.IMPORT
 import io.github.skrymer.njord.jooq.tables.references.IMPORTED_TRANSACTION
 import org.jooq.DSLContext
+import org.jooq.Record
 import org.springframework.stereotype.Repository
 import java.time.Instant
 import java.time.ZoneOffset
@@ -65,23 +66,35 @@ class JooqImportRepository(private val dsl: DSLContext) : ImportRepository {
         )
     }
 
-    /** Every Import's summary, without the stored file, which a list never shows. */
     override fun newestFirst(): List<Import> =
+        summaries().orderBy(IMPORT.IMPORTED_AT.desc(), IMPORT.ID.desc()).fetch { it.toImport() }
+
+    override fun findLocked(id: Long): Import? =
+        summaries().where(IMPORT.ID.eq(id)).forNoKeyUpdate().fetchOne { it.toImport() }
+
+    override fun undo(import: Import): Int {
+        dsl.update(IMPORT).set(IMPORT.STATUS, import.status.name).where(IMPORT.ID.eq(import.id)).execute()
+        return dsl.deleteFrom(IMPORTED_TRANSACTION).where(IMPORTED_TRANSACTION.IMPORT_ID.eq(import.id)).execute()
+    }
+
+    /** Each Import with its Account, without the stored file, which no summary shows. */
+    private fun summaries() =
         dsl.select(IMPORT.asterisk().except(IMPORT.FILE), ACCOUNT.asterisk())
             .from(IMPORT)
             .join(ACCOUNT).on(ACCOUNT.ID.eq(IMPORT.ACCOUNT_ID))
-            .orderBy(IMPORT.IMPORTED_AT.desc(), IMPORT.ID.desc())
-            .fetch { row ->
-                val import = row.into(IMPORT)
-                Import(
-                    checkNotNull(import.id) { "A stored import has an id" },
-                    import.importedAt.toInstant(),
-                    import.fileName,
-                    row.into(ACCOUNT).toAccount(),
-                    import.added,
-                    checkNotNull(import.skipped) { "A stored import has a skipped count" },
-                    ImportStatus.valueOf(import.status),
-                    import.reason,
-                )
-            }
+}
+
+/** A row of an Import and its Account; the ids are nullable in the records only because the database generates them. */
+private fun Record.toImport(): Import {
+    val import = into(IMPORT)
+    return Import(
+        checkNotNull(import.id) { "A stored import has an id" },
+        import.importedAt.toInstant(),
+        import.fileName,
+        into(ACCOUNT).toAccount(),
+        import.added,
+        checkNotNull(import.skipped) { "A stored import has a skipped count" },
+        ImportStatus.valueOf(import.status),
+        import.reason,
+    )
 }
