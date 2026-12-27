@@ -7,8 +7,12 @@ import io.github.skrymer.njord.accounts.service.ImportRepository
 import io.github.skrymer.njord.accounts.storeAccount
 import io.github.skrymer.njord.accounts.storeImport
 import io.github.skrymer.njord.accounts.storeRefusedImport
+import io.github.skrymer.njord.jooq.tables.references.IMPORTED_TRANSACTION
 import io.github.skrymer.njord.localapi.localCaller
 import org.assertj.core.api.Assertions.assertThat
+import org.awaitility.Awaitility.await
+import org.jooq.DSLContext
+import org.jooq.impl.DSL
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
@@ -17,6 +21,8 @@ import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.test.web.servlet.assertj.MockMvcTester
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.LocalDate
 import java.util.concurrent.Callable
 import java.util.concurrent.CyclicBarrier
@@ -34,6 +40,12 @@ class ImportUndoTest {
 
     @Autowired
     lateinit var imports: ImportRepository
+
+    @Autowired
+    lateinit var dsl: DSLContext
+
+    @Autowired
+    lateinit var transactions: PlatformTransactionManager
 
     @Test
     fun `undoing an Import removes the rows it added and leaves an earlier Import's, the ones it skipped included`() {
@@ -104,6 +116,30 @@ class ImportUndoTest {
         // Then it is a conflict, saying why, and the Account still holds what the second Import added
         assertThat(result).hasStatus(409)
         assertThat(result).bodyJson().extractingPath("$.detail").isEqualTo("Import ${undone.id} is already undone")
+        assertThat(imports.held(account.id).map { it.transaction }).containsExactly(COFFEE)
+    }
+
+    @Test
+    fun `an undo that fails partway changes nothing - the Import is still imported, and its rows held`() {
+        // Given an Import whose row another transaction holds, so its undo stops where it removes the row
+        val account = accounts.storeAccount()
+        val import = imports.storeImport(account, COFFEE)
+        val holder = TransactionTemplate(transactions)
+        val result = Executors.newSingleThreadExecutor().use { caller ->
+            holder.execute {
+                dsl.selectFrom(IMPORTED_TRANSACTION).where(IMPORTED_TRANSACTION.IMPORT_ID.eq(import.id))
+                    .forUpdate().fetch()
+
+                // When the user undoes it, and PostgreSQL cancels the statement that waits
+                val undoing = caller.submit(Callable { undo(import.id) })
+                await().until { cancelWaiting() }
+                undoing.get()
+            }
+        }
+
+        // Then the undo failed, and the Import and its row are as they were
+        assertThat(result).hasFailed()
+        assertThat(imports.newestFirst().single { it.id == import.id }).isEqualTo(import)
         assertThat(imports.held(account.id).map { it.transaction }).containsExactly(COFFEE)
     }
 
@@ -228,6 +264,16 @@ class ImportUndoTest {
             .contains("account=${account.id}", "removed=2")
         // and nothing logged holds a description
         assertThat(output.all).doesNotContain("Coffee Corner", "Book Shop")
+    }
+
+    /** Cancels each statement on this database that waits for a lock, and says whether there was one. */
+    private fun cancelWaiting(): Boolean {
+        val pid = DSL.field(DSL.name("pid"), Int::class.java)
+        return dsl.select(DSL.function("pg_cancel_backend", Boolean::class.java, pid))
+            .from(DSL.table(DSL.name("pg_stat_activity")))
+            .where(DSL.field(DSL.name("wait_event_type"), String::class.java).eq("Lock"))
+            .and(DSL.field(DSL.name("datname"), String::class.java).eq(DSL.currentCatalog()))
+            .fetch().isNotEmpty
     }
 
     /** The Imports list, as the Imports screen reads it. */

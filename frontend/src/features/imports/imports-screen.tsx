@@ -1,3 +1,4 @@
+import { useRef } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { format } from "date-fns"
 import { InfoIcon } from "lucide-react"
@@ -60,12 +61,13 @@ function StatusBadge({ status }: { status: Import["status"] }) {
 
 /** An Import's details, in a right-hand sheet its file name opens. */
 function ImportDetails({ item }: { item: Import }) {
+  const details = useRef<HTMLDivElement>(null)
   return (
     <Sheet>
       <SheetTrigger className="max-w-full truncate text-left hover:underline">
         {item.fileName}
       </SheetTrigger>
-      <SheetContent className="data-[side=right]:sm:max-w-md">
+      <SheetContent ref={details} className="data-[side=right]:sm:max-w-md">
         {/* Right padding clear of the sheet's Close (X), which sits over the header's top-right corner. */}
         <SheetHeader className="gap-2 pr-12">
           <SheetTitle className="wrap-anywhere">{item.fileName}</SheetTitle>
@@ -83,7 +85,7 @@ function ImportDetails({ item }: { item: Import }) {
         )}
         {item.undoable && (
           <SheetFooter>
-            <UndoImport item={item} />
+            <UndoImport item={item} details={details} />
           </SheetFooter>
         )}
       </SheetContent>

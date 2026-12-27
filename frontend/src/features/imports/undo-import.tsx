@@ -1,3 +1,4 @@
+import { type RefObject, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 
 import type { Import } from "@/api/generated"
@@ -29,8 +30,19 @@ function consequence(added: number) {
   return `This removes the ${added} ${added === 1 ? "transaction" : "transactions"} it added.`
 }
 
-/** The dialog's buttons. Once the Import is undone, its details drop the Undo, and this dialog with it. */
-function ConfirmUndo({ item }: { item: Import }) {
+/**
+ * Undo, in the details of an Import that can be undone: a dialog that asks first. It can't be closed
+ * while the undo runs, so a failure shows there. Once the Import is undone, its details drop all this,
+ * and the focus goes to [details], as the Undo it would go back to is gone.
+ */
+export function UndoImport({
+  item,
+  details,
+}: {
+  item: Import
+  details: RefObject<HTMLElement | null>
+}) {
+  const [open, setOpen] = useState(false)
   const queryClient = useQueryClient()
   const rereadAll = useRereadAll()
   const undo = useDialogMutation({
@@ -39,48 +51,50 @@ function ConfirmUndo({ item }: { item: Import }) {
       queryClient.setQueryData<Import[]>(listImportsQueryKey(), (imports) =>
         imports?.map((listed) => (listed.id === undone.id ? undone : listed))
       )
-      rereadAll()
     },
+    // After a failure too: the Import may be undone all the same, elsewhere or with its answer lost.
+    onSettled: rereadAll,
   })
+  const changeOpen = (next: boolean) => {
+    if (undo.isPending) return
+    // A dialog opened again asks afresh, without the last failure.
+    undo.reset()
+    setOpen(next)
+  }
   return (
-    <>
-      {undo.isError && (
-        <MutationError
-          mutation={undo}
-          title={`${item.fileName} wasn't undone`}
-        />
-      )}
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button variant="outline" disabled={undo.isPending}>
-            Cancel
-          </Button>
-        </DialogClose>
-        <Button
-          variant="destructive"
-          disabled={undo.isPending}
-          onClick={() => undo.mutate({ path: { importId: item.id } })}
-        >
-          Undo
-        </Button>
-      </DialogFooter>
-    </>
-  )
-}
-
-/** Undo, in the details of an Import that can be undone: a dialog that asks first. */
-export function UndoImport({ item }: { item: Import }) {
-  return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
         <Button variant="outline">Undo</Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent
+        showCloseButton={!undo.isPending}
+        // The dialog then moves it on to the Undo, while there is one.
+        onCloseAutoFocus={() => details.current?.focus()}
+      >
         <DialogHeader>
           <DialogTitle>Undo this import?</DialogTitle>
           <DialogDescription>{consequence(item.added)}</DialogDescription>
         </DialogHeader>
-        <ConfirmUndo item={item} />
+        {undo.isError && (
+          <MutationError
+            mutation={undo}
+            title={`${item.fileName} wasn't undone`}
+          />
+        )}
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline" disabled={undo.isPending}>
+              Cancel
+            </Button>
+          </DialogClose>
+          <Button
+            variant="destructive"
+            disabled={undo.isPending}
+            onClick={() => undo.mutate({ path: { importId: item.id } })}
+          >
+            Undo
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

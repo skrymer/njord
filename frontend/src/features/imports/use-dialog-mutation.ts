@@ -14,13 +14,10 @@ export type StampedMutation<TData, TVariables> = UseMutationResult<
 
 /**
  * A dialog's mutation: it sends one request at a time, ignoring a send while one is in flight, and
- * records when it last failed. It takes no onError or onSettled, since those are its own.
+ * records when it last failed. It takes no onError, since that is its own.
  */
 export function useDialogMutation<TData, TVariables>(
-  options: Omit<
-    UseMutationOptions<TData, Error, TVariables>,
-    "onError" | "onSettled"
-  >
+  options: Omit<UseMutationOptions<TData, Error, TVariables>, "onError">
 ): StampedMutation<TData, TVariables> {
   const [failedAt, setFailedAt] = useState(0)
   // Read at the send, not from the render: a double-click's second press lands before isPending
@@ -29,7 +26,10 @@ export function useDialogMutation<TData, TVariables>(
   const mutation = useMutation({
     ...options,
     onError: () => setFailedAt(Date.now()),
-    onSettled: () => (sending.current = false),
+    onSettled: (...outcome) => {
+      sending.current = false
+      return options.onSettled?.(...outcome)
+    },
   })
   const mutate: typeof mutation.mutate = (...args) => {
     if (sending.current) return
