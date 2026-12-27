@@ -276,6 +276,24 @@ test("an undo goes through while the computer is offline, as njord's backend is 
   await expect(details.getByText("Undone")).toBeVisible()
 })
 
+test("the Imports load while the computer is offline, as njord's backend is on it", async ({
+  page,
+  network,
+}) => {
+  // Given another screen, and a computer that has since lost its network
+  network.use(...importsThatUndo([firstImport]))
+  await page.goto("/")
+  const workspace = page.getByRole("navigation", { name: "Workspace" })
+  await expect(workspace).toBeVisible()
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")))
+
+  // When the user opens the Imports
+  await workspace.getByRole("link", { name: "Imports" }).click()
+
+  // Then they are listed
+  await expect(importRow(page, firstImport.fileName)).toBeVisible()
+})
+
 test("an Import's details keep a long file name clear of their Close button", async ({
   page,
   network,
