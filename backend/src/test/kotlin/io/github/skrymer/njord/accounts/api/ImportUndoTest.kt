@@ -124,7 +124,7 @@ class ImportUndoTest {
     fun `the history says which Imports can be undone - an imported or flagged one, not a refused or undone one`() {
         // Given an undone, a refused, an imported and a flagged Import, in that order
         val account = accounts.storeAccount()
-        undo(imports.storeImport(account, COFFEE).id)
+        imports.undo(imports.storeImport(account, COFFEE).undone())
         imports.storeRefusedImport(account)
         imports.storeImport(account, COFFEE)
         imports.storeImport(account, INTEREST)
