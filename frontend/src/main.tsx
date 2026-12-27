@@ -7,7 +7,14 @@ import App from "./App.tsx"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { applyStyleNonce } from "./style-nonce.ts"
 
-const queryClient = new QueryClient()
+// njord's backend runs on the user's computer, so requests go out while that is offline too; by
+// default they would wait for a network.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { networkMode: "always" },
+    mutations: { networkMode: "always" },
+  },
+})
 
 // Before anything renders: Radix and the like read the nonce as they inject their styles.
 applyStyleNonce()

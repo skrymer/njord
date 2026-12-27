@@ -11,6 +11,7 @@ import {
   importsThatFlag,
   importsThatGrow,
   importsThatRefuse,
+  importsThatUndo,
   mismatchReason,
   otherBankReason,
   refusedImport,
@@ -249,6 +250,30 @@ test("an undone Import's reason is muted in its details, no longer a warning", a
   await expect
     .poll(() => colourOf(details.getByText(mismatchReason)))
     .toBe(muted)
+})
+
+test("an undo goes through while the computer is offline, as njord's backend is on it", async ({
+  page,
+  network,
+}) => {
+  // Given an Import's details, and a computer that has since lost its network
+  network.use(...importsThatUndo([firstImport]))
+  await page.goto("/imports")
+  await importRow(page, firstImport.fileName)
+    .getByRole("button", { name: firstImport.fileName })
+    .click()
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")))
+
+  // When the user undoes it
+  const details = page.getByRole("dialog", { name: firstImport.fileName })
+  await details.getByRole("button", { name: "Undo" }).click()
+  await page
+    .getByRole("dialog", { name: "Undo this import?" })
+    .getByRole("button", { name: "Undo" })
+    .click()
+
+  // Then its details say Undone
+  await expect(details.getByText("Undone")).toBeVisible()
 })
 
 test("an Import's details keep a long file name clear of their Close button", async ({
