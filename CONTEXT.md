@@ -19,6 +19,7 @@ _Avoid_: Wallet
 One run that brings a file or a sync window from an **Institution** into njord, committed whole or
 not at all. The user can undo a whole **Import**, never a single row: it removes the **Imported
 transactions** it added (not those an earlier **Import** brought in) and unpairs their **Transfers**.
+An undone **Import** stays in the history, with the counts it had, and can't be undone again.
 A file refused before any **Importer** reads it, such as one over njord's size limit, is no
 **Import**: it is refused at once and kept nowhere.
 _Avoid_: Upload, sync job
