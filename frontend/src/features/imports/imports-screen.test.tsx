@@ -141,6 +141,20 @@ describe("the Imports screen", () => {
     expect(details).toHaveTextContent(mismatchReason)
   })
 
+  it("shows an undone Import's badge as an outline, as the design has it", async () => {
+    // Given an Import the user undid
+    server.use(handleListImports({ body: [undoneImport] }))
+
+    // When the screen renders
+    renderWithProviders(<ImportsScreen />)
+
+    // Then its badge is the outline one
+    expect(await screen.findByText("Undone")).toHaveAttribute(
+      "data-variant",
+      "outline"
+    )
+  })
+
   it("opens an imported Import's details with no reason in them", async () => {
     // Given an earlier Import the backend imported
     server.use(handleListImports({ body: [firstImport] }))
@@ -157,6 +171,20 @@ describe("the Imports screen", () => {
       name: "everyday-december.csv",
     })
     expect(within(details).queryByRole("paragraph")).not.toBeInTheDocument()
+  })
+
+  it("shows no table when the Imports have never loaded, which would look like having none", async () => {
+    // Given the Imports API fails
+    server.use(handleListImports(() => backendUnavailable()))
+
+    // When the screen renders
+    renderWithProviders(<ImportsScreen />)
+
+    // Then it says the Imports couldn't load, with no table
+    await screen.findByRole("alert", { name: "The Imports couldn't load" })
+    expect(
+      screen.queryByRole("table", { name: "Imports" })
+    ).not.toBeInTheDocument()
   })
 
   it("says the Imports couldn't load, and shows them once a retry succeeds", async () => {

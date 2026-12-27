@@ -322,6 +322,31 @@ describe("undoing an Import", () => {
     expect(within(details).queryByText("Undone")).toBeVisible()
   })
 
+  it("leaves another Import as it is while the Imports are read again", async () => {
+    // Given an Import's details over a list that also has a Refused import
+    server.use(...importsThatUndo([firstImport, refusedImport]))
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+    await user.click(
+      await screen.findByRole("button", { name: firstImport.fileName })
+    )
+    const details = await screen.findByRole("dialog", {
+      name: firstImport.fileName,
+    })
+
+    // When the user undoes the first, and the next read of the Imports never answers
+    server.use(handleListImports(() => new Promise<never>(() => {})))
+    await confirmUndo(user, details)
+    await within(details).findByText("Undone")
+    await user.keyboard("{Escape}")
+
+    // Then the other is still there, Refused
+    const other = await screen.findByRole<HTMLTableRowElement>("row", {
+      name: /other-bank\.csv/,
+    })
+    expect(cellIn(other, "Status")).toHaveTextContent("Refused")
+  })
+
   it("shows the Import as Undone from the undo's own answer, before the Imports are read again", async () => {
     // Given an Import's details, and a backend whose next read of the Imports never answers
     const { user, details } = await openDetails(firstImport)
