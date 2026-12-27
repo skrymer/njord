@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest"
-import { alive } from "../e2e/support/alive.ts"
 import { javaArgs } from "../src/main/backend.ts"
 import {
   checkArgs,
@@ -281,9 +280,9 @@ describe("the afterPack hook", () => {
     // When it is run with a short time
     const ran = await runInGroup("sh", hanging, 500)
 
-    // Then it timed out, and the process it started is gone by the time the run returns
+    // Then it timed out, and nothing of the process it started is left to signal by the time the run returns
     expect(ran.timedOut).toBe(true)
-    expect(alive(Number(ran.output.trim()))).toBe(false)
+    expect(() => process.kill(Number(ran.output), 0)).toThrow("ESRCH")
   })
 
   it("kills what a run that exited left in its group before it returns, so its data folder is never deleted under it", async () => {
@@ -293,9 +292,9 @@ describe("the afterPack hook", () => {
     // When it is run
     const ran = await runInGroup("sh", leaving, 10_000)
 
-    // Then it exited by itself, and the process it left is gone by the time the run returns
+    // Then it exited by itself, and nothing of the process it left is left to signal by the time the run returns
     expect(ran).toMatchObject({ status: 0, timedOut: false })
-    expect(alive(Number(ran.output.trim()))).toBe(false)
+    expect(() => process.kill(Number(ran.output), 0)).toThrow("ESRCH")
   })
 })
 
