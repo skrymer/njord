@@ -1,9 +1,10 @@
 package io.github.skrymer.njord.accounts.service
 
 import io.github.skrymer.njord.accounts.domain.AccountTransaction
-import io.github.skrymer.njord.accounts.domain.DatedAmount
+import io.github.skrymer.njord.accounts.domain.MonthSums
 import org.springframework.stereotype.Service
 import java.time.LocalDate
+import java.time.YearMonth
 
 /** Where the Imported transactions of every Account are read from. */
 interface ImportedTransactionRepository {
@@ -13,8 +14,11 @@ interface ImportedTransactionRepository {
      */
     fun dated(from: LocalDate, through: LocalDate): List<AccountTransaction>
 
-    /** The amounts of the same transactions, in no order. */
-    fun amountsDated(from: LocalDate, through: LocalDate): List<DatedAmount>
+    /**
+     * What each month [from] to [through], both included, comes to across every Account, in no order. A paired
+     * Transfer's sides are in no sum, and a month with nothing else has none.
+     */
+    fun sumsPerMonth(from: YearMonth, through: YearMonth): List<MonthSums>
 }
 
 /** Reads the Imported transactions across all Accounts, for the contexts that count them. */
@@ -23,6 +27,6 @@ class ImportedTransactions(private val repository: ImportedTransactionRepository
     /** Every Account's Imported transactions dated [from] to [through], both included. */
     fun dated(from: LocalDate, through: LocalDate): List<AccountTransaction> = repository.dated(from, through)
 
-    /** The amounts of the same transactions, for a sum that needs nothing else of them. */
-    fun amountsDated(from: LocalDate, through: LocalDate): List<DatedAmount> = repository.amountsDated(from, through)
+    /** What each month [from] to [through] comes to, paired Transfers left out; a month with nothing else has none. */
+    fun sumsPerMonth(from: YearMonth, through: YearMonth): List<MonthSums> = repository.sumsPerMonth(from, through)
 }

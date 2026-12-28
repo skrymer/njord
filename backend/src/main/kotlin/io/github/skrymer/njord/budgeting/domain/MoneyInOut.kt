@@ -1,7 +1,7 @@
 package io.github.skrymer.njord.budgeting.domain
 
 import io.github.skrymer.njord.accounts.domain.Cents
-import io.github.skrymer.njord.accounts.domain.DatedAmount
+import io.github.skrymer.njord.accounts.domain.MonthSums
 import java.time.YearMonth
 
 /** A month's Money in (zero or more) and Money out (zero or less). */
@@ -31,14 +31,14 @@ data class MoneyInOutSummary(val months: List<MonthInOut>) {
         get() = TotalInOut(Cents(months.sumOf { it.moneyIn.value }), Cents(months.sumOf { it.moneyOut.value }))
 }
 
-/** Money in and Money out per month across all Accounts; a refund is money in, and a paired Transfer is neither. */
+/** Money in and Money out per month across all Accounts; a refund is money in. */
 object MoneyInOut {
-    fun per(months: List<YearMonth>, dated: List<DatedAmount>): List<MonthInOut> {
-        val counted = dated.filterNot { it.isPaired }
-        val byMonth = counted.groupBy({ YearMonth.from(it.date) }, { it.amount.value })
+    /** Each of [months] with its own of the [sums]; zero for one without any. */
+    fun per(months: List<YearMonth>, sums: List<MonthSums>): List<MonthInOut> {
+        val byMonth = sums.associateBy { it.month }
         return months.map { month ->
-            val amounts = byMonth[month].orEmpty()
-            MonthInOut(month, Cents(amounts.filter { it > 0 }.sum()), Cents(amounts.filter { it < 0 }.sum()))
+            val own = byMonth[month] ?: MonthSums(month, positive = Cents(0), negative = Cents(0))
+            MonthInOut(month, moneyIn = own.positive, moneyOut = own.negative)
         }
     }
 }

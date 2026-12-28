@@ -1,7 +1,7 @@
 package io.github.skrymer.njord.budgeting.domain
 
 import io.github.skrymer.njord.accounts.domain.Cents
-import io.github.skrymer.njord.accounts.domain.DatedAmount
+import io.github.skrymer.njord.accounts.domain.MonthSums
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.YearMonth
@@ -23,62 +23,24 @@ class MoneyInOutTest {
     }
 
     @Test
-    fun `a month's Money in sums its positive amounts and its Money out its negative ones`() {
-        // Given a salary, a refund and two purchases in December
-        val december = YearMonth.of(2026, 12)
-        val transactions = listOf(
-            counted(LocalDate.of(2026, 12, 1), 500_000),
-            counted(LocalDate.of(2026, 12, 3), -12_345),
-            counted(LocalDate.of(2026, 12, 5), 2_000),
-            counted(LocalDate.of(2026, 12, 9), -45_000),
-        )
-
-        // When December's Money in and Money out are taken
-        val summary = MoneyInOut.per(listOf(december), transactions)
-
-        // Then the refund counts as money in, and the purchases as money out
-        assertEquals(listOf(MonthInOut(december, Cents(502_000), Cents(-57_345))), summary)
-    }
-
-    @Test
-    fun `a transaction counts in the month of its date, and a month without any is zero`() {
-        // Given a purchase on the last day of November and one on the first of December
+    fun `a month's Money in is its positive sum and its Money out its negative one, and a month without any is zero`() {
+        // Given what November's and December's transactions come to, and an October without any
         val (october, november, december) = (10..12).map { YearMonth.of(2026, it) }
-        val transactions = listOf(
-            counted(LocalDate.of(2026, 11, 30), -8_000),
-            counted(LocalDate.of(2026, 12, 1), -550),
+        val sums = listOf(
+            MonthSums(december, positive = Cents(502_000), negative = Cents(-57_345)),
+            MonthSums(november, positive = Cents(0), negative = Cents(-8_000)),
         )
 
-        // When October to December are summed
-        val summary = MoneyInOut.per(listOf(october, november, december), transactions)
+        // When October to December are taken
+        val summary = MoneyInOut.per(listOf(october, november, december), sums)
 
-        // Then each purchase counts in its own month, and October is zero, not missing
+        // Then each month has its own, oldest first, and October is zero, not missing
         assertEquals(
             listOf(
                 MonthInOut(october, Cents(0), Cents(0)),
                 MonthInOut(november, Cents(0), Cents(-8_000)),
-                MonthInOut(december, Cents(0), Cents(-550)),
+                MonthInOut(december, Cents(502_000), Cents(-57_345)),
             ),
-            summary,
-        )
-    }
-
-    @Test
-    fun `a paired Transfer's sides are in neither total, each in its own month, and an unpaired one's side is`() {
-        // Given 500.00 moved between Accounts over the turn of the month, and 80.00 out with no partner yet
-        val (november, december) = (11..12).map { YearMonth.of(2026, it) }
-        val transactions = listOf(
-            DatedAmount(LocalDate.of(2026, 11, 30), Cents(-50_000), isPaired = true),
-            DatedAmount(LocalDate.of(2026, 12, 1), Cents(50_000), isPaired = true),
-            counted(LocalDate.of(2026, 12, 2), -8_000),
-        )
-
-        // When both months are summed
-        val summary = MoneyInOut.per(listOf(november, december), transactions)
-
-        // Then only the 80.00 counts
-        assertEquals(
-            listOf(MonthInOut(november, Cents(0), Cents(0)), MonthInOut(december, Cents(0), Cents(-8_000))),
             summary,
         )
     }
@@ -139,6 +101,4 @@ class MoneyInOutTest {
         // Then it is refused
         assertFailsWith<IllegalArgumentException> { MonthInOut(december, moneyIn = Cents(0), moneyOut = Cents(1)) }
     }
-
-    private fun counted(date: LocalDate, cents: Long) = DatedAmount(date, Cents(cents), isPaired = false)
 }
