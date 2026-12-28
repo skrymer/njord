@@ -53,8 +53,8 @@ import { ImportDialog } from "@/features/imports"
 import { MonthsChart } from "./months-chart"
 import { monthName } from "./months"
 import { SignedAmount } from "./signed-amount"
-import { TransactionRow } from "./transaction-row"
-import { TransferSheet, type TransferTransaction } from "./transfer-sheet"
+import { type OpenedTransfer, TransactionRow } from "./transaction-row"
+import { TransferSheet } from "./transfer-sheet"
 
 /** The screen's shape while its months load: the chart, the cards and the table's rows. */
 function MonthsLoading() {
@@ -190,10 +190,7 @@ function MonthTransactions({
   const isLoading = isPending && !standIn
   const transactions = data ?? standIn ?? []
   // Held here, not in its row, which is no Transfer any more once it is unpaired.
-  const [opened, setOpened] = useState<{
-    transaction: TransferTransaction
-    row: HTMLTableRowElement
-  }>()
+  const [opened, setOpened] = useState<OpenedTransfer>()
   return (
     <>
       {/* Above the rows, which stay: they are what the cards' figures add up. */}
@@ -255,7 +252,7 @@ function MonthTransactions({
               <TransactionRow
                 key={transaction.id}
                 transaction={transaction}
-                onOpen={(transaction, row) => setOpened({ transaction, row })}
+                onOpen={setOpened}
               />
             ))}
           </TableBody>
@@ -264,10 +261,8 @@ function MonthTransactions({
       {opened && (
         <TransferSheet
           transaction={opened.transaction}
-          onClosed={({ unpaired }) => {
-            // Once unpaired, the description's button goes when the month is read again; the row stays.
-            const button = unpaired ? null : opened.row.querySelector("button")
-            ;(button ?? opened.row).focus()
+          onClosed={(outcome) => {
+            opened.returnFocus(outcome)
             setOpened(undefined)
           }}
         />

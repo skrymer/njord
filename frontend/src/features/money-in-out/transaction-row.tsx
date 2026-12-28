@@ -1,7 +1,10 @@
 import { format, parseISO } from "date-fns"
 import { ArrowLeftRightIcon } from "lucide-react"
 
-import type { MonthTransactionResponse } from "@/api/generated"
+import type {
+  MonthTransactionResponse,
+  TransferResponse,
+} from "@/api/generated"
 import { Amount } from "@/components/amount"
 import { TableCell, TableRow } from "@/components/ui/table"
 
@@ -23,7 +26,7 @@ function TransferLabel({ accountName }: { accountName: string }) {
 
 /**
  * A transaction's description. When [transferWith] names a Transfer's other Account it has a
- * Transfer's label, and is the button that opens the Transfer.
+ * Transfer's label, and is a button whose click, by keyboard too, the row it is in handles.
  */
 export function TransactionDescription({
   description,
@@ -36,7 +39,6 @@ export function TransactionDescription({
     // The label moves under a description it doesn't fit beside.
     <div className="flex flex-wrap items-center gap-x-2">
       {transferWith ? (
-        // It has no onClick of its own: its click, by keyboard too, is the row's.
         <button
           type="button"
           aria-haspopup="dialog"
@@ -55,6 +57,13 @@ export function TransactionDescription({
   )
 }
 
+/** A Transfer opened from the row of [transaction], one of its sides. */
+export type OpenedTransfer = {
+  transaction: TransferTransaction
+  /** Gives the focus back to the row once the Transfer is closed. */
+  returnFocus: (outcome: { unpaired: boolean }) => void
+}
+
 /**
  * One of the month's transactions; a paired Transfer's side is neither in nor out, and a click
  * anywhere on its row calls [onOpen].
@@ -64,18 +73,25 @@ export function TransactionRow({
   onOpen,
 }: {
   transaction: MonthTransactionResponse
-  onOpen: (transaction: TransferTransaction, row: HTMLTableRowElement) => void
+  onOpen: (opened: OpenedTransfer) => void
 }) {
   const { date, description, account, amountCents, transfer } = transaction
+  const open = (row: HTMLTableRowElement, transfer: TransferResponse) =>
+    onOpen({
+      transaction: { ...transaction, transfer },
+      returnFocus: ({ unpaired }) => {
+        // Once unpaired, the description's button goes when the month is read again; the row stays.
+        const button = unpaired ? null : row.querySelector("button")
+        ;(button ?? row).focus()
+      },
+    })
   return (
     <TableRow
-      // Takes the focus from the sheet of the Transfer it was a side of.
-      tabIndex={-1}
+      tabIndex={-1} // So it can take the focus back.
       className={transfer ? "group/transfer cursor-pointer" : undefined}
       onClick={
         transfer
-          ? ({ currentTarget }) =>
-              onOpen({ ...transaction, transfer }, currentTarget)
+          ? ({ currentTarget }) => open(currentTarget, transfer)
           : undefined
       }
     >

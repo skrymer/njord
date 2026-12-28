@@ -1,53 +1,43 @@
 import { expect, test } from "@playwright/test"
 import { format, setDate, subMonths } from "date-fns"
 
-import type { Account, NewAccount } from "../../src/api/generated"
+import type { Account } from "../../src/api/generated"
+import {
+  commBankFile,
+  createAccount,
+  importFile,
+  runKey,
+  showMonth,
+} from "../support/smoke"
 
 test("a Transfer the user unpairs counts again in both directions, and a later Import never pairs the two again", async ({
   page,
   request,
 }, testInfo) => {
   // Given a Transfer of 321.09 between two Accounts, two months ago, a month no other smoke has rows in
-  const run = `${process.env.SMOKE_RUN}-${testInfo.testId}-${testInfo.retry}`
+  const run = runKey(testInfo)
   const day = setDate(subMonths(new Date(), 2), 15)
   const month = format(day, "MMMM yyyy")
-  const accountNamed = async (name: string) => {
-    const account: NewAccount = { name, institution: "COMMBANK" }
-    const created = await request.post("/api/accounts", { data: account })
-    await expect(created).toBeOK()
-    return (await created.json()) as Account
-  }
-  const importRow = async (
-    account: Account,
-    description: string,
-    amount: string
-  ) =>
-    expect(
-      await request.post(`/api/accounts/${account.id}/imports`, {
-        multipart: {
-          file: {
-            name: `${description}.csv`,
-            mimeType: "text/csv",
-            buffer: Buffer.from(
-              [
-                '"Transaction Date","Description","Amount","Balance"',
-                `"${format(day, "dd/MM/yyyy")}","${description}","${amount}","1000.00"`,
-              ].join("\n")
-            ),
-          },
-        },
-      })
-    ).toBeOK()
-  const everyday = await accountNamed(`Everyday ${run}`)
-  const saver = await accountNamed(`Saver ${run}`)
-  await importRow(everyday, `Out ${run}`, "-321.09")
-  await importRow(saver, `In ${run}`, "321.09")
-  const showMonth = async () => {
-    await page.goto("/")
-    await page.getByRole("combobox", { name: "Month" }).click()
-    await page.getByRole("option", { name: month }).click()
-  }
-  await showMonth()
+  const created = [
+    await createAccount(request, `Everyday ${run}`),
+    await createAccount(request, `Saver ${run}`),
+  ]
+  for (const answer of created) await expect(answer).toBeOK()
+  const [everyday, saver] = (await Promise.all(
+    created.map((answer) => answer.json())
+  )) as Account[]
+  await expect(
+    await importFile(
+      request,
+      everyday,
+      commBankFile(day, `Out ${run}`, "-321.09")
+    )
+  ).toBeOK()
+  await expect(
+    await importFile(request, saver, commBankFile(day, `In ${run}`, "321.09"))
+  ).toBeOK()
+  await page.goto("/")
+  await showMonth(page, month)
   const out = page.getByRole("row", { name: new RegExp(`Out ${run}`) })
   const into = page.getByRole("row", { name: new RegExp(`In ${run}`) })
   await expect(out).toContainText(`Transfer · ${saver.name}`)
@@ -65,8 +55,15 @@ test("a Transfer the user unpairs counts again in both directions, and a later I
   await expect(into).toContainText("+321.09")
 
   // And they still are after a later Import
-  await importRow(everyday, `Later ${run}`, "-5.00")
-  await showMonth()
+  await expect(
+    await importFile(
+      request,
+      everyday,
+      commBankFile(day, `Later ${run}`, "-5.00")
+    )
+  ).toBeOK()
+  await page.goto("/")
+  await showMonth(page, month)
   await expect(
     page.getByRole("row", { name: new RegExp(`Later ${run}`) })
   ).toBeVisible()
