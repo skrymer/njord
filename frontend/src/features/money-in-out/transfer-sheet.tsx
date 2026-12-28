@@ -93,7 +93,7 @@ export function TransferSheet({
             event.preventDefault()
         }}
         onCloseAutoFocus={() => {
-          // StrictMode has it called as the sheet opens too.
+          // Leaving the screen with the sheet open calls it too.
           if (!open) onClosed({ unpaired: unpair.isSuccess || refused })
         }}
       >

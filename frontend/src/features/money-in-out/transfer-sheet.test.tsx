@@ -210,6 +210,26 @@ describe("a Transfer's sheet", () => {
     ).not.toBeInTheDocument()
   })
 
+  it("is reached by Tab from the row's description, and Tab stops on no row itself", async () => {
+    // Given December has a Transfer from Everyday to Saver, among other transactions
+    server.use(...moneyThatUnpairs())
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+    const row = await rowOf(/Transfer to xx4021 NetBank/)
+    const description = within(row).getByRole("button")
+    const stops = [description, ...screen.getAllByRole("row")]
+
+    // When the user tabs to its description, and on through the screen until back there
+    const stoppedAt: HTMLElement[] = []
+    while (stoppedAt.filter((stop) => stop === description).length < 2) {
+      await user.tab()
+      stoppedAt.push(...stops.filter((stop) => stop.matches(":focus")))
+    }
+
+    // Then no row was a stop on the way
+    expect(stoppedAt).toEqual([description, description])
+  })
+
   it("opens with the focus on itself, so a doubled Enter on the row doesn't unpair it unread", async () => {
     // Given December has a Transfer from Everyday to Saver, its description focused
     server.use(...moneyThatUnpairs())
