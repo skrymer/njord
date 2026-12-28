@@ -16,19 +16,29 @@ test("a page loads although the browser's own network drops out", async ({
   ).toBeVisible()
 })
 
-test("a test can end while its page still loads files", async ({ page }) => {
-  // Given a page
-  await page.goto("/design")
-
-  // When it asks for many files at once, and the test ends without waiting for them
-  const asked = await page.evaluate(() => {
-    const files = Array.from({ length: 200 }, (_, n) => `/favicon.svg?n=${n}`)
-    files.forEach((file) => void fetch(file))
-    return files.length
+test("a test can end while its page still loads files", async ({
+  browser,
+  baseURL,
+  page,
+}) => {
+  // Given another page, on the same mocked network, that has asked for many files at once
+  const context = await browser.newContext({ baseURL })
+  const { close } = await mockNetwork(context)
+  const ended = await context.newPage()
+  await ended.goto("/design")
+  await ended.evaluate(() => {
+    for (let n = 0; n < 200; n++) void fetch(`/favicon.svg?n=${n}`)
   })
 
-  // Then nothing fails: the files left over when the fixture closes are dropped
-  expect(asked).toBe(200)
+  // When the network and the page close without waiting for them, as they do when a test ends
+  await close()
+  await context.close()
+
+  // Then the files left over fail nothing, and the next page loads
+  await page.goto("/design")
+  await expect(
+    page.getByRole("heading", { level: 1, name: "njord design system" })
+  ).toBeVisible()
 })
 
 test("an API request that no handler answers fails its test, named", async ({
