@@ -20,7 +20,7 @@ class TransferTest {
         val into = accountTransaction(saver, DAY, 50_000)
 
         // When the Transfers among them are found
-        val transfers = Transfer.unambiguousAmong(listOf(out, into))
+        val transfers = unambiguousAmong(listOf(out, into))
 
         // Then the two are one
         assertEquals(listOf(Transfer(out, into)), transfers)
@@ -52,7 +52,7 @@ class TransferTest {
         val refund = accountTransaction(everyday, DAY, 50_000)
 
         // When the Transfers among them are found
-        val transfers = Transfer.unambiguousAmong(listOf(purchase, refund))
+        val transfers = unambiguousAmong(listOf(purchase, refund))
 
         // Then there is none
         assertEquals(emptyList(), transfers)
@@ -67,7 +67,7 @@ class TransferTest {
         // When the Transfers are found for each
         val pairing = daysApart.filter { days ->
             val into = accountTransaction(saver, DAY.plusDays(days), 50_000)
-            Transfer.unambiguousAmong(listOf(out, into)).isNotEmpty()
+            unambiguousAmong(listOf(out, into)).isNotEmpty()
         }
 
         // Then only the ones 5 days apart pair
@@ -82,7 +82,7 @@ class TransferTest {
         val intoRabo = accountTransaction(rabo, DAY.plusDays(2), 50_000)
 
         // When the Transfers among them are found
-        val transfers = Transfer.unambiguousAmong(listOf(out, intoSaver, intoRabo))
+        val transfers = unambiguousAmong(listOf(out, intoSaver, intoRabo))
 
         // Then there is none, not even with the nearer one
         assertEquals(emptyList(), transfers)
@@ -96,7 +96,7 @@ class TransferTest {
         val outOfRabo = accountTransaction(rabo, DAY.plusDays(2), -50_000)
 
         // When the Transfers among them are found
-        val transfers = Transfer.unambiguousAmong(listOf(into, outOfEveryday, outOfRabo))
+        val transfers = unambiguousAmong(listOf(into, outOfEveryday, outOfRabo))
 
         // Then there is none
         assertEquals(emptyList(), transfers)
@@ -109,7 +109,7 @@ class TransferTest {
             List(2) { accountTransaction(saver, DAY, 50_000) }
 
         // When the Transfers among them are found
-        val transfers = Transfer.unambiguousAmong(transactions)
+        val transfers = unambiguousAmong(transactions)
 
         // Then there is none
         assertEquals(emptyList(), transfers)
@@ -121,7 +121,7 @@ class TransferTest {
         val transactions = listOf(accountTransaction(everyday, DAY, 0), accountTransaction(saver, DAY, 0))
 
         // When the Transfers among them are found
-        val transfers = Transfer.unambiguousAmong(transactions)
+        val transfers = unambiguousAmong(transactions)
 
         // Then there is none
         assertEquals(emptyList(), transfers)
@@ -136,8 +136,8 @@ class TransferTest {
         val rejected = setOf(Match(out.id, intoSaver.id))
 
         // When the Transfers are found without Rabo's side, and then with it
-        val alone = Transfer.unambiguousAmong(listOf(out, intoSaver), rejected)
-        val withAnother = Transfer.unambiguousAmong(listOf(out, intoSaver, intoRabo), rejected)
+        val alone = unambiguousAmong(listOf(out, intoSaver), rejected)
+        val withAnother = unambiguousAmong(listOf(out, intoSaver, intoRabo), rejected)
 
         // Then the rejected two never pair, and Everyday's pairs with Rabo's, its only candidate left
         assertEquals(emptyList(), alone)
@@ -159,8 +159,8 @@ class TransferTest {
                 .filter { random.nextInt(3) == 0 }.toSet()
 
             // When the Transfers among them are found, in that order and in another
-            val transfers = Transfer.unambiguousAmong(transactions, rejected)
-            val shuffled = Transfer.unambiguousAmong(transactions.shuffled(random), rejected)
+            val transfers = unambiguousAmong(transactions, rejected)
+            val shuffled = unambiguousAmong(transactions.shuffled(random), rejected)
 
             // Then the order makes no difference, no transaction is in two Transfers, and none is a rejected match
             assertEquals(transfers.toSet(), shuffled.toSet(), "$transactions")
@@ -169,9 +169,13 @@ class TransferTest {
             assertEquals(emptySet(), transfers.map { it.match }.toSet() intersect rejected, "$transactions")
             // and the rest, looked through again as after the next Import, hold no Transfer that was missed
             val rest = transactions - paired.toSet()
-            assertEquals(emptyList(), Transfer.unambiguousAmong(rest, rejected), "$transactions")
+            assertEquals(emptyList(), unambiguousAmong(rest, rejected), "$transactions")
         }
     }
+
+    /** The Transfers among [transactions], the user having rejected no match unless a test names some. */
+    private fun unambiguousAmong(transactions: List<AccountTransaction>, rejected: Set<Match> = emptySet()) =
+        Transfer.unambiguousAmong(transactions, rejected)
 
     private companion object {
         val DAY: LocalDate = LocalDate.of(2026, 12, 7)

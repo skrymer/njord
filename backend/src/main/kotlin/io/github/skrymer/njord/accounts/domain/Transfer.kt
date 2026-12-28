@@ -22,7 +22,7 @@ data class Transfer(val out: AccountTransaction, val into: AccountTransaction) {
          * Where there is a choice none is made: a wrong pair would hide real money from both totals. Two whose match
          * the user [rejected] aren't each other's candidates.
          */
-        fun unambiguousAmong(unpaired: List<AccountTransaction>, rejected: Set<Match> = emptySet()): List<Transfer> {
+        fun unambiguousAmong(unpaired: List<AccountTransaction>, rejected: Set<Match>): List<Transfer> {
             val (outs, others) = unpaired.partition { it.cents < 0 }
             val byAmount = others.groupBy { it.cents }
             val possible = outs.flatMap { out ->

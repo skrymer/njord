@@ -84,7 +84,7 @@ fun accountTransaction(
 
 /** Pairs the unambiguous Transfers among the transactions [accounts] hold, and leaves every other test's alone. */
 fun TransferRepository.pairBetween(vararg accounts: Account) =
-    pair(Transfer.unambiguousAmong(unpaired().filter { it.account in accounts }))
+    pair(Transfer.unambiguousAmong(unpaired().filter { it.account in accounts }, rejected()))
 
 /** ADR 0001's volume: how many Imported transactions a year brings. */
 const val ROWS_A_YEAR = 5_000

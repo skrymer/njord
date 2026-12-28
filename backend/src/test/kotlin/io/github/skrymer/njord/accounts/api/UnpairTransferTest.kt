@@ -164,18 +164,17 @@ class UnpairTransferTest {
             val everyday = accounts.storeAccount()
             val saver = accounts.storeAccount()
             val cents = nextCents()
-            val out = importInto(everyday, importedTransaction(DAY, -cents))
-            val into = importInto(saver, importedTransaction(DAY, cents))
+            val moneyOut = importedTransaction(DAY, -cents)
+            val moneyIn = importedTransaction(DAY, cents)
+            val out = importInto(everyday, moneyOut)
+            val into = importInto(saver, moneyIn)
             unpair(everyday, saver)
 
             // When the user undoes the Import of one side, and imports its file again
-            if (side == "money out") {
-                mvc.requestUndo(out)
-                importInto(everyday, importedTransaction(DAY, -cents))
-            } else {
-                mvc.requestUndo(into)
-                importInto(saver, importedTransaction(DAY, cents))
-            }
+            val (import, account, row) =
+                if (side == "money out") Triple(out, everyday, moneyOut) else Triple(into, saver, moneyIn)
+            mvc.requestUndo(import)
+            importInto(account, row)
 
             // Then the two are paired
             assertThat(partnersOf(everyday)).describedAs(side).containsExactly(saver.id)

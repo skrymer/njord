@@ -55,6 +55,8 @@ class ImportsTest {
         val NO_TRANSFERS = object : TransferRepository {
             override fun unpaired() = error("not used")
 
+            override fun unpairedLike(match: Match) = error("not used")
+
             override fun pair(transfers: List<Transfer>) = error("not used")
 
             override fun unpair(match: Match) = error("not used")
