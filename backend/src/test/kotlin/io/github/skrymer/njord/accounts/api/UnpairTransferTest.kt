@@ -3,10 +3,16 @@ package io.github.skrymer.njord.accounts.api
 import com.jayway.jsonpath.JsonPath
 import io.github.skrymer.njord.accounts.domain.Account
 import io.github.skrymer.njord.accounts.domain.ImportedTransaction
+import io.github.skrymer.njord.accounts.domain.Match
 import io.github.skrymer.njord.accounts.importedTransaction
 import io.github.skrymer.njord.accounts.nextCents
+import io.github.skrymer.njord.accounts.pairBetween
 import io.github.skrymer.njord.accounts.service.AccountRepository
+import io.github.skrymer.njord.accounts.service.ImportRepository
+import io.github.skrymer.njord.accounts.service.TransferRepository
 import io.github.skrymer.njord.accounts.storeAccount
+import io.github.skrymer.njord.accounts.storeImport
+import io.github.skrymer.njord.cancelledByWaiting
 import io.github.skrymer.njord.localapi.localCaller
 import io.github.skrymer.njord.whileUncommitted
 import org.assertj.core.api.Assertions.assertThat
@@ -28,6 +34,12 @@ class UnpairTransferTest {
 
     @Autowired
     lateinit var accounts: AccountRepository
+
+    @Autowired
+    lateinit var imports: ImportRepository
+
+    @Autowired
+    lateinit var transfers: TransferRepository
 
     @Autowired
     lateinit var dsl: DSLContext
@@ -135,6 +147,37 @@ class UnpairTransferTest {
 
         // Then Everyday's is paired with Rabo's
         assertThat(partnersOf(everyday)).containsExactly(rabo.id)
+    }
+
+    @Test
+    fun `an unpair whose pairing fails changes nothing - the pair stays, and its match isn't rejected`() {
+        // Given a Transfer from Everyday to Saver, and Rabo's side, which another transaction is pairing
+        val everyday = accounts.storeAccount()
+        val saver = accounts.storeAccount()
+        val rabo = accounts.storeAccount()
+        val cents = nextCents()
+        imports.storeImport(everyday, importedTransaction(DAY, -cents))
+        imports.storeImport(saver, importedTransaction(DAY, cents))
+        transfers.pairBetween(everyday, saver)
+        imports.storeImport(rabo, importedTransaction(DAY, cents))
+        val match = Match(transactionOf(everyday), transactionOf(saver))
+
+        // When the user unpairs it, and PostgreSQL cancels the statement that waits
+        val result = dsl.cancelledByWaiting(
+            transactions,
+            first = {
+                val rival = accounts.storeAccount()
+                imports.storeImport(rival, importedTransaction(DAY, -cents))
+                transfers.pairBetween(rabo, rival)
+            },
+            second = { unpair(match.outId, match.intoId) },
+        )
+
+        // Then the unpair failed, the two are still paired, and nothing remembers them as rejected
+        assertThat(result).hasFailed()
+        assertThat(partnersOf(everyday)).containsExactly(saver.id)
+        assertThat(partnersOf(saver)).containsExactly(everyday.id)
+        assertThat(transfers.rejected()).doesNotContain(match)
     }
 
     @Test

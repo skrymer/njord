@@ -6,6 +6,7 @@ import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
 private val ACTIVITY = DSL.table(DSL.name("pg_stat_activity"))
@@ -31,6 +32,25 @@ fun DSLContext.whileUncommitted(transactions: PlatformTransactionManager, first:
         }
         meanwhile.get()
     }
+}
+
+/**
+ * What [second] returns when it runs on another thread, waits for [first] and has its waiting statement cancelled.
+ * [first] is rolled back after.
+ */
+fun <T> DSLContext.cancelledByWaiting(
+    transactions: PlatformTransactionManager,
+    first: () -> Unit,
+    second: () -> T,
+): T = Executors.newSingleThreadExecutor().use { other ->
+    val cancelled = TransactionTemplate(transactions).execute { holder ->
+        first()
+        val running = other.submit(Callable { second() })
+        await().until { cancelWaiting() }
+        holder.setRollbackOnly()
+        running.also { it.get() }
+    }
+    cancelled.get()
 }
 
 private fun waitsForLock(): Condition =

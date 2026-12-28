@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlin.random.Random
 
 /**
  * Where the Imported transactions of every Account are read from, on the real database. A month's sums are taken
@@ -75,7 +76,7 @@ class JooqImportedTransactionRepositoryTest {
         // Given 500.00 moved between Accounts over the turn of a month in 1997, and 80.00 out with no partner yet
         val out = store(LocalDate.of(1997, 11, 30), -50_000)
         val into = store(LocalDate.of(1997, 12, 1), 50_000)
-        dsl.insertInto(TRANSFER).set(TRANSFER.OUT_ID, out).set(TRANSFER.INTO_ID, into).execute()
+        pair(out, into)
         store(LocalDate.of(1997, 12, 2), -8_000)
 
         // When both months are summed
@@ -85,6 +86,34 @@ class JooqImportedTransactionRepositoryTest {
         // Then only the 80.00 is in them
         assertThat(sums).containsExactly(MonthSums(december, positive = Cents(0), negative = Cents(-8_000)))
     }
+
+    @Test
+    fun `any year's months add up to its transactions in no Transfer, money in and money out apart`() {
+        val random = Random(42)
+        for (year in 1901..1920) {
+            // Given up to 8 transactions in a year of its own, some of zero, and up to 3 Transfers over a few days
+            val anyDay = { LocalDate.ofYearDay(year, random.nextInt(1, 360)) }
+            val amounts = List(random.nextInt(0, 9)) { random.nextLong(-2, 3) * 5_000 }
+            amounts.forEach { store(anyDay(), it) }
+            repeat(random.nextInt(0, 4)) {
+                val leaves = anyDay()
+                pair(store(leaves, -7_000), store(leaves.plusDays(random.nextLong(0, 6)), 7_000))
+            }
+
+            // When the whole year is summed, and each of its months on its own
+            val months = (1..12).map { YearMonth.of(year, it) }
+            val sums = transactions.sumsPerMonth(months.first(), months.last())
+            val eachAlone = months.flatMap { transactions.sumsPerMonth(it, it) }
+
+            // Then no cent is lost, made or on the wrong side, and a month is the same either way
+            assertThat(sums.sumOf { it.positive.value }).describedAs("$year").isEqualTo(amounts.filter { it > 0 }.sum())
+            assertThat(sums.sumOf { it.negative.value }).describedAs("$year").isEqualTo(amounts.filter { it < 0 }.sum())
+            assertThat(sums).describedAs("$year").containsExactlyInAnyOrderElementsOf(eachAlone)
+        }
+    }
+
+    private fun pair(out: Long, into: Long) =
+        dsl.insertInto(TRANSFER).set(TRANSFER.OUT_ID, out).set(TRANSFER.INTO_ID, into).execute()
 
     /** Stores a transaction of [cents] on an Account of its own, and returns its id. */
     private fun store(date: LocalDate, cents: Long): Long {

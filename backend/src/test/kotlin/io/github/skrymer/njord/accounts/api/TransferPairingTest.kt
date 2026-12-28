@@ -10,10 +10,9 @@ import io.github.skrymer.njord.accounts.service.ImportRepository
 import io.github.skrymer.njord.accounts.service.TransferRepository
 import io.github.skrymer.njord.accounts.storeAccount
 import io.github.skrymer.njord.accounts.storeImport
-import io.github.skrymer.njord.cancelWaiting
+import io.github.skrymer.njord.cancelledByWaiting
 import io.github.skrymer.njord.whileUncommitted
 import org.assertj.core.api.Assertions.assertThat
-import org.awaitility.Awaitility.await
 import org.jooq.DSLContext
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -22,10 +21,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.test.web.servlet.assertj.MvcTestResult
 import org.springframework.transaction.PlatformTransactionManager
-import org.springframework.transaction.support.TransactionTemplate
 import java.time.LocalDate
-import java.util.concurrent.Callable
-import java.util.concurrent.Executors
 
 /** Transfers pairing on their own after an Import and after an undo, as a month's transactions show them. */
 @SpringBootTest
@@ -269,17 +265,15 @@ class TransferPairingTest {
         account: Account,
         rivalSide: ImportedTransaction,
         request: () -> MvcTestResult,
-    ): MvcTestResult? = Executors.newSingleThreadExecutor().use { caller ->
-        TransactionTemplate(transactions).execute { holder ->
+    ): MvcTestResult = dsl.cancelledByWaiting(
+        transactions,
+        first = {
             val rival = accounts.storeAccount()
             imports.storeImport(rival, rivalSide)
             transfers.pairBetween(account, rival)
-            val requested = caller.submit(Callable { request() })
-            await().until { dsl.cancelWaiting() }
-            holder.setRollbackOnly()
-            requested.get()
-        }
-    }
+        },
+        second = request,
+    )
 
     private fun whileUncommitted(first: () -> Unit, second: () -> Unit) =
         dsl.whileUncommitted(transactions, first, second)

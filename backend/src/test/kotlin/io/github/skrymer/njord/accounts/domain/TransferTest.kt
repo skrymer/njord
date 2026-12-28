@@ -4,6 +4,7 @@ import io.github.skrymer.njord.accounts.account
 import io.github.skrymer.njord.accounts.accountTransaction
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
+import kotlin.math.abs
 import kotlin.random.Random
 import kotlin.test.assertEquals
 
@@ -170,6 +171,30 @@ class TransferTest {
             // and the rest, looked through again as after the next Import, hold no Transfer that was missed
             val rest = transactions - paired.toSet()
             assertEquals(emptyList(), unambiguousAmong(rest, rejected), "$transactions")
+        }
+    }
+
+    @Test
+    fun `the Transfers of one amount are the same whether looked for among all transactions or only that amount's`() {
+        val random = Random(17)
+        repeat(200) {
+            // Given up to 16 transactions over a fortnight on three Accounts, of two sizes and some of zero
+            val transactions = List(random.nextInt(0, 17)) {
+                val account = listOf(everyday, saver, rabo).random(random)
+                accountTransaction(account, DAY.plusDays(random.nextLong(0, 15)), random.nextLong(-2, 3) * 5_000)
+            }
+
+            // and the user having rejected about a third of every match two of them could be
+            val rejected = transactions.flatMap { out -> transactions.map { Match(out.id, it.id) } }
+                .filter { random.nextInt(3) == 0 }.toSet()
+
+            // When the Transfers are found among all of them, and among each size's alone
+            val amongAll = unambiguousAmong(transactions, rejected)
+            val amongEach = transactions.groupBy { abs(it.transaction.amount.value) }.values
+                .flatMap { unambiguousAmong(it, rejected) }
+
+            // Then the same ones are found
+            assertEquals(amongAll.toSet(), amongEach.toSet(), "$transactions")
         }
     }
 
