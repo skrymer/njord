@@ -128,6 +128,23 @@ class TransferTest {
     }
 
     @Test
+    fun `a match the user rejected is no candidate, and its sides can still pair with another`() {
+        // Given 500.00 out of Everyday, and into both Saver and Rabo, of which the user rejected Saver's
+        val out = accountTransaction(everyday, DAY, -50_000)
+        val intoSaver = accountTransaction(saver, DAY, 50_000)
+        val intoRabo = accountTransaction(rabo, DAY.plusDays(2), 50_000)
+        val rejected = setOf(Match(out.id, intoSaver.id))
+
+        // When the Transfers are found without Rabo's side, and then with it
+        val alone = Transfer.unambiguousAmong(listOf(out, intoSaver), rejected)
+        val withAnother = Transfer.unambiguousAmong(listOf(out, intoSaver, intoRabo), rejected)
+
+        // Then the rejected two never pair, and Everyday's pairs with Rabo's, its only candidate left
+        assertEquals(emptyList(), alone)
+        assertEquals(listOf(Transfer(out, intoRabo)), withAnother)
+    }
+
+    @Test
     fun `any transactions pair the same in any order, each once, and no pair is missed`() {
         val random = Random(42)
         repeat(200) {
@@ -137,16 +154,22 @@ class TransferTest {
                 accountTransaction(account, DAY.plusDays(random.nextLong(0, 15)), random.nextLong(-2, 3) * 5_000)
             }
 
-            // When the Transfers among them are found, in that order and in another
-            val transfers = Transfer.unambiguousAmong(transactions)
-            val shuffled = Transfer.unambiguousAmong(transactions.shuffled(random))
+            // and the user having rejected about a third of every match two of them could be
+            val rejected = transactions.flatMap { out -> transactions.map { Match(out.id, it.id) } }
+                .filter { random.nextInt(3) == 0 }.toSet()
 
-            // Then the order makes no difference, and no transaction is in two Transfers
+            // When the Transfers among them are found, in that order and in another
+            val transfers = Transfer.unambiguousAmong(transactions, rejected)
+            val shuffled = Transfer.unambiguousAmong(transactions.shuffled(random), rejected)
+
+            // Then the order makes no difference, no transaction is in two Transfers, and none is a rejected match
             assertEquals(transfers.toSet(), shuffled.toSet(), "$transactions")
             val paired = transfers.flatMap { listOf(it.out, it.into) }
             assertEquals(paired.distinct(), paired, "$transactions")
+            assertEquals(emptySet(), transfers.map { it.match }.toSet() intersect rejected, "$transactions")
             // and the rest, looked through again as after the next Import, hold no Transfer that was missed
-            assertEquals(emptyList(), Transfer.unambiguousAmong(transactions - paired.toSet()), "$transactions")
+            val rest = transactions - paired.toSet()
+            assertEquals(emptyList(), Transfer.unambiguousAmong(rest, rejected), "$transactions")
         }
     }
 

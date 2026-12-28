@@ -1,6 +1,7 @@
 package io.github.skrymer.njord.accounts.service
 
 import io.github.skrymer.njord.accounts.domain.ImportFile
+import io.github.skrymer.njord.accounts.domain.Match
 import io.github.skrymer.njord.accounts.domain.Transfer
 import org.junit.jupiter.api.Test
 import java.time.Clock
@@ -16,7 +17,7 @@ class ImportsTest {
 
         // When Imports is built with them
         val refused = assertFailsWith<IllegalArgumentException> {
-            Imports(NO_ACCOUNTS, NO_IMPORTS, NO_TRANSFERS, importers, Clock.systemUTC())
+            Imports(NO_ACCOUNTS, NO_IMPORTS, Transfers(NO_ACCOUNTS, NO_TRANSFERS), importers, Clock.systemUTC())
         }
 
         // Then it refuses, naming CommBank
@@ -55,6 +56,12 @@ class ImportsTest {
             override fun unpaired() = error("not used")
 
             override fun pair(transfers: List<Transfer>) = error("not used")
+
+            override fun unpair(match: Match) = error("not used")
+
+            override fun reject(match: Match) = error("not used")
+
+            override fun rejected() = error("not used")
         }
     }
 }

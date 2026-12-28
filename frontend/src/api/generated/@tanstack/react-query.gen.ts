@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { createAccount, importFile, listAccounts, listImports, moneyInOut, monthTransactions, type Options, undoImport } from '../sdk.gen';
-import type { CreateAccountData, CreateAccountResponse, ImportFileData, ImportFileResponse, ListAccountsData, ListAccountsResponse, ListImportsData, ListImportsResponse, MoneyInOutData, MoneyInOutResponse2, MonthTransactionsData, MonthTransactionsResponse, UndoImportData, UndoImportResponse } from '../types.gen';
+import { createAccount, importFile, listAccounts, listImports, moneyInOut, monthTransactions, type Options, undoImport, unpairTransfer } from '../sdk.gen';
+import type { CreateAccountData, CreateAccountResponse, ImportFileData, ImportFileResponse, ListAccountsData, ListAccountsResponse, ListImportsData, ListImportsResponse, MoneyInOutData, MoneyInOutResponse2, MonthTransactionsData, MonthTransactionsResponse, UndoImportData, UndoImportResponse, UnpairTransferData, UnpairTransferResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -140,3 +140,17 @@ export const monthTransactionsOptions = (options: Options<MonthTransactionsData>
     },
     queryKey: monthTransactionsQueryKey(options)
 });
+
+export const unpairTransferMutation = (options?: Partial<Options<UnpairTransferData>>): UseMutationOptions<UnpairTransferResponse, DefaultError, Options<UnpairTransferData>> => {
+    const mutationOptions: UseMutationOptions<UnpairTransferResponse, DefaultError, Options<UnpairTransferData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await unpairTransfer({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};

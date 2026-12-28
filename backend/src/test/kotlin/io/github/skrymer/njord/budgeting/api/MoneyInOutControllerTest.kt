@@ -147,6 +147,32 @@ class MoneyInOutControllerTest {
     }
 
     @Test
+    fun `a paired Transfer's side carries the other side, though that is in another month`() {
+        // Given a transfer that left one Account on October 2024's last day and reached another in November, paired
+        val everyday = accounts.storeAccount()
+        val saver = accounts.storeAccount()
+        val cents = nextCents()
+        imports.storeImport(everyday, importedTransaction(LocalDate.of(2024, 10, 31), -cents, "To savings"))
+        imports.storeImport(saver, importedTransaction(LocalDate.of(2024, 11, 1), cents, "From Everyday"))
+        transfers.pairBetween(everyday, saver)
+
+        // When October's transactions are read
+        val result = mvc.get().uri("/api/money-in-out/transactions?month=2024-10").with(localCaller()).exchange()
+
+        // Then Everyday's side carries Saver's: its stored id, date, description, Account and signed amount
+        val into = dsl.select(IMPORTED_TRANSACTION.ID).from(IMPORTED_TRANSACTION)
+            .where(IMPORTED_TRANSACTION.ACCOUNT_ID.eq(saver.id))
+            .fetchSingle(IMPORTED_TRANSACTION.ID)
+        val month = JsonPath.parse(result.response.contentAsString)
+        val other = month.read<List<Any>>("$[?(@.account.id == ${everyday.id})].transfer").single()
+        assertThat(JsonPath.parse(other).jsonString()).isEqualTo(
+            """{"id":$into,"date":"2024-11-01","description":"From Everyday",""" +
+                """"account":{"id":${saver.id},"name":"${saver.name}","institution":"COMMBANK"},""" +
+                """"amountCents":$cents}""",
+        )
+    }
+
+    @Test
     fun `a month's transactions are newest first, then by Account name in any case, then in the bank's own order`() {
         // Given a lowercase-named Account and another, with several September 2026 rows on the same day
         val alpha = accounts.storeAccount(nextAccountName("alpha"))

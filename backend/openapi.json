@@ -201,6 +201,34 @@
         },
         "tags" : [ "money-in-out-controller" ]
       }
+    },
+    "/api/transfers/{outId}/{intoId}" : {
+      "delete" : {
+        "operationId" : "unpairTransfer",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "outId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "intoId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "transfer-controller" ]
+      }
     }
   },
   "components" : {
@@ -366,9 +394,24 @@
         "properties" : {
           "account" : {
             "$ref" : "#/components/schemas/Account"
+          },
+          "amountCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         },
-        "required" : [ "account" ]
+        "required" : [ "account", "amountCents", "date", "description", "id" ]
       }
     }
   }

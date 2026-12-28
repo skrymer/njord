@@ -12,6 +12,7 @@ import io.github.skrymer.njord.accounts.domain.Institution
 import io.github.skrymer.njord.accounts.domain.Reading
 import io.github.skrymer.njord.accounts.domain.Refusal
 import io.github.skrymer.njord.accounts.domain.Transfer
+import io.github.skrymer.njord.accounts.domain.TransferSide
 import io.github.skrymer.njord.accounts.service.AccountRepository
 import io.github.skrymer.njord.accounts.service.ImportRepository
 import io.github.skrymer.njord.accounts.service.TransferRepository
@@ -64,7 +65,10 @@ fun importedTransaction(date: LocalDate, cents: Long, description: String = "Cof
 /** An Account no database holds, for a rule tested without one. */
 fun account(name: String = nextAccountName()) = Account(next.incrementAndGet().toLong(), name, Institution.COMMBANK)
 
-/** An Imported transaction on [account] under an id of its own, for a rule tested without a database. */
+/**
+ * An Imported transaction on [account] under an id of its own, for a rule tested without a database; paired with one
+ * of the same amount on [transferWith] when a test names that.
+ */
 fun accountTransaction(
     account: Account,
     date: LocalDate,
@@ -75,7 +79,7 @@ fun accountTransaction(
     next.incrementAndGet().toLong(),
     account,
     importedTransaction(date, cents, description),
-    transferWith,
+    transferWith?.let { TransferSide(next.incrementAndGet().toLong(), it, importedTransaction(date, -cents)) },
 )
 
 /** Pairs the unambiguous Transfers among the transactions [accounts] hold, and leaves every other test's alone. */

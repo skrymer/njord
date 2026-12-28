@@ -1,6 +1,7 @@
 package io.github.skrymer.njord.budgeting.api
 
 import io.github.skrymer.njord.accounts.domain.Account
+import io.github.skrymer.njord.accounts.domain.TransferSide
 import io.github.skrymer.njord.budgeting.domain.MoneyInOutSummary
 import io.github.skrymer.njord.budgeting.domain.MonthInOut
 import io.github.skrymer.njord.budgeting.domain.MonthTransaction
@@ -99,8 +100,22 @@ class MoneyInOutController(private val moneyInOut: MoneyInOutService) {
     }
 }
 
-/** The paired Transfer a transaction is one side of: the [account] is the other side's. */
-data class TransferResponse(val account: Account)
+/** The other side of the paired Transfer a transaction is in; it can be in another month. Its amount is signed. */
+data class TransferResponse(
+    val id: Long,
+    val date: LocalDate,
+    val description: String,
+    val account: Account,
+    val amountCents: Long,
+) {
+    constructor(other: TransferSide) : this(
+        other.id,
+        other.transaction.date,
+        other.transaction.description,
+        other.account,
+        other.transaction.amount.value,
+    )
+}
 
 /** One of a month's transactions: its amount is signed, and one paired into a [transfer] is in no total. */
 data class MonthTransactionResponse(

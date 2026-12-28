@@ -1,6 +1,5 @@
 package io.github.skrymer.njord.accounts.api
 
-import com.jayway.jsonpath.JsonPath
 import io.github.skrymer.njord.accounts.domain.Account
 import io.github.skrymer.njord.accounts.domain.ImportedTransaction
 import io.github.skrymer.njord.accounts.importedTransaction
@@ -12,8 +11,7 @@ import io.github.skrymer.njord.accounts.service.TransferRepository
 import io.github.skrymer.njord.accounts.storeAccount
 import io.github.skrymer.njord.accounts.storeImport
 import io.github.skrymer.njord.cancelWaiting
-import io.github.skrymer.njord.isWaitingForLock
-import io.github.skrymer.njord.localapi.localCaller
+import io.github.skrymer.njord.whileUncommitted
 import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.Awaitility.await
 import org.jooq.DSLContext
@@ -252,7 +250,9 @@ class TransferPairingTest {
         val before = imports.find(mistake)
 
         // When the user undoes the mistake, and PostgreSQL cancels the statement that waits
-        val result = cancelledWhilePaired(saver, rivalSide = importedTransaction(DAY, -cents)) { requestUndo(mistake) }
+        val result = cancelledWhilePaired(saver, rivalSide = importedTransaction(DAY, -cents)) {
+            mvc.requestUndo(mistake)
+        }
 
         // Then the undo failed, and the Import, its row and its pair are as they were
         assertThat(result).hasFailed()
@@ -281,38 +281,14 @@ class TransferPairingTest {
         }
     }
 
-    /** Runs [first], and [second] on another thread until it ends or waits for [first], which then commits. */
-    private fun whileUncommitted(first: () -> Unit, second: () -> Unit) {
-        Executors.newSingleThreadExecutor().use { other ->
-            val meanwhile = TransactionTemplate(transactions).execute {
-                first()
-                other.submit(second).also { running -> await().until { running.isDone || dsl.isWaitingForLock() } }
-            }
-            meanwhile.get()
-        }
-    }
+    private fun whileUncommitted(first: () -> Unit, second: () -> Unit) =
+        dsl.whileUncommitted(transactions, first, second)
 
-    /** Undoes the Import, as its details sheet does. */
-    private fun undo(import: Long) = assertThat(requestUndo(import)).hasStatusOk()
+    private fun undo(import: Long) = assertThat(mvc.requestUndo(import)).hasStatusOk()
 
-    private fun requestUndo(import: Long) =
-        mvc.post().uri("/api/imports/$import/undo").with(localCaller()).exchange()
+    private fun partnersOf(account: Account, month: String = "2026-08") = mvc.partnersOf(account, month)
 
-    /** The id of the Account on the other side of each Transfer among [account]'s transactions in [month]. */
-    private fun partnersOf(account: Account, month: String = "2026-08"): List<Long> {
-        val result = mvc.get().uri("/api/money-in-out/transactions?month=$month").with(localCaller()).exchange()
-        assertThat(result).hasStatus(200)
-        val partners: List<Number> =
-            JsonPath.read(result.response.contentAsString, "$[?(@.account.id == ${account.id})].transfer.account.id")
-        return partners.map { it.toLong() }
-    }
-
-    /** Imports a CommBank file of [rows] into [account], and returns the Import's id. */
-    private fun importInto(account: Account, vararg rows: ImportedTransaction): Long {
-        val result = mvc.importFile(account.id, commBankFile(rows.toList()))
-        assertThat(result).hasStatus(201)
-        return JsonPath.read<Number>(result.response.contentAsString, "$.id").toLong()
-    }
+    private fun importInto(account: Account, vararg rows: ImportedTransaction) = mvc.importInto(account, *rows)
 
     private companion object {
         /** Mid-month, so 5 days either side stay in the month [partnersOf] reads. */

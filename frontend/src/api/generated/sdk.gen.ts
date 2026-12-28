@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateAccountData, CreateAccountResponses, ImportFileData, ImportFileResponses, ListAccountsData, ListAccountsResponses, ListImportsData, ListImportsResponses, MoneyInOutData, MoneyInOutResponses, MonthTransactionsData, MonthTransactionsResponses, UndoImportData, UndoImportResponses } from './types.gen';
+import type { CreateAccountData, CreateAccountResponses, ImportFileData, ImportFileResponses, ListAccountsData, ListAccountsResponses, ListImportsData, ListImportsResponses, MoneyInOutData, MoneyInOutResponses, MonthTransactionsData, MonthTransactionsResponses, UndoImportData, UndoImportResponses, UnpairTransferData, UnpairTransferResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -46,3 +46,5 @@ export const undoImport = <ThrowOnError extends boolean = false>(options: Option
 export const moneyInOut = <ThrowOnError extends boolean = false>(options: Options<MoneyInOutData, ThrowOnError>): RequestResult<MoneyInOutResponses, unknown, ThrowOnError> => (options.client ?? client).get<MoneyInOutResponses, unknown, ThrowOnError>({ url: '/api/money-in-out', ...options });
 
 export const monthTransactions = <ThrowOnError extends boolean = false>(options: Options<MonthTransactionsData, ThrowOnError>): RequestResult<MonthTransactionsResponses, unknown, ThrowOnError> => (options.client ?? client).get<MonthTransactionsResponses, unknown, ThrowOnError>({ url: '/api/money-in-out/transactions', ...options });
+
+export const unpairTransfer = <ThrowOnError extends boolean = false>(options: Options<UnpairTransferData, ThrowOnError>): RequestResult<UnpairTransferResponses, unknown, ThrowOnError> => (options.client ?? client).delete<UnpairTransferResponses, unknown, ThrowOnError>({ url: '/api/transfers/{outId}/{intoId}', ...options });

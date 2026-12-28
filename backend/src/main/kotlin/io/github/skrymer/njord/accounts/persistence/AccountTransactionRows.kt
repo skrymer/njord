@@ -1,6 +1,7 @@
 package io.github.skrymer.njord.accounts.persistence
 
 import io.github.skrymer.njord.accounts.domain.AccountTransaction
+import io.github.skrymer.njord.accounts.domain.TransferSide
 import io.github.skrymer.njord.jooq.tables.references.ACCOUNT
 import io.github.skrymer.njord.jooq.tables.references.IMPORTED_TRANSACTION
 import io.github.skrymer.njord.jooq.tables.references.TRANSFER
@@ -18,7 +19,7 @@ private val PARTNER_ACCOUNT = ACCOUNT.`as`("partner_account")
 
 /** Every stored Imported transaction as [toAccountTransaction] reads it, for a query to narrow and order. */
 internal fun DSLContext.selectAccountTransactions() =
-    select(IMPORTED_TRANSACTION.asterisk(), ACCOUNT.asterisk(), PARTNER_ACCOUNT.asterisk())
+    select(IMPORTED_TRANSACTION.asterisk(), ACCOUNT.asterisk(), PARTNER.asterisk(), PARTNER_ACCOUNT.asterisk())
         .from(IMPORTED_TRANSACTION)
         .join(ACCOUNT).on(ACCOUNT.ID.eq(IMPORTED_TRANSACTION.ACCOUNT_ID))
         .leftJoin(AS_OUT).on(AS_OUT.OUT_ID.eq(IMPORTED_TRANSACTION.ID))
@@ -29,10 +30,13 @@ internal fun DSLContext.selectAccountTransactions() =
 /** A row of [selectAccountTransactions]. */
 internal fun Record.toAccountTransaction(): AccountTransaction {
     val stored = into(IMPORTED_TRANSACTION)
+    val partner = into(PARTNER)
     return AccountTransaction(
         checkNotNull(stored.id) { "A stored transaction has an id" },
         into(ACCOUNT).toAccount(),
         stored.toImportedTransaction(),
-        transferWith = into(PARTNER_ACCOUNT).takeIf { it.id != null }?.toAccount(),
+        transferWith = partner.id?.let { id ->
+            TransferSide(id, into(PARTNER_ACCOUNT).toAccount(), partner.toImportedTransaction())
+        },
     )
 }

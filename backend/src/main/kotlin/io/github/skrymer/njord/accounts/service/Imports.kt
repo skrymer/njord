@@ -8,7 +8,6 @@ import io.github.skrymer.njord.accounts.domain.ImportFile
 import io.github.skrymer.njord.accounts.domain.Institution
 import io.github.skrymer.njord.accounts.domain.NoSuchAccount
 import io.github.skrymer.njord.accounts.domain.NoSuchImport
-import io.github.skrymer.njord.accounts.domain.Transfer
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -44,7 +43,7 @@ interface ImportRepository {
 class Imports(
     private val accounts: AccountRepository,
     private val imports: ImportRepository,
-    private val transfers: TransferRepository,
+    private val transfers: Transfers,
     importers: List<Importer>,
     private val clock: Clock,
 ) {
@@ -64,7 +63,7 @@ class Imports(
         val reading = importer.read(file.bytes)
         val additions = Additions.of(account.id, reading, held = imports.held(account.id))
         val import = imports.record(account, file, clock.instant(), additions)
-        if (reading.refusal == null) pairTransfers()
+        if (reading.refusal == null) transfers.pairUnambiguous()
         val refusedAt = reading.refusal?.let { " refusedAt=row ${it.row}, ${it.field}" }.orEmpty()
         log.info(
             "Import into account {}: institution={} rows={} added={} status={}{} durationMs={}",
@@ -80,16 +79,13 @@ class Imports(
         accounts.allLocked() // before the Import is read, so an undo of it that ran meanwhile is seen
         val undone = (imports.find(id) ?: throw NoSuchImport(id)).undone()
         val removed = imports.undo(undone)
-        pairTransfers()
+        transfers.pairUnambiguous()
         log.info("Undo of import {}: account={} removed={}", undone.id, undone.account.id, removed)
         return undone
     }
 
     /** Every Import, newest first. */
     fun list(): List<Import> = imports.newestFirst()
-
-    /** Pairs the unambiguous Transfers among every Account's unpaired transactions; those already paired stay so. */
-    private fun pairTransfers() = transfers.pair(Transfer.unambiguousAmong(transfers.unpaired()))
 
     private companion object {
         val log: Logger = LoggerFactory.getLogger(Imports::class.java)

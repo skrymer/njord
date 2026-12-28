@@ -1,8 +1,12 @@
 package io.github.skrymer.njord
 
+import org.awaitility.Awaitility.await
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
+import java.util.concurrent.Executors
 
 private val ACTIVITY = DSL.table(DSL.name("pg_stat_activity"))
 
@@ -16,6 +20,17 @@ fun DSLContext.cancelWaiting(): Boolean {
         .from(ACTIVITY)
         .where(waitsForLock())
         .fetch().isNotEmpty
+}
+
+/** Runs [first], and [second] on another thread until it ends or waits for [first], which then commits. */
+fun DSLContext.whileUncommitted(transactions: PlatformTransactionManager, first: () -> Unit, second: () -> Unit) {
+    Executors.newSingleThreadExecutor().use { other ->
+        val meanwhile = TransactionTemplate(transactions).execute {
+            first()
+            other.submit(second).also { running -> await().until { running.isDone || isWaitingForLock() } }
+        }
+        meanwhile.get()
+    }
 }
 
 private fun waitsForLock(): Condition =
