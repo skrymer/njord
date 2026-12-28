@@ -1,4 +1,4 @@
-import { expect, test } from "./support/network"
+import { expect, mockNetwork, test } from "./support/network"
 
 test("a page loads although the browser's own network drops out", async ({
   context,
@@ -29,4 +29,22 @@ test("a test can end while its page still loads files", async ({ page }) => {
 
   // Then nothing fails: the files left over when the fixture closes are dropped
   expect(asked).toBe(200)
+})
+
+test("an API request that no handler answers fails its test, named", async ({
+  browser,
+  baseURL,
+}) => {
+  // Given a page of its own, on the same mocked network
+  const context = await browser.newContext({ baseURL })
+  const { close } = await mockNetwork(context)
+  const page = await context.newPage()
+  await page.goto("/design")
+
+  // When it sends a request that no handler answers
+  await page.evaluate(() => fetch("/api/budgets", { method: "POST" }))
+
+  // Then closing the network fails, with the request's method and path
+  await expect(close()).rejects.toThrow("POST /api/budgets")
+  await context.close()
 })
