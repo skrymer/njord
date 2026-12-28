@@ -64,23 +64,13 @@ fun importedTransaction(date: LocalDate, cents: Long, description: String = "Cof
 /** An Account no database holds, for a rule tested without one. */
 fun account(name: String = nextAccountName()) = Account(next.incrementAndGet().toLong(), name, Institution.COMMBANK)
 
-/** An Imported transaction on [account] under an id of its own, for a rule tested without a database. */
-fun accountTransaction(
-    account: Account,
-    date: LocalDate,
-    cents: Long,
-    description: String = "Coffee Corner",
-    transferWith: Account? = null,
-) = AccountTransaction(
-    next.incrementAndGet().toLong(),
-    account,
-    importedTransaction(date, cents, description),
-    transferWith,
-)
+/** An unpaired Imported transaction on [account] under an id of its own, for a rule tested without a database. */
+fun accountTransaction(account: Account, date: LocalDate, cents: Long) =
+    AccountTransaction(next.incrementAndGet().toLong(), account, importedTransaction(date, cents), transferWith = null)
 
 /** Pairs the unambiguous Transfers among the transactions [accounts] hold, and leaves every other test's alone. */
 fun TransferRepository.pairBetween(vararg accounts: Account) =
-    pair(Transfer.unambiguousAmong(unpaired().filter { it.account in accounts }))
+    pair(Transfer.unambiguousAmong(unpaired().filter { it.account in accounts }, rejected()))
 
 /** ADR 0001's volume: how many Imported transactions a year brings. */
 const val ROWS_A_YEAR = 5_000

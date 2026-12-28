@@ -269,7 +269,7 @@ class ImportUndoTest {
     /** The Imports list, as the Imports screen reads it. */
     private fun history() = assertThat(mvc.get().uri("/api/imports").with(localCaller()).exchange()).bodyJson()
 
-    private fun undo(id: Long) = mvc.post().uri("/api/imports/$id/undo").with(localCaller()).exchange()
+    private fun undo(id: Long) = mvc.requestUndo(id)
 
     private companion object {
         val COFFEE = importedTransaction(LocalDate.of(2026, 12, 1), cents = -450, balance = 9_550)

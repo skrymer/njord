@@ -2,7 +2,7 @@
 
 import { http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { ClientOptions, CreateAccountData, CreateAccountResponses, ImportFileData, ImportFileResponses, ListAccountsResponses, ListImportsResponses, MoneyInOutResponses, MonthTransactionsResponses, UndoImportResponses } from './types.gen';
+import type { ClientOptions, CreateAccountData, CreateAccountResponses, ImportFileData, ImportFileResponses, ListAccountsResponses, ListImportsResponses, MoneyInOutResponses, MonthTransactionsResponses, UndoImportResponses, UnpairTransferResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -206,6 +206,39 @@ export function handleMonthTransactions(response?: HandleMonthTransactionsRespon
     }, options);
 }
 
+export type HandleUnpairTransferResponse = {
+    body: UnpairTransferResponses[204];
+    status?: 204;
+};
+
+/**
+ * Handler for the `DELETE /api/transfers/{outId}/{intoId}` operation.
+ */
+export function handleUnpairTransfer(response?: HandleUnpairTransferResponse | HttpResponseResolver<{
+    outId: string;
+    intoId: string;
+}, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.delete<{
+        outId: string;
+        intoId: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/transfers/:outId/:intoId`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return new HttpResponse(body, { status: response?.status ?? 204 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type MswHandlerFactories = {
     /**
      * Handler for the `GET /api/accounts` operation.
@@ -235,6 +268,10 @@ export type MswHandlerFactories = {
      * Handler for the `GET /api/money-in-out/transactions` operation.
      */
     monthTransactions: typeof handleMonthTransactions;
+    /**
+     * Handler for the `DELETE /api/transfers/{outId}/{intoId}` operation.
+     */
+    unpairTransfer: typeof handleUnpairTransfer;
 };
 
 export type CreateMswHandlersResult = {
@@ -258,7 +295,8 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         listImports: wrap(handleListImports),
         undoImport: wrap(handleUndoImport),
         moneyInOut: wrap(handleMoneyInOut),
-        monthTransactions: wrap(handleMonthTransactions)
+        monthTransactions: wrap(handleMonthTransactions),
+        unpairTransfer: wrap(handleUnpairTransfer)
     };
     const all: CreateMswHandlersResult['all'] = (options = {}) => {
         type OverrideValue<R> = R | [
@@ -272,6 +310,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         return [
             invoke(pick.importFile, overrides.importFile),
             invoke(pick.undoImport, overrides.undoImport),
+            invoke(pick.unpairTransfer, overrides.unpairTransfer),
             invoke(pick.monthTransactions, overrides.monthTransactions),
             invoke(pick.listAccounts, overrides.listAccounts),
             invoke(pick.createAccount, overrides.createAccount),

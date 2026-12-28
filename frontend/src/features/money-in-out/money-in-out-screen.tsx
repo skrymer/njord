@@ -53,7 +53,8 @@ import { ImportDialog } from "@/features/imports"
 import { MonthsChart } from "./months-chart"
 import { monthName } from "./months"
 import { SignedAmount } from "./signed-amount"
-import { TransactionRow } from "./transaction-row"
+import { type OpenedTransfer, TransactionRow } from "./transaction-row"
+import { TransferSheet } from "./transfer-sheet"
 
 /** The screen's shape while its months load: the chart, the cards and the table's rows. */
 function MonthsLoading() {
@@ -188,6 +189,8 @@ function MonthTransactions({
   const standIn = useStandInRows(month, data, isPending)
   const isLoading = isPending && !standIn
   const transactions = data ?? standIn ?? []
+  // Held here, not in its row, which is no Transfer any more once it is unpaired.
+  const [opened, setOpened] = useState<OpenedTransfer>()
   return (
     <>
       {/* Above the rows, which stay: they are what the cards' figures add up. */}
@@ -246,11 +249,24 @@ function MonthTransactions({
               </TableRow>
             )}
             {transactions.map((transaction) => (
-              <TransactionRow key={transaction.id} transaction={transaction} />
+              <TransactionRow
+                key={transaction.id}
+                transaction={transaction}
+                onOpen={setOpened}
+              />
             ))}
           </TableBody>
         </Table>
       </Card>
+      {opened && (
+        <TransferSheet
+          transaction={opened.transaction}
+          onClosed={(outcome) => {
+            opened.returnFocus(outcome)
+            setOpened(undefined)
+          }}
+        />
+      )}
     </>
   )
 }

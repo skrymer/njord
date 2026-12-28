@@ -1,47 +1,40 @@
 import { expect, test } from "@playwright/test"
 import { format, setDate, subMonths } from "date-fns"
 
-import type { Account, NewAccount } from "../../src/api/generated"
+import type { Account } from "../../src/api/generated"
+import {
+  commBankFile,
+  createAccount,
+  importFile,
+  runKey,
+  showMonth,
+} from "../support/smoke"
 
 test("importing a transfer's second side takes it out of the month's figures, and undoing that Import puts it back", async ({
   page,
   request,
 }, testInfo) => {
   // Given two Accounts, and 432.10 out of the first last month, a month no other smoke has rows in
-  const run = `${process.env.SMOKE_RUN}-${testInfo.testId}-${testInfo.retry}`
+  const run = runKey(testInfo)
   const day = setDate(subMonths(new Date(), 1), 15)
   const month = format(day, "MMMM yyyy")
-  const fileOf = (name: string, amount: string) => ({
-    name: `${name}-${run}.csv`,
-    mimeType: "text/csv",
-    buffer: Buffer.from(
-      [
-        '"Transaction Date","Description","Amount","Balance"',
-        `"${format(day, "dd/MM/yyyy")}","${name} side ${run}","${amount}","1000.00"`,
-      ].join("\n")
-    ),
-  })
-  const accountNamed = async (name: string) => {
-    const account: NewAccount = { name, institution: "COMMBANK" }
-    const created = await request.post("/api/accounts", { data: account })
-    await expect(created).toBeOK()
-    return (await created.json()) as Account
-  }
-  const everyday = await accountNamed(`Everyday ${run}`)
-  const saver = await accountNamed(`Saver ${run}`)
+  const fileOf = (name: string, amount: string) =>
+    commBankFile(day, `${name} side ${run}`, amount)
+  const created = [
+    await createAccount(request, `Everyday ${run}`),
+    await createAccount(request, `Saver ${run}`),
+  ]
+  for (const answer of created) await expect(answer).toBeOK()
+  const [everyday, saver] = (await Promise.all(
+    created.map((answer) => answer.json())
+  )) as Account[]
   await expect(
-    await request.post(`/api/accounts/${everyday.id}/imports`, {
-      multipart: { file: fileOf("Everyday", "-432.10") },
-    })
+    await importFile(request, everyday, fileOf("Everyday", "-432.10"))
   ).toBeOK()
 
   // and its month on screen, where it counts as Money out until its partner is imported
   await page.goto("/")
-  const showMonth = async () => {
-    await page.getByRole("combobox", { name: "Month" }).click()
-    await page.getByRole("option", { name: month }).click()
-  }
-  await showMonth()
+  await showMonth(page, month)
   const moneyOut = page
     .getByRole("region", { name: month })
     .getByRole("group", { name: "Money out" })
@@ -69,7 +62,7 @@ test("importing a transfer's second side takes it out of the month's figures, an
 
   // And once the user undoes that Import, it counts as Money out again
   await page.getByRole("link", { name: "Imports" }).click()
-  await page.getByRole("button", { name: `Saver-${run}.csv` }).click()
+  await page.getByRole("button", { name: `Saver side ${run}.csv` }).click()
   await page.getByRole("button", { name: "Undo" }).click()
   await page
     .getByRole("dialog", { name: /Undo/ })
@@ -78,7 +71,7 @@ test("importing a transfer's second side takes it out of the month's figures, an
   await expect(page.getByText("Undone").first()).toBeVisible()
   await page.keyboard.press("Escape")
   await page.getByRole("link", { name: "Money in & out" }).click()
-  await showMonth()
+  await showMonth(page, month)
   await expect(row).toContainText("−432.10")
   await expect(row).not.toContainText("Transfer ·")
   await expect(moneyOut).toHaveText(unpaired)

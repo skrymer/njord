@@ -9,6 +9,7 @@ import io.github.skrymer.njord.jooq.tables.Account
 import io.github.skrymer.njord.jooq.tables.ApiKey
 import io.github.skrymer.njord.jooq.tables.Import
 import io.github.skrymer.njord.jooq.tables.ImportedTransaction
+import io.github.skrymer.njord.jooq.tables.RejectedMatch
 import io.github.skrymer.njord.jooq.tables.Transfer
 
 
@@ -32,6 +33,11 @@ val IMPORT: Import = Import.IMPORT
  * The table <code>imported_transaction</code>.
  */
 val IMPORTED_TRANSACTION: ImportedTransaction = ImportedTransaction.IMPORTED_TRANSACTION
+
+/**
+ * The table <code>rejected_match</code>.
+ */
+val REJECTED_MATCH: RejectedMatch = RejectedMatch.REJECTED_MATCH
 
 /**
  * The table <code>transfer</code>.

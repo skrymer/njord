@@ -57,6 +57,10 @@ export type TotalInOutResponse = {
 
 export type TransferResponse = {
     account: Account;
+    amountCents: number;
+    date: string;
+    description: string;
+    id: number;
 };
 
 export type ListAccountsData = {
@@ -180,3 +184,22 @@ export type MonthTransactionsResponses = {
 };
 
 export type MonthTransactionsResponse = MonthTransactionsResponses[keyof MonthTransactionsResponses];
+
+export type UnpairTransferData = {
+    body?: never;
+    path: {
+        outId: number;
+        intoId: number;
+    };
+    query?: never;
+    url: '/api/transfers/{outId}/{intoId}';
+};
+
+export type UnpairTransferResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type UnpairTransferResponse = UnpairTransferResponses[keyof UnpairTransferResponses];

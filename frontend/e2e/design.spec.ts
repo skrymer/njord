@@ -62,6 +62,22 @@ test("the sample Transfer has the app's own label, naming the other Account, and
   await expect(transfer.getByText("Uncategorised")).toBeVisible()
 })
 
+test("the sample Transfer has no button, as no sheet opens from it here", async ({
+  page,
+}) => {
+  // Given the design page, whose sample transactions include a Transfer
+  await page.goto("/design")
+
+  // When its row shows
+  const transfer = page
+    .getByRole("row", { name: /Transfer to NetBank Saver/ })
+    .first()
+  await expect(transfer).toBeVisible()
+
+  // Then nothing in it takes a press
+  await expect(transfer.getByRole("button")).toHaveCount(0)
+})
+
 test("the example screen keeps one light and one dark frame in dark mode", async ({
   page,
 }) => {

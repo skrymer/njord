@@ -1,24 +1,33 @@
 package io.github.skrymer.njord.accounts.persistence
 
 import io.github.skrymer.njord.accounts.domain.AccountTransaction
+import io.github.skrymer.njord.accounts.domain.TransferSide
 import io.github.skrymer.njord.jooq.tables.references.ACCOUNT
 import io.github.skrymer.njord.jooq.tables.references.IMPORTED_TRANSACTION
 import io.github.skrymer.njord.jooq.tables.references.TRANSFER
+import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Record
 import org.jooq.impl.DSL.coalesce
+import org.jooq.impl.DSL.notExists
+import org.jooq.impl.DSL.selectOne
 
 /** The Transfer a transaction is the money out of, and the one it is the money into; it has one at most. */
 private val AS_OUT = TRANSFER.`as`("as_out")
 private val AS_INTO = TRANSFER.`as`("as_into")
 
 /** The Transfer's other side, and its Account; both are null for a transaction in no Transfer. */
-internal val PARTNER = IMPORTED_TRANSACTION.`as`("partner")
+private val PARTNER = IMPORTED_TRANSACTION.`as`("partner")
 private val PARTNER_ACCOUNT = ACCOUNT.`as`("partner_account")
+
+/** Holds for a stored Imported transaction that is neither side of a Transfer. */
+internal val UNPAIRED: Condition =
+    notExists(selectOne().from(TRANSFER).where(TRANSFER.OUT_ID.eq(IMPORTED_TRANSACTION.ID)))
+        .andNotExists(selectOne().from(TRANSFER).where(TRANSFER.INTO_ID.eq(IMPORTED_TRANSACTION.ID)))
 
 /** Every stored Imported transaction as [toAccountTransaction] reads it, for a query to narrow and order. */
 internal fun DSLContext.selectAccountTransactions() =
-    select(IMPORTED_TRANSACTION.asterisk(), ACCOUNT.asterisk(), PARTNER_ACCOUNT.asterisk())
+    select(IMPORTED_TRANSACTION.asterisk(), ACCOUNT.asterisk(), PARTNER.asterisk(), PARTNER_ACCOUNT.asterisk())
         .from(IMPORTED_TRANSACTION)
         .join(ACCOUNT).on(ACCOUNT.ID.eq(IMPORTED_TRANSACTION.ACCOUNT_ID))
         .leftJoin(AS_OUT).on(AS_OUT.OUT_ID.eq(IMPORTED_TRANSACTION.ID))
@@ -29,10 +38,13 @@ internal fun DSLContext.selectAccountTransactions() =
 /** A row of [selectAccountTransactions]. */
 internal fun Record.toAccountTransaction(): AccountTransaction {
     val stored = into(IMPORTED_TRANSACTION)
+    val partner = into(PARTNER)
     return AccountTransaction(
         checkNotNull(stored.id) { "A stored transaction has an id" },
         into(ACCOUNT).toAccount(),
         stored.toImportedTransaction(),
-        transferWith = into(PARTNER_ACCOUNT).takeIf { it.id != null }?.toAccount(),
+        transferWith = partner.id?.let { id ->
+            TransferSide(id, into(PARTNER_ACCOUNT).toAccount(), partner.toImportedTransaction())
+        },
     )
 }

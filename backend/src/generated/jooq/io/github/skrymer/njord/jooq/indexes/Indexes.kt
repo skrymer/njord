@@ -7,6 +7,7 @@ package io.github.skrymer.njord.jooq.indexes
 
 import io.github.skrymer.njord.jooq.tables.Import
 import io.github.skrymer.njord.jooq.tables.ImportedTransaction
+import io.github.skrymer.njord.jooq.tables.RejectedMatch
 
 import org.jooq.Index
 import org.jooq.impl.DSL
@@ -20,3 +21,4 @@ import org.jooq.impl.Internal
 
 val IMPORT_ACCOUNT_ID: Index = Internal.createIndex(DSL.name("import_account_id"), Import.IMPORT, arrayOf(Import.IMPORT.ACCOUNT_ID), false)
 val IMPORTED_TRANSACTION_IMPORT_ID: Index = Internal.createIndex(DSL.name("imported_transaction_import_id"), ImportedTransaction.IMPORTED_TRANSACTION, arrayOf(ImportedTransaction.IMPORTED_TRANSACTION.IMPORT_ID), false)
+val REJECTED_MATCH_INTO_ID: Index = Internal.createIndex(DSL.name("rejected_match_into_id"), RejectedMatch.REJECTED_MATCH, arrayOf(RejectedMatch.REJECTED_MATCH.INTO_ID), false)
