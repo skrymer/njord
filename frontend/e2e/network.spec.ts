@@ -41,7 +41,7 @@ test("a test can end while its page still loads files", async ({
   ).toBeVisible()
 })
 
-test("an API request that no handler answers fails its test, named", async ({
+test("closing the network names the API request that no handler answered", async ({
   browser,
   baseURL,
 }) => {
@@ -58,3 +58,20 @@ test("an API request that no handler answers fails its test, named", async ({
   await expect(close()).rejects.toThrow("POST /api/budgets")
   await context.close()
 })
+
+test.fail(
+  "an API request that no handler answers fails its test",
+  async ({ page }) => {
+    // Given a page on the network every mocked spec shares
+    await page.goto("/design")
+
+    // When it sends a request that no handler answers
+    const status = await page.evaluate(async () => {
+      const response = await fetch("/api/budgets", { method: "POST" })
+      return response.status
+    })
+
+    // Then it is refused, and the test fails as it ends, which test.fail expects
+    expect(status).toBe(501)
+  }
+)
