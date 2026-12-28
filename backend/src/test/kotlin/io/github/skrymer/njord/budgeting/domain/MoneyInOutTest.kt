@@ -1,8 +1,7 @@
 package io.github.skrymer.njord.budgeting.domain
 
-import io.github.skrymer.njord.accounts.account
-import io.github.skrymer.njord.accounts.accountTransaction
 import io.github.skrymer.njord.accounts.domain.Cents
+import io.github.skrymer.njord.accounts.domain.DatedAmount
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.YearMonth
@@ -28,10 +27,10 @@ class MoneyInOutTest {
         // Given a salary, a refund and two purchases in December
         val december = YearMonth.of(2026, 12)
         val transactions = listOf(
-            transaction(LocalDate.of(2026, 12, 1), "Salary", 500_000),
-            transaction(LocalDate.of(2026, 12, 3), "Groceries", -12_345),
-            transaction(LocalDate.of(2026, 12, 5), "Refund", 2_000),
-            transaction(LocalDate.of(2026, 12, 9), "Rent", -45_000),
+            counted(LocalDate.of(2026, 12, 1), 500_000),
+            counted(LocalDate.of(2026, 12, 3), -12_345),
+            counted(LocalDate.of(2026, 12, 5), 2_000),
+            counted(LocalDate.of(2026, 12, 9), -45_000),
         )
 
         // When December's Money in and Money out are taken
@@ -46,8 +45,8 @@ class MoneyInOutTest {
         // Given a purchase on the last day of November and one on the first of December
         val (october, november, december) = (10..12).map { YearMonth.of(2026, it) }
         val transactions = listOf(
-            transaction(LocalDate.of(2026, 11, 30), "Fuel", -8_000),
-            transaction(LocalDate.of(2026, 12, 1), "Coffee", -550),
+            counted(LocalDate.of(2026, 11, 30), -8_000),
+            counted(LocalDate.of(2026, 12, 1), -550),
         )
 
         // When October to December are summed
@@ -66,14 +65,12 @@ class MoneyInOutTest {
 
     @Test
     fun `a paired Transfer's sides are in neither total, each in its own month, and an unpaired one's side is`() {
-        // Given 500.00 moved from Everyday to Saver over the turn of the month, and 80.00 out with no partner yet
+        // Given 500.00 moved between Accounts over the turn of the month, and 80.00 out with no partner yet
         val (november, december) = (11..12).map { YearMonth.of(2026, it) }
-        val everyday = account("Everyday")
-        val saver = account("Saver")
         val transactions = listOf(
-            accountTransaction(everyday, LocalDate.of(2026, 11, 30), -50_000, transferWith = saver),
-            accountTransaction(saver, LocalDate.of(2026, 12, 1), 50_000, transferWith = everyday),
-            accountTransaction(everyday, LocalDate.of(2026, 12, 2), -8_000),
+            DatedAmount(LocalDate.of(2026, 11, 30), Cents(-50_000), isPaired = true),
+            DatedAmount(LocalDate.of(2026, 12, 1), Cents(50_000), isPaired = true),
+            counted(LocalDate.of(2026, 12, 2), -8_000),
         )
 
         // When both months are summed
@@ -143,6 +140,5 @@ class MoneyInOutTest {
         assertFailsWith<IllegalArgumentException> { MonthInOut(december, moneyIn = Cents(0), moneyOut = Cents(1)) }
     }
 
-    private fun transaction(date: LocalDate, description: String, cents: Long) =
-        accountTransaction(account(), date, cents, description)
+    private fun counted(date: LocalDate, cents: Long) = DatedAmount(date, Cents(cents), isPaired = false)
 }

@@ -9,9 +9,7 @@ data class AccountTransaction(
     val account: Account,
     val transaction: ImportedTransaction,
     val transferWith: TransferSide?,
-) {
-    val isPaired: Boolean get() = transferWith != null
-}
+)
 
 /** The other side of a paired Transfer: a stored Imported transaction on another Account. */
 data class TransferSide(val id: Long, val account: Account, val transaction: ImportedTransaction)

@@ -1,7 +1,7 @@
 package io.github.skrymer.njord.budgeting.domain
 
-import io.github.skrymer.njord.accounts.domain.AccountTransaction
 import io.github.skrymer.njord.accounts.domain.Cents
+import io.github.skrymer.njord.accounts.domain.DatedAmount
 import java.time.YearMonth
 
 /** A month's Money in (zero or more) and Money out (zero or less). */
@@ -33,8 +33,8 @@ data class MoneyInOutSummary(val months: List<MonthInOut>) {
 
 /** Money in and Money out per month across all Accounts; a refund is money in, and a paired Transfer is neither. */
 object MoneyInOut {
-    fun per(months: List<YearMonth>, transactions: List<AccountTransaction>): List<MonthInOut> {
-        val counted = transactions.filterNot { it.isPaired }.map { it.transaction }
+    fun per(months: List<YearMonth>, dated: List<DatedAmount>): List<MonthInOut> {
+        val counted = dated.filterNot { it.isPaired }
         val byMonth = counted.groupBy({ YearMonth.from(it.date) }, { it.amount.value })
         return months.map { month ->
             val amounts = byMonth[month].orEmpty()

@@ -2,6 +2,7 @@ package io.github.skrymer.njord.accounts.persistence
 
 import io.github.skrymer.njord.accounts.domain.AccountTransaction
 import io.github.skrymer.njord.accounts.domain.Cents
+import io.github.skrymer.njord.accounts.domain.DatedAmount
 import io.github.skrymer.njord.accounts.domain.ImportedTransaction
 import io.github.skrymer.njord.accounts.service.ImportedTransactionRepository
 import io.github.skrymer.njord.jooq.tables.records.ImportedTransactionRecord
@@ -25,6 +26,17 @@ class JooqImportedTransactionRepository(private val dsl: DSLContext) : ImportedT
                 IMPORTED_TRANSACTION.ID,
             )
             .fetch { it.toAccountTransaction() }
+
+    override fun amountsDated(from: LocalDate, through: LocalDate): List<DatedAmount> =
+        dsl.selectDatedAmounts()
+            .where(IMPORTED_TRANSACTION.DATE.between(from, through))
+            .fetch { (date, amount, isPaired) ->
+                DatedAmount(
+                    checkNotNull(date) { "A stored transaction has a date" },
+                    Cents(checkNotNull(amount) { "A stored transaction has an amount" }),
+                    isPaired,
+                )
+            }
 }
 
 /** A stored row's Imported transaction, as the Institution reported it. */
