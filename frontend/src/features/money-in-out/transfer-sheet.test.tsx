@@ -265,6 +265,39 @@ describe("a Transfer's sheet", () => {
     expect(row).toHaveFocus()
   })
 
+  it("moves the focus to the row when its Transfer turns out unpaired, the answer to the unpair lost", async () => {
+    // Given an unpair that worked though its answer never came, and a backend that holds the month's next read
+    server.use(...moneyThatUnpairs())
+    const { user, sheet } = await openSheet()
+    const row = screen.getByRole<HTMLTableRowElement>("row", {
+      name: /Transfer to xx4021 NetBank/,
+      hidden: true,
+    })
+    let letGo = () => {}
+    const held = new Promise<void>((resolve) => (letGo = resolve))
+    server.use(
+      handleUnpairTransfer(() => backendUnavailable(), { once: true }),
+      handleMonthTransactions(async () => {
+        await held
+        return undefined // on to the backend above
+      })
+    )
+    await user.click(within(sheet).getByRole("button", { name: "Unpair" }))
+    await within(sheet).findByRole("alert")
+    await unpairTransfer({ path: { outId: 22, intoId: 21 } })
+
+    // When the user closes the sheet, with the focus back on the description, and the month then comes
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(within(row).getByRole("button")).toHaveFocus())
+    letGo()
+    await waitFor(() =>
+      expect(cellIn(row, "Amount (AUD)")).toHaveTextContent("−1,500.00")
+    )
+
+    // Then the focus is on its row
+    expect(row).toHaveFocus()
+  })
+
   it("closes on the last figures, under the load error, when they can't be read again", async () => {
     // Given a Transfer's sheet, and a backend that can't read the figures again
     server.use(...moneyThatUnpairs())

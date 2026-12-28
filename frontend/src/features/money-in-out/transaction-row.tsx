@@ -24,6 +24,11 @@ function TransferLabel({ accountName }: { accountName: string }) {
   )
 }
 
+/** Gives [button]'s focus to its row when it goes, as it does once its Transfer is unpaired. */
+const leaveFocusToRow = (button: HTMLButtonElement) => () => {
+  if (button === document.activeElement) button.closest("tr")?.focus()
+}
+
 /**
  * A transaction's description. When [transferWith] names a Transfer's other Account it has a
  * Transfer's label, and is a button whose click, by keyboard too, the row it is in handles.
@@ -40,6 +45,7 @@ export function TransactionDescription({
     <div className="flex flex-wrap items-center gap-x-2">
       {transferWith ? (
         <button
+          ref={leaveFocusToRow}
           type="button"
           aria-haspopup="dialog"
           // A button's text can't be selected, to copy it, unless it says so.
