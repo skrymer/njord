@@ -6,6 +6,7 @@ import {
   listImportsQueryKey,
   undoImportMutation,
 } from "@/api/generated/@tanstack/react-query.gen"
+import { MutationError } from "@/components/mutation-error"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -17,10 +18,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-
-import { MutationError } from "./mutation-error"
-import { useDialogMutation } from "./use-dialog-mutation"
-import { useRereadAll } from "./use-reread-all"
+import { useDialogMutation } from "@/hooks/use-dialog-mutation"
+import { useRereadAll } from "@/hooks/use-reread-all"
 
 /** What undoing an Import that added [added] transactions does, as the user reads it. */
 function consequence(added: number) {

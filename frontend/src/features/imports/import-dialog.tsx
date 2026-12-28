@@ -25,6 +25,7 @@ import {
   listAccountsQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen"
 import { LoadError } from "@/components/load-error"
+import { MutationError } from "@/components/mutation-error"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -45,10 +46,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-
-import { MutationError } from "./mutation-error"
-import { type StampedMutation, useDialogMutation } from "./use-dialog-mutation"
-import { useRereadAll } from "./use-reread-all"
+import {
+  type StampedMutation,
+  useDialogMutation,
+} from "@/hooks/use-dialog-mutation"
+import { useRereadAll } from "@/hooks/use-reread-all"
 
 /** The one Institution an Account can be at, which the New account form shows and creates the Account at. */
 const INSTITUTION: Account["institution"] = "COMMBANK"

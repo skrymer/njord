@@ -6,7 +6,7 @@ import { LoadError } from "@/components/load-error"
  * Whether the same request is refused however often it is sent: it is too large (413), or what is
  * stored rules it out (409).
  */
-function refusedAgain(error: unknown): boolean {
+export function refusedAgain(error: unknown): boolean {
   return (
     typeof error === "object" &&
     error !== null &&
