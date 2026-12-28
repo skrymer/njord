@@ -9,10 +9,14 @@ import {
   handleMonthTransactions,
 } from "@/api/generated/msw.gen"
 
-import { moneyThatGrowsOnImport } from "../../../test/mocks/handlers/money-in-out"
+import {
+  moneyThatGrowsOnImport,
+  pairedTransfer,
+} from "../../../test/mocks/handlers/money-in-out"
 import { server } from "../../../test/mocks/node"
 import { backendUnavailable, problem } from "../../../test/mocks/responses"
 import { renderWithProviders } from "../../../test/render"
+import { cellIn } from "../../../test/table"
 import { MoneyInOutScreen } from "./money-in-out-screen"
 
 /** A backend that never answers for the transactions of [months], as `yyyy-MM`. */
@@ -201,6 +205,28 @@ describe("the Money in & out screen", () => {
       ["3 Dec", "Groceries", "Everyday", "−123.45"],
       ["1 Dec", "Salary Acme Pty", "Everyday", "+5,000.00"],
     ])
+  })
+
+  it("marks each side of a paired Transfer with the other Account, its amount with no sign", async () => {
+    // Given December has a Transfer from Everyday to Saver and nothing else
+    server.use(handleMonthTransactions({ body: pairedTransfer() }))
+
+    // When the screen opens on it
+    renderWithProviders(<MoneyInOutScreen />)
+
+    // Then each side names the other's Account, keeps its own in its column, and is neither in nor out
+    const out = await screen.findByRole("row", {
+      name: /Transfer to xx4021 NetBank/,
+    })
+    const into = screen.getByRole("row", { name: /Transfer from xx1187/ })
+    expect(cellIn(out, "Description")).toHaveTextContent(/Transfer · Saver$/)
+    expect(cellIn(out, "Account")).toHaveTextContent(/^Everyday$/)
+    expect(cellIn(out, "Amount (AUD)")).toHaveTextContent(/^1,500\.00$/)
+    expect(cellIn(into, "Description")).toHaveTextContent(
+      /Transfer · Everyday$/
+    )
+    expect(cellIn(into, "Account")).toHaveTextContent(/^Saver$/)
+    expect(cellIn(into, "Amount (AUD)")).toHaveTextContent(/^1,500\.00$/)
   })
 
   it("says the months are loading until they come, rather than showing a blank screen", async () => {

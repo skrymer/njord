@@ -1,6 +1,7 @@
 package io.github.skrymer.njord.accounts.service
 
 import io.github.skrymer.njord.accounts.domain.ImportFile
+import io.github.skrymer.njord.accounts.domain.Transfer
 import org.junit.jupiter.api.Test
 import java.time.Clock
 import kotlin.test.assertEquals
@@ -15,7 +16,7 @@ class ImportsTest {
 
         // When Imports is built with them
         val refused = assertFailsWith<IllegalArgumentException> {
-            Imports(NO_ACCOUNTS, NO_IMPORTS, importers, Clock.systemUTC())
+            Imports(NO_ACCOUNTS, NO_IMPORTS, NO_TRANSFERS, importers, Clock.systemUTC())
         }
 
         // Then it refuses, naming CommBank
@@ -32,7 +33,7 @@ class ImportsTest {
 
             override fun all() = error("not used")
 
-            override fun findLocked(id: Long) = error("not used")
+            override fun allLocked() = error("not used")
         }
         val NO_IMPORTS = object : ImportRepository {
             override fun record(
@@ -46,9 +47,14 @@ class ImportsTest {
 
             override fun newestFirst() = error("not used")
 
-            override fun findLocked(id: Long) = error("not used")
+            override fun find(id: Long) = error("not used")
 
             override fun undo(import: io.github.skrymer.njord.accounts.domain.Import) = error("not used")
+        }
+        val NO_TRANSFERS = object : TransferRepository {
+            override fun unpaired() = error("not used")
+
+            override fun pair(transfers: List<Transfer>) = error("not used")
         }
     }
 }

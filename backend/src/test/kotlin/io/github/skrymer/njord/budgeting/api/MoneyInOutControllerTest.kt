@@ -1,10 +1,13 @@
 package io.github.skrymer.njord.budgeting.api
 
 import com.jayway.jsonpath.JsonPath
+import io.github.skrymer.njord.accounts.domain.Transfer
 import io.github.skrymer.njord.accounts.importedTransaction
 import io.github.skrymer.njord.accounts.nextAccountName
+import io.github.skrymer.njord.accounts.nextCents
 import io.github.skrymer.njord.accounts.service.AccountRepository
 import io.github.skrymer.njord.accounts.service.ImportRepository
+import io.github.skrymer.njord.accounts.service.TransferRepository
 import io.github.skrymer.njord.accounts.storeAccount
 import io.github.skrymer.njord.accounts.storeImport
 import io.github.skrymer.njord.jooq.tables.references.IMPORTED_TRANSACTION
@@ -34,6 +37,9 @@ class MoneyInOutControllerTest {
 
     @Autowired
     lateinit var imports: ImportRepository
+
+    @Autowired
+    lateinit var transfers: TransferRepository
 
     @Autowired
     lateinit var dsl: DSLContext
@@ -99,7 +105,7 @@ class MoneyInOutControllerTest {
         // When November's transactions are listed
         val result = mvc.get().uri("/api/money-in-out/transactions?month=2026-11").with(localCaller()).exchange()
 
-        // Then the Account's one November purchase is listed under its stored id, Uncategorised
+        // Then the Account's one November purchase is listed under its stored id, Uncategorised and in no Transfer
         assertThat(result).hasStatus(200)
         val body = result.response.contentAsString
         val own: List<Map<String, Any>> = JsonPath.read(body, "$[?(@.account.id == ${account.id})]")
@@ -110,8 +116,34 @@ class MoneyInOutControllerTest {
         assertThat(JsonPath.parse(own.single()).jsonString()).isEqualTo(
             """{"id":$november,"date":"2026-11-03","description":"Coffee Corner",""" +
                 """"account":{"id":${account.id},"name":"${account.name}","institution":"COMMBANK"},""" +
-                """"amountCents":-450,"category":"Uncategorised"}""",
+                """"amountCents":-450,"category":"Uncategorised","transfer":null}""",
         )
+    }
+
+    @Test
+    fun `a paired Transfer's sides keep their Category, name each other's Account, and are in no total`() {
+        // Given a transfer from one Account to another in October 2025, paired
+        val everyday = accounts.storeAccount()
+        val saver = accounts.storeAccount()
+        val before = summary("2025-10-31").last()
+        val cents = nextCents()
+        imports.storeImport(everyday, importedTransaction(LocalDate.of(2025, 10, 7), -cents))
+        imports.storeImport(saver, importedTransaction(LocalDate.of(2025, 10, 8), cents))
+        transfers.pair(Transfer.unambiguousAmong(transfers.unpaired().filter { it.account in setOf(everyday, saver) }))
+
+        // When October's transactions and the summary are read
+        val result = mvc.get().uri("/api/money-in-out/transactions?month=2025-10").with(localCaller()).exchange()
+        val after = summary("2025-10-31").last()
+
+        // Then each side is Uncategorised, with the other's Account as its Transfer's
+        val month = JsonPath.parse(result.response.contentAsString)
+        for ((own, other) in listOf(everyday to saver, saver to everyday)) {
+            val side = "$[?(@.account.id == ${own.id})]"
+            assertThat(month.read<List<String>>("$side.category")).containsExactly("Uncategorised")
+            assertThat(month.read<List<String>>("$side.transfer.account.name")).containsExactly(other.name)
+        }
+        // and October's totals are what they were
+        assertThat(after).isEqualTo(before)
     }
 
     @Test

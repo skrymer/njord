@@ -10,7 +10,9 @@ import {
   laterImport,
   moneyThatGrowsOnImport,
   moneyThatShrinksOnUndo,
+  pairedTransfer,
   summaryOf,
+  transaction,
 } from "../test/mocks/handlers/money-in-out"
 import { expect, test } from "./support/network"
 
@@ -882,6 +884,79 @@ test("the chart is drawn whole at once, with nothing sliding in", async ({
     () => (window as unknown as { firstDrawn: unknown }).firstDrawn
   )
   expect(first).toEqual({ "line-curve": "whole", "area-area": "whole" })
+})
+
+test("a Transfer's label is whole beside its description, or under one too long for it, in the smallest window", async ({
+  page,
+  network,
+}) => {
+  // Given a window 1024px wide, and enough transactions to scroll: a Transfer, one with a long
+  // description, and one into an Account with a long name
+  const longName = "Joint Offset Savings for the House and the Garden ".repeat(
+    3
+  )
+  const [short] = pairedTransfer()
+  const [long] = pairedTransfer(
+    undefined,
+    "Transfer to xx4021 NetBank Christmas presents and the summer holiday, second part"
+  )
+  const [longAccount] = pairedTransfer({ ...everyday, id: 9, name: longName })
+  network.use(
+    handleMonthTransactions({
+      body: [
+        { ...short, id: 101, description: "Short" },
+        { ...long, id: 102 },
+        { ...longAccount, id: 103, description: "Into a long name" },
+        ...Array.from({ length: 30 }, (_, i) =>
+          transaction(i + 1, "2026-12-01", `Coffee ${i + 1}`, -550)
+        ),
+      ],
+    })
+  )
+  await page.setViewportSize({ width: 1024, height: 768 })
+
+  // When the screen opens
+  await page.goto("/")
+  const table = page.getByRole("table")
+  const row = (name: RegExp) => table.getByRole("row", { name })
+  await expect(row(/Short/)).toBeVisible()
+  const scrolls = () =>
+    page.evaluate(
+      () =>
+        document.documentElement.scrollHeight >
+        document.documentElement.clientHeight
+    )
+  expect(await scrolls()).toBe(true)
+
+  // Then a short description has its label beside it, and a long one has it below
+  const boxes = async (name: RegExp, description: string) => {
+    const own = row(name).getByText(description, { exact: true })
+    const label = row(name).getByText("Transfer ·")
+    return {
+      own: (await own.boundingBox())!,
+      label: (await label.boundingBox())!,
+    }
+  }
+  const beside = await boxes(/Short/, "Short")
+  expect(beside.label.x).toBeGreaterThan(beside.own.x + beside.own.width)
+  expect(beside.label.y).toBeLessThan(beside.own.y + beside.own.height)
+  const under = await boxes(/second part/, long.description)
+  expect(under.label.y).toBeGreaterThanOrEqual(
+    under.own.y + under.own.height - 1
+  )
+
+  // And a long Account name ends inside its cell, whole on hover, with "Transfer" uncut before it
+  const cut = row(/Into a long name/)
+  const name = cut.getByTitle(longName)
+  const cell = (await cut
+    .getByRole("cell", { name: /Into a long name/ })
+    .boundingBox())!
+  const box = (await name.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(cell.x + cell.width + 1)
+  const isCut = (part: Locator) =>
+    part.evaluate((text) => text.scrollWidth > text.clientWidth)
+  expect(await isCut(name)).toBe(true)
+  expect(await isCut(cut.getByText("Transfer ·"))).toBe(false)
 })
 
 test("figures take their direction's colour, a zero is muted, and the cards' figures are the large ones", async ({

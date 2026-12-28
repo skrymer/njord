@@ -41,6 +41,7 @@ export type MonthTransactionResponse = {
     date: string;
     description: string;
     id: number;
+    transfer?: TransferResponse | null;
 };
 
 export type NewAccount = {
@@ -52,6 +53,10 @@ export type TotalInOutResponse = {
     moneyInCents: number;
     moneyOutCents: number;
     netCents: number;
+};
+
+export type TransferResponse = {
+    account: Account;
 };
 
 export type ListAccountsData = {

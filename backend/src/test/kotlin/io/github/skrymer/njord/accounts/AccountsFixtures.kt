@@ -2,6 +2,7 @@ package io.github.skrymer.njord.accounts
 
 import io.github.skrymer.njord.accounts.domain.Account
 import io.github.skrymer.njord.accounts.domain.AccountName
+import io.github.skrymer.njord.accounts.domain.AccountTransaction
 import io.github.skrymer.njord.accounts.domain.Additions
 import io.github.skrymer.njord.accounts.domain.Cents
 import io.github.skrymer.njord.accounts.domain.Import
@@ -29,6 +30,15 @@ private val next = AtomicInteger()
 /** An Account name no other test's Account has, starting with [label]. */
 fun nextAccountName(label: String = "Everyday") = "$label $run-${next.incrementAndGet()}"
 
+/** When the run started, in milliseconds, short enough to leave an amount room for its number within the run. */
+private val runStart = System.currentTimeMillis() % 10_000_000_000
+
+/**
+ * A size in cents no other test's transactions have. Transfers pair across every Account in the database, so a test
+ * of pairing needs amounts no other row can match.
+ */
+fun nextCents(): Long = runStart * 1_000 + next.incrementAndGet()
+
 /** Stores an Import of [transactions] into [account] through the port, as a file read whole. */
 fun ImportRepository.storeImport(account: Account, vararg transactions: ImportedTransaction): Import =
     storeReading(account, Reading.Read(transactions.toList()))
@@ -48,6 +58,13 @@ private fun ImportRepository.storeReading(account: Account, reading: Reading): I
 /** An Imported transaction as an Institution reports it, with a balance no test reads unless it names one. */
 fun importedTransaction(date: LocalDate, cents: Long, description: String = "Coffee Corner", balance: Long = 0) =
     ImportedTransaction(date, description, Cents(cents), Cents(balance))
+
+/** An Account no database holds, for a rule tested without one. */
+fun account(name: String = nextAccountName()) = Account(next.incrementAndGet().toLong(), name, Institution.COMMBANK)
+
+/** An Imported transaction on [account] under an id of its own, for a rule tested without a database. */
+fun accountTransaction(account: Account, date: LocalDate, cents: Long, transferWith: Account? = null) =
+    AccountTransaction(next.incrementAndGet().toLong(), account, importedTransaction(date, cents), transferWith)
 
 /** ADR 0001's volume: how many Imported transactions a year brings. */
 const val ROWS_A_YEAR = 5_000

@@ -8,6 +8,7 @@ import io.github.skrymer.njord.accounts.domain.ImportFile
 import io.github.skrymer.njord.accounts.domain.Institution
 import io.github.skrymer.njord.accounts.domain.NoSuchAccount
 import io.github.skrymer.njord.accounts.domain.NoSuchImport
+import io.github.skrymer.njord.accounts.domain.Transfer
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -28,11 +29,8 @@ interface ImportRepository {
 
     fun newestFirst(): List<Import>
 
-    /**
-     * The Import with this id, or null: it and its Account locked until the transaction ends, so no other Import or
-     * undo changes what the Account holds meanwhile.
-     */
-    fun findLocked(id: Long): Import?
+    /** The Import with this id, or null. */
+    fun find(id: Long): Import?
 
     /**
      * Stores that [import] is undone, and removes the Imported transactions it added; those it skipped are an
@@ -46,6 +44,7 @@ interface ImportRepository {
 class Imports(
     private val accounts: AccountRepository,
     private val imports: ImportRepository,
+    private val transfers: TransferRepository,
     importers: List<Importer>,
     private val clock: Clock,
 ) {
@@ -60,11 +59,12 @@ class Imports(
     @Transactional
     fun import(accountId: Long, file: ImportFile): Import {
         val started = clock.millis()
-        val account = accounts.findLocked(accountId) ?: throw NoSuchAccount(accountId)
+        val account = accounts.allLocked().find { it.id == accountId } ?: throw NoSuchAccount(accountId)
         val importer = importers.getValue(account.institution)
         val reading = importer.read(file.bytes)
         val additions = Additions.of(account.id, reading, held = imports.held(account.id))
         val import = imports.record(account, file, clock.instant(), additions)
+        if (reading.refusal == null) pairTransfers()
         val refusedAt = reading.refusal?.let { " refusedAt=row ${it.row}, ${it.field}" }.orEmpty()
         log.info(
             "Import into account {}: institution={} rows={} added={} status={}{} durationMs={}",
@@ -77,14 +77,19 @@ class Imports(
     /** Undoes the whole Import: its Account no longer holds the Imported transactions it added. */
     @Transactional
     fun undo(id: Long): Import {
-        val undone = (imports.findLocked(id) ?: throw NoSuchImport(id)).undone()
+        accounts.allLocked() // before the Import is read, so an undo of it that ran meanwhile is seen
+        val undone = (imports.find(id) ?: throw NoSuchImport(id)).undone()
         val removed = imports.undo(undone)
+        pairTransfers()
         log.info("Undo of import {}: account={} removed={}", undone.id, undone.account.id, removed)
         return undone
     }
 
     /** Every Import, newest first. */
     fun list(): List<Import> = imports.newestFirst()
+
+    /** Pairs the unambiguous Transfers among every Account's unpaired transactions; those already paired stay so. */
+    private fun pairTransfers() = transfers.pair(Transfer.unambiguousAmong(transfers.unpaired()))
 
     private companion object {
         val log: Logger = LoggerFactory.getLogger(Imports::class.java)
