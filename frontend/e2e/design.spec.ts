@@ -44,6 +44,24 @@ test("a Transfer's Amount is muted, since it is neither in nor out", async ({
   await expect(transfer).toHaveCSS("color", muted)
 })
 
+test("the sample Transfer has the app's own label, naming the other Account, and keeps its Category", async ({
+  page,
+}) => {
+  // Given the design page, whose sample transactions include a Transfer
+  await page.goto("/design")
+
+  // When its row shows
+  const transfer = page
+    .getByRole("row", { name: /Transfer to NetBank Saver/ })
+    .first()
+
+  // Then its description has the label, and its Category is the one it was imported with
+  await expect(transfer.getByRole("cell").nth(1)).toHaveText(
+    "Transfer to NetBank SaverTransfer · NetBank Saver"
+  )
+  await expect(transfer.getByText("Uncategorised")).toBeVisible()
+})
+
 test("the example screen keeps one light and one dark frame in dark mode", async ({
   page,
 }) => {

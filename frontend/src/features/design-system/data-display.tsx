@@ -40,7 +40,7 @@ import {
 } from "@/components/ui/table"
 
 import { Amount, type Direction } from "@/components/amount"
-import { MonthsChart } from "@/features/money-in-out"
+import { MonthsChart, TransactionDescription } from "@/features/money-in-out"
 import {
   type SampleTransaction,
   imports,
@@ -95,17 +95,14 @@ export function TransactionsTable({ rows }: { rows: SampleTransaction[] }) {
             <TableCell className="text-figure text-muted-foreground">
               {row.date}
             </TableCell>
-            <TableCell className="max-w-0 truncate">
-              {row.description}
+            <TableCell className="max-w-0">
+              <TransactionDescription
+                description={row.description}
+                transferWith={row.transferWith}
+              />
             </TableCell>
             <TableCell>
-              {row.category ? (
-                <Badge variant="secondary">{row.category}</Badge>
-              ) : (
-                <span className="text-caption text-muted-foreground">
-                  Transfer
-                </span>
-              )}
+              <Badge variant="secondary">{row.category}</Badge>
             </TableCell>
             <TableCell className="text-right">
               <Amount cents={row.cents} direction={row.direction} />

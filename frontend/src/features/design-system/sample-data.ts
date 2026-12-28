@@ -6,12 +6,10 @@ export type SampleTransaction = {
   id: string
   date: string
   description: string
-  /**
-   * None on the sample transfer, so the table shows its muted "Transfer" label. Whether a
-   * transfer's transactions carry a Category is the CommBank import's to settle.
-   */
-  category: string | null
+  category: string
   account: string
+  /** The Account on the other side of a paired Transfer. */
+  transferWith?: string
   direction: Direction
   /** Whole cents, never negative: the direction carries the sign. */
   cents: number
@@ -40,8 +38,9 @@ export const transactions: SampleTransaction[] = [
     id: "t3",
     date: "11 Dec",
     description: "Transfer to NetBank Saver",
-    category: null,
+    category: "Uncategorised",
     account: "Everyday",
+    transferWith: "NetBank Saver",
     direction: "transfer",
     cents: 150_000,
   },

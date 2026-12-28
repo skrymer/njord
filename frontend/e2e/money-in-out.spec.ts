@@ -887,6 +887,34 @@ test("the chart is drawn whole at once, with nothing sliding in", async ({
   expect(first).toEqual({ "line-curve": "whole", "area-area": "whole" })
 })
 
+test("a Transfer's label is an arrows icon and its words, in the muted ink", async ({
+  page,
+  network,
+}) => {
+  // Given a month with a paired Transfer
+  network.use(handleMonthTransactions({ body: pairedTransfer() }))
+
+  // When the screen opens
+  await page.goto("/")
+  const words = page
+    .getByRole("row", { name: /Transfer to xx4021/ })
+    .getByText("Transfer ·")
+  await expect(words).toBeVisible()
+
+  // Then the icon is just before the words, on their line, and both are muted
+  // eslint-disable-next-line playwright/no-raw-locators -- the icon is decoration, with no role or name
+  const icon = words.locator("xpath=preceding-sibling::*[1]")
+  await expect(icon).toHaveClass(/lucide-arrow-left-right/)
+  const iconBox = (await icon.boundingBox())!
+  const wordsBox = (await words.boundingBox())!
+  expect(iconBox.x + iconBox.width).toBeLessThanOrEqual(wordsBox.x + 1)
+  expect(iconBox.y).toBeLessThan(wordsBox.y + wordsBox.height)
+  expect(iconBox.y + iconBox.height).toBeGreaterThan(wordsBox.y)
+  const muted = await colourOf(page, "--muted-foreground")
+  await expect(words).toHaveCSS("color", muted)
+  await expect(icon).toHaveCSS("stroke", muted)
+})
+
 test("a Transfer's label is whole beside its description, or under one too long for it, in the smallest window", async ({
   page,
   network,

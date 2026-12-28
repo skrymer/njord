@@ -20,6 +20,25 @@ function TransferLabel({ accountName }: { accountName: string }) {
   )
 }
 
+/** A transaction's description, with a Transfer's label when [transferWith] names its other Account. */
+export function TransactionDescription({
+  description,
+  transferWith,
+}: {
+  description: string
+  transferWith?: string
+}) {
+  return (
+    // The label moves under a description it doesn't fit beside.
+    <div className="flex flex-wrap items-center gap-x-2">
+      <span className="max-w-full truncate" title={description}>
+        {description}
+      </span>
+      {transferWith && <TransferLabel accountName={transferWith} />}
+    </div>
+  )
+}
+
 /** One of the month's transactions; a paired Transfer's side is neither in nor out. */
 export function TransactionRow({
   transaction,
@@ -33,13 +52,10 @@ export function TransactionRow({
         {format(parseISO(date), "d MMM")}
       </TableCell>
       <TableCell className="max-w-0">
-        {/* The label moves under a description it doesn't fit beside. */}
-        <div className="flex flex-wrap items-center gap-x-2">
-          <span className="max-w-full truncate" title={description}>
-            {description}
-          </span>
-          {transfer && <TransferLabel accountName={transfer.account.name} />}
-        </div>
+        <TransactionDescription
+          description={description}
+          transferWith={transfer?.account.name}
+        />
       </TableCell>
       <TableCell className="max-w-0 truncate" title={account.name}>
         {account.name}
