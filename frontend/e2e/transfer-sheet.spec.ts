@@ -93,6 +93,39 @@ test("a double-click on a Transfer's row opens its sheet and leaves it open and 
   }
 })
 
+test("text selected in a Transfer's row, to copy it, doesn't open its sheet", async ({
+  page,
+  network,
+}) => {
+  // Given a month with a paired Transfer
+  network.use(...moneyThatUnpairs())
+  await page.goto("/")
+  const row = page.getByRole("row", { name: /Transfer to xx4021/ })
+  await row.scrollIntoViewIfNeeded()
+
+  for (const text of ["Transfer to xx4021 NetBank", "1,500.00"]) {
+    // When the user drags over its description, or its amount
+    const box = (await row.getByText(text).boundingBox())!
+    await page.mouse.move(box.x + 1, centreOf(box).y)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width - 1, centreOf(box).y, { steps: 5 })
+    await page.mouse.up()
+
+    // Then no sheet is over it, and the text is selected
+    await expect(page.getByRole("dialog")).toBeHidden()
+    expect(await page.evaluate(() => String(getSelection())), text).not.toBe("")
+  }
+
+  // And Enter on its description still opens the sheet, and so does a plain click
+  await row.getByRole("button").focus()
+  await page.keyboard.press("Enter")
+  await expect(sheetOf(page)).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(sheetOf(page)).toBeHidden()
+  await row.click()
+  await expect(sheetOf(page)).toBeVisible()
+})
+
 test("an unpaired Transfer can't be unpaired again while its sheet slides away", async ({
   page,
   network,

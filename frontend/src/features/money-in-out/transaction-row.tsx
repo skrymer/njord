@@ -42,7 +42,8 @@ export function TransactionDescription({
         <button
           type="button"
           aria-haspopup="dialog"
-          className="max-w-full cursor-pointer truncate text-left group-hover/transfer:underline"
+          // A button's text can't be selected, to copy it, unless it says so.
+          className="max-w-full cursor-pointer truncate text-left select-text group-hover/transfer:underline"
           title={description}
         >
           {description}
@@ -54,6 +55,14 @@ export function TransactionDescription({
       )}
       {transferWith && <TransferLabel accountName={transferWith} />}
     </div>
+  )
+}
+
+/** Whether some of [row]'s text is selected, as after a drag to copy it, which ends in a click too. */
+function holdsSelection(row: HTMLTableRowElement) {
+  const selection = window.getSelection()
+  return (
+    !!selection && !selection.isCollapsed && selection.containsNode(row, true)
   )
 }
 
@@ -91,7 +100,11 @@ export function TransactionRow({
       className={transfer ? "group/transfer cursor-pointer" : undefined}
       onClick={
         transfer
-          ? ({ currentTarget }) => open(currentTarget, transfer)
+          ? ({ currentTarget, detail: presses }) => {
+              // By keyboard there is no press, so what is selected doesn't matter.
+              if (presses > 0 && holdsSelection(currentTarget)) return
+              open(currentTarget, transfer)
+            }
           : undefined
       }
     >
