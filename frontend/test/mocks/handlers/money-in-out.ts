@@ -10,6 +10,7 @@ import type {
 import {
   handleMoneyInOut,
   handleMonthTransactions,
+  handleUnpairTransfer,
 } from "@/api/generated/msw.gen"
 
 import { problem } from "../responses"
@@ -45,15 +46,33 @@ export function transaction(
 export function pairedTransfer(
   into: MonthTransactionResponse["account"] = saver
 ): MonthTransactionResponse[] {
+  return pairOf(
+    transaction(22, "2026-12-08", "Transfer to xx4021 NetBank", -150_000),
+    transaction(21, "2026-12-08", "Transfer from xx1187", 150_000, into)
+  )
+}
+
+/** [out] and [into] paired into a Transfer, each carrying the other as the backend sends it. */
+export function pairOf(
+  out: MonthTransactionResponse,
+  into: MonthTransactionResponse
+): MonthTransactionResponse[] {
+  const side = ({
+    id,
+    date,
+    description,
+    account,
+    amountCents,
+  }: MonthTransactionResponse) => ({
+    id,
+    date,
+    description,
+    account,
+    amountCents,
+  })
   return [
-    {
-      ...transaction(22, "2026-12-08", "Transfer to xx4021 NetBank", -150_000),
-      transfer: { account: into },
-    },
-    {
-      ...transaction(21, "2026-12-08", "Transfer from xx1187", 150_000, into),
-      transfer: { account: everyday },
-    },
+    { ...out, transfer: side(into) },
+    { ...into, transfer: side(out) },
   ]
 }
 
@@ -194,6 +213,53 @@ export function moneyThatShrinksOnUndo() {
   return [
     ...importsThatUndo(imports),
     ...moneyWithImportWhile(() => imports[0].status !== "UNDONE"),
+  ]
+}
+
+/** The backend's refusal of an unpair whose two transactions aren't paired with each other. */
+export const notPairedReason =
+  "These two transactions are no longer paired as a Transfer"
+
+/**
+ * A backend whose December also has [pairedTransfer], until it is unpaired: [after] is then in its
+ * place, by default the same two in no Transfer. Any other unpair, a second one included, is refused
+ * (409), as the backend refuses it.
+ */
+export function moneyThatUnpairs(
+  after: MonthTransactionResponse[] = pairedTransfer().map((side) => ({
+    ...side,
+    transfer: null,
+  }))
+) {
+  let sides = pairedTransfer()
+  const [out, into] = sides
+  const december = totalsByMonth["2026-12"]
+  const counted = (sign: 1 | -1) =>
+    sides
+      .filter((side) => !side.transfer && side.amountCents * sign > 0)
+      .reduce((sum, side) => sum + side.amountCents, 0)
+  return [
+    ...moneyInOutOf(
+      () => ({
+        ...totalsByMonth,
+        "2026-12": {
+          moneyInCents: december.moneyInCents + counted(1),
+          moneyOutCents: december.moneyOutCents + counted(-1),
+          netCents: december.netCents + counted(1) + counted(-1),
+        },
+      }),
+      () => ({
+        ...transactionsByMonth,
+        "2026-12": [...sides, ...transactionsByMonth["2026-12"]],
+      })
+    ),
+    handleUnpairTransfer(({ params }) => {
+      const isPair =
+        params.outId === String(out.id) && params.intoId === String(into.id)
+      if (!isPair || sides === after) return problem(409, notPairedReason)
+      sides = after
+      return new HttpResponse(null, { status: 204 })
+    }),
   ]
 }
 

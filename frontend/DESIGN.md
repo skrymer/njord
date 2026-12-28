@@ -119,6 +119,15 @@ everywhere a number can sit above another.
   a `destructive` Undo, both disabled while it runs, when the dialog can't be closed and has no X,
   so a failure always shows. An undone **Import** has an outline Undone badge and no info mark in its
   row; a flagged one's reason stays in its sheet, in `muted-foreground`. Ruled on #14, 2026-12-27.
+- **Transfer's sheet:** a click anywhere on a **Transfer**'s row opens a sheet titled "Transfer"; its
+  description is the row's button, underlined while the row is hovered. Other rows open nothing. It
+  lists both sides, money out first, each with its description, Account, date and signed amount;
+  long text wraps and is never cut. At its foot a caption says what unpairing does, above an
+  outline Unpair, which asks no second question, unlike Undo, since the sheet already shows both
+  sides. The sheet can't be closed while the unpair runs, and closes once it worked. A Transfer
+  already unpaired elsewhere says so in the error banner, and the foot goes. Chosen by UI
+  prototype, 2026-12-28: a popover showed only the other side and cramped the error, and a button
+  in the row was easy to press by mistake.
 - **Refused outcome:** a file the backend refused is an outcome, not a failed request, so it is
   no error banner: it replaces the dialog's form, as Imported does, with the reason and that
   nothing was added, and offers "Choose another file" (back to the form, Account kept, file

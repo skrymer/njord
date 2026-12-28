@@ -1,0 +1,133 @@
+import type { Page } from "@playwright/test"
+
+import { handleMonthTransactions } from "@/api/generated/msw.gen"
+
+import { everyday } from "../test/mocks/handlers/accounts"
+import {
+  moneyThatUnpairs,
+  pairedTransfer,
+  pairOf,
+  transaction,
+} from "../test/mocks/handlers/money-in-out"
+import { expectToScroll, isCutShort } from "./support/layout"
+import { expect, test } from "./support/network"
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-20T09:30:00Z"))
+})
+
+function sheetOf(page: Page) {
+  return page.getByRole("dialog", { name: "Transfer" })
+}
+
+test("a click anywhere on a Transfer's row opens its sheet, and one on another row opens nothing", async ({
+  page,
+  network,
+}) => {
+  // Given a month with a paired Transfer
+  network.use(...moneyThatUnpairs())
+  await page.goto("/")
+  const row = page.getByRole("row", { name: /Transfer to xx4021/ })
+  await expect(row).toBeVisible()
+  const { width, height } = (await row.boundingBox())!
+
+  // When the user clicks its corners and its middle in turn
+  for (const position of [
+    { x: 3, y: 3 },
+    { x: width / 2, y: height / 2 },
+    { x: width - 3, y: height - 3 },
+  ]) {
+    await row.click({ position })
+
+    // Then each opens the sheet
+    await expect(sheetOf(page)).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(sheetOf(page)).toBeHidden()
+  }
+
+  // And a click on a row that is no Transfer opens none
+  await page.getByRole("row", { name: /Groceries/ }).click()
+  await expect(page.getByRole("dialog")).toBeHidden()
+})
+
+test("a Transfer is unpaired by keyboard alone, from its row and back to it", async ({
+  page,
+  network,
+}) => {
+  // Given a month with a paired Transfer, its description focused
+  network.use(...moneyThatUnpairs())
+  await page.goto("/")
+  const row = page.getByRole("row", { name: /Transfer to xx4021/ })
+  await row.getByRole("button").focus()
+
+  // When the user opens it, and tabs to Unpair
+  await page.keyboard.press("Enter")
+  const unpair = sheetOf(page).getByRole("button", { name: "Unpair" })
+  await expect(unpair).toBeVisible()
+  await expect(async () => {
+    await page.keyboard.press("Tab")
+    await expect(unpair).toBeFocused({ timeout: 100 })
+  }).toPass()
+  await page.keyboard.press("Enter")
+
+  // Then the sheet closes on the row, which is money out again and has the focus
+  await expect(sheetOf(page)).toBeHidden()
+  await expect(row).toContainText("−1,500.00")
+  await expect(row).toBeFocused()
+
+  // And the month's card and the chart's total count it
+  const moneyOut = (region: string) =>
+    page
+      .getByRole("region", { name: region })
+      .getByRole("group", { name: "Money out" })
+  await expect(moneyOut("December 2026")).toContainText("−2,073.45")
+  await expect(moneyOut("Last 12 months")).toContainText("−2,153.45")
+})
+
+test("a long description and Account name wrap in the sheet, uncut, in the smallest window", async ({
+  page,
+  network,
+}) => {
+  // Given a window 1024px wide, enough transactions to scroll, and a Transfer whose description and
+  // Accounts have long names, one with nowhere to break
+  const longName = "Joint Offset Savings for the House and the Garden ".repeat(
+    3
+  )
+  const longDescription = `Transfer to xx4021 ${"NetBankReference".repeat(8)}`
+  const [out, into] = pairedTransfer({ ...everyday, id: 9, name: longName })
+  network.use(
+    handleMonthTransactions({
+      body: [
+        ...pairOf({ ...out, description: longDescription }, into),
+        ...Array.from({ length: 30 }, (_, i) =>
+          transaction(i + 101, "2026-12-01", `Coffee ${i + 1}`, -550)
+        ),
+      ],
+    })
+  )
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await page.goto("/")
+  await expectToScroll(page)
+
+  // When the user opens it
+  await page.getByRole("row", { name: /NetBankReference/ }).click()
+
+  // Then both texts are whole and inside the sheet, clear of their amounts
+  const [first, second] = [0, 1].map((i) =>
+    sheetOf(page).getByRole("listitem").nth(i)
+  )
+  await expect(first).toBeInViewport({ ratio: 1 })
+  for (const [side, text, amount] of [
+    [first, first.getByText(longDescription), "−1,500.00"],
+    [second, second.getByText(longName.trim()), "+1,500.00"],
+  ] as const) {
+    expect(await isCutShort(side)).toBe(false)
+    const box = (await text.boundingBox())!
+    const figure = (await side.getByText(amount).boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(figure.x + 1)
+    expect(box.height).toBeGreaterThan(figure.height * 1.5)
+  }
+  await expect(
+    sheetOf(page).getByRole("button", { name: "Unpair" })
+  ).toBeInViewport({ ratio: 1 })
+})
