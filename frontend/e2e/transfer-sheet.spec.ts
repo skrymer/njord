@@ -148,6 +148,26 @@ test("a Transfer is unpaired by keyboard alone, from its row and back to it", as
   await expect(moneyOut("Last 12 months")).toContainText("−2,153.45")
 })
 
+test("a sheet taller than the window scrolls to its Unpair", async ({
+  page,
+  network,
+}) => {
+  // Given a Transfer whose sheet doesn't fit in a low window
+  network.use(...moneyThatUnpairs())
+  await page.setViewportSize({ width: 1024, height: 320 })
+  await page.goto("/")
+  await page.getByRole("row", { name: /Transfer to xx4021/ }).click()
+  const unpair = sheetOf(page).getByRole("button", { name: "Unpair" })
+  await sheetOf(page).hover({ position: { x: 100, y: 100 } }) // Waits for it to have slid in.
+  await expect(unpair).not.toBeInViewport({ ratio: 1 })
+
+  // When the user turns the wheel over it
+  await page.mouse.wheel(0, 1_000)
+
+  // Then Unpair comes into view
+  await expect(unpair).toBeInViewport({ ratio: 1 })
+})
+
 test("a long description and Account name wrap in the sheet, uncut, in the smallest window", async ({
   page,
   network,

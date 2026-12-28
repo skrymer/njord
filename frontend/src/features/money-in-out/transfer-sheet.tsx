@@ -80,7 +80,7 @@ export function TransferSheet({
     >
       <SheetContent
         showCloseButton={!unpair.isPending}
-        className="data-[side=right]:sm:max-w-md"
+        className="overflow-y-auto data-[side=right]:sm:max-w-md"
         onOpenAutoFocus={(event) => {
           // On the sheet, not on Unpair, or a held or doubled Enter on the row unpairs unread.
           event.preventDefault()
