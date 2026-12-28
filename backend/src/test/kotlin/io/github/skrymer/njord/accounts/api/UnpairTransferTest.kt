@@ -52,9 +52,7 @@ class UnpairTransferTest {
         // Given a transfer from Everyday paired with Saver's side
         val everyday = accounts.storeAccount()
         val saver = accounts.storeAccount()
-        val cents = nextCents()
-        importInto(everyday, importedTransaction(DAY, -cents))
-        importInto(saver, importedTransaction(DAY, cents))
+        storeTransfer(everyday, saver, nextCents())
         assertThat(partnersOf(everyday)).containsExactly(saver.id)
 
         // When the user unpairs it
@@ -72,8 +70,7 @@ class UnpairTransferTest {
         val everyday = accounts.storeAccount()
         val saver = accounts.storeAccount()
         val into = importedTransaction(DAY, nextCents())
-        importInto(everyday, importedTransaction(DAY, -into.amount.value))
-        importInto(saver, into)
+        storeTransfer(everyday, saver, into.amount.value)
         unpair(everyday, saver)
 
         // When Saver's file is imported again with a newer row, and that Import is undone
@@ -93,9 +90,8 @@ class UnpairTransferTest {
         val saver = accounts.storeAccount()
         val rabo = accounts.storeAccount()
         val cents = nextCents()
-        importInto(everyday, importedTransaction(DAY, -cents))
-        importInto(saver, importedTransaction(DAY.plusDays(1), cents))
-        importInto(rabo, importedTransaction(DAY.plusDays(2), cents))
+        storeTransfer(everyday, saver, cents, arrives = DAY.plusDays(1))
+        imports.storeImport(rabo, importedTransaction(DAY.plusDays(2), cents))
         assertThat(partnersOf(everyday)).containsExactly(saver.id)
 
         // When the user unpairs it
@@ -114,8 +110,7 @@ class UnpairTransferTest {
         val saver = accounts.storeAccount()
         val rabo = accounts.storeAccount()
         val cents = nextCents()
-        importInto(everyday, importedTransaction(DAY, -cents))
-        importInto(saver, importedTransaction(DAY, cents))
+        storeTransfer(everyday, saver, cents)
         unpair(everyday, saver)
         importInto(rabo, importedTransaction(DAY, cents))
 
@@ -136,8 +131,7 @@ class UnpairTransferTest {
         val saver = accounts.storeAccount()
         val rabo = accounts.storeAccount()
         val cents = nextCents()
-        importInto(everyday, importedTransaction(DAY, -cents))
-        importInto(saver, importedTransaction(DAY, cents))
+        storeTransfer(everyday, saver, cents)
         val out = transactionOf(everyday)
         val into = transactionOf(saver)
         dsl.whileUncommitted(transactions, { importInto(rabo, importedTransaction(DAY, cents)) }) {
@@ -156,9 +150,7 @@ class UnpairTransferTest {
         val saver = accounts.storeAccount()
         val rabo = accounts.storeAccount()
         val cents = nextCents()
-        imports.storeImport(everyday, importedTransaction(DAY, -cents))
-        imports.storeImport(saver, importedTransaction(DAY, cents))
-        transfers.pairBetween(everyday, saver)
+        storeTransfer(everyday, saver, cents)
         imports.storeImport(rabo, importedTransaction(DAY, cents))
         val match = Match(transactionOf(everyday), transactionOf(saver))
 
@@ -186,8 +178,7 @@ class UnpairTransferTest {
         val everyday = accounts.storeAccount()
         val saver = accounts.storeAccount()
         val into = importedTransaction(DAY.plusDays(1), nextCents())
-        importInto(everyday, importedTransaction(DAY, -into.amount.value))
-        importInto(saver, into)
+        storeTransfer(everyday, saver, into.amount.value, arrives = into.date)
         val rejected = transactionOf(saver)
         unpair(transactionOf(everyday), rejected)
 
@@ -230,8 +221,7 @@ class UnpairTransferTest {
         val everyday = accounts.storeAccount()
         val saver = accounts.storeAccount()
         val cents = nextCents()
-        importInto(everyday, importedTransaction(LocalDate.of(2025, 6, 30), -cents))
-        importInto(saver, importedTransaction(LocalDate.of(2025, 7, 1), cents))
+        storeTransfer(everyday, saver, cents, leaves = LocalDate.of(2025, 6, 30), arrives = LocalDate.of(2025, 7, 1))
         val (june, july) = juneAndJuly()
         val out = mvc.transactionsOf(everyday, "2025-06").single()
         val into = mvc.transactionsOf(saver, "2025-07").single()
@@ -253,6 +243,19 @@ class UnpairTransferTest {
         val result = mvc.get().uri("/api/money-in-out?today=2025-07-31").with(localCaller()).exchange()
         val months = JsonPath.read<List<Map<String, Number>>>(result.response.contentAsString, "$.months").takeLast(2)
         return months.map { it.getValue("moneyInCents").toLong() to it.getValue("moneyOutCents").toLong() }
+    }
+
+    /** Stores a Transfer of [cents] between the two Accounts, paired before any other candidate is stored. */
+    private fun storeTransfer(
+        from: Account,
+        to: Account,
+        cents: Long,
+        leaves: LocalDate = DAY,
+        arrives: LocalDate = DAY,
+    ) {
+        imports.storeImport(from, importedTransaction(leaves, -cents))
+        imports.storeImport(to, importedTransaction(arrives, cents))
+        transfers.pairBetween(from, to)
     }
 
     /** Unpairs the one transaction [from] holds and the one [to] holds, as the Transfer's sheet does. */
