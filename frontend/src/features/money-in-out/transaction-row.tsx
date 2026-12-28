@@ -30,20 +30,22 @@ const leaveFocusToRow = (button: HTMLButtonElement) => () => {
 }
 
 /**
- * A transaction's description. When [transferWith] names a Transfer's other Account it has a
- * Transfer's label, and is a button whose click, by keyboard too, the row it is in handles.
+ * A transaction's description, with a Transfer's label when [transferWith] names its other Account.
+ * Where the row it is in [opensSheet], it is a button whose click, by keyboard too, the row handles.
  */
 export function TransactionDescription({
   description,
   transferWith,
+  opensSheet = false,
 }: {
   description: string
   transferWith?: string
+  opensSheet?: boolean
 }) {
   return (
     // The label moves under a description it doesn't fit beside.
     <div className="flex flex-wrap items-center gap-x-2">
-      {transferWith ? (
+      {opensSheet ? (
         <button
           ref={leaveFocusToRow}
           type="button"
@@ -121,6 +123,7 @@ export function TransactionRow({
         <TransactionDescription
           description={description}
           transferWith={transfer?.account.name}
+          opensSheet={!!transfer}
         />
       </TableCell>
       <TableCell className="max-w-0 truncate" title={account.name}>
