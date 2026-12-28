@@ -22,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.test.web.servlet.assertj.MockMvcTester
+import org.springframework.test.web.servlet.assertj.MvcTestResult
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.LocalDate
@@ -85,6 +86,24 @@ class TransferPairingTest {
         // Then the transfer is paired with Saver's side
         assertThat(partnersOf(everyday)).containsExactly(saver.id)
         assertThat(partnersOf(saver)).containsExactly(everyday.id)
+    }
+
+    @Test
+    fun `undoing the Import of the side money left from unpairs the other, which has no candidate left`() {
+        // Given a transfer from Everyday paired with Saver's side
+        val everyday = accounts.storeAccount()
+        val saver = accounts.storeAccount()
+        val cents = nextCents()
+        val out = importInto(everyday, importedTransaction(DAY, -cents))
+        importInto(saver, importedTransaction(DAY, cents))
+        assertThat(partnersOf(saver)).containsExactly(everyday.id)
+
+        // When the user undoes Everyday's Import
+        undo(out)
+
+        // Then Saver's side is held, and no Transfer any more
+        assertThat(imports.held(saver.id)).hasSize(1)
+        assertThat(partnersOf(saver)).isEmpty()
     }
 
     @Test
@@ -161,26 +180,39 @@ class TransferPairingTest {
     }
 
     @Test
+    fun `importing an undone file again leaves the pair its undo made, until that pair's other Import is undone`() {
+        // Given Everyday's transfer paired with Saver's side, and one of Rabo's that matches too
+        val everyday = accounts.storeAccount()
+        val saver = accounts.storeAccount()
+        val rabo = accounts.storeAccount()
+        val into = importedTransaction(DAY, nextCents())
+        importInto(everyday, importedTransaction(DAY, -into.amount.value))
+        val undone = importInto(saver, into)
+        val another = importInto(rabo, into)
+
+        // When the user undoes Saver's Import, imports its file again, and then undoes Rabo's
+        undo(undone)
+        importInto(saver, into)
+        val afterImport = partnersOf(everyday)
+        undo(another)
+
+        // Then the transfer stayed paired with Rabo's side, and is Saver's again once that is gone
+        assertThat(afterImport).containsExactly(rabo.id)
+        assertThat(partnersOf(everyday)).containsExactly(saver.id)
+    }
+
+    @Test
     fun `an Import whose pairing fails changes nothing - it isn't in the history, and its row isn't held`() {
         // Given Everyday's side of a transfer, which another transaction is pairing, so pairing it again waits
         val everyday = accounts.storeAccount()
         val saver = accounts.storeAccount()
         val cents = nextCents()
-        val out = importedTransaction(DAY, -cents)
-        importInto(everyday, out)
-        val result = Executors.newSingleThreadExecutor().use { caller ->
-            TransactionTemplate(transactions).execute { holder ->
-                val rival = accounts.storeAccount()
-                imports.storeImport(rival, importedTransaction(DAY, cents))
-                transfers.pairBetween(everyday, rival)
+        importInto(everyday, importedTransaction(DAY, -cents))
+        val into = importedTransaction(DAY, cents)
 
-                // When Saver's side is imported, and PostgreSQL cancels the statement that waits
-                val file = commBankFile(listOf(importedTransaction(DAY, cents)))
-                val importing = caller.submit(Callable { mvc.importFile(saver.id, file) })
-                await().until { dsl.cancelWaiting() }
-                holder.setRollbackOnly()
-                importing.get()
-            }
+        // When Saver's side is imported, and PostgreSQL cancels the statement that waits
+        val result = cancelledWhilePaired(everyday, rivalSide = into) {
+            mvc.importFile(saver.id, commBankFile(listOf(into)))
         }
 
         // Then the Import failed, and left neither itself nor its row nor a pair
@@ -188,6 +220,48 @@ class TransferPairingTest {
         assertThat(imports.newestFirst().map { it.account }).doesNotContain(saver)
         assertThat(imports.held(saver.id)).isEmpty()
         assertThat(partnersOf(everyday)).isEmpty()
+    }
+
+    @Test
+    fun `an undo whose pairing fails changes nothing - the Import is still imported, its row held and paired`() {
+        // Given Everyday's transfer paired with a mistaken file, and Saver's side, which another transaction is pairing
+        val everyday = accounts.storeAccount()
+        val wrong = accounts.storeAccount()
+        val saver = accounts.storeAccount()
+        val cents = nextCents()
+        importInto(everyday, importedTransaction(DAY, -cents))
+        val mistake = importInto(wrong, importedTransaction(DAY, cents))
+        importInto(saver, importedTransaction(DAY, cents))
+        val before = imports.find(mistake)
+
+        // When the user undoes the mistake, and PostgreSQL cancels the statement that waits
+        val result = cancelledWhilePaired(saver, rivalSide = importedTransaction(DAY, -cents)) { requestUndo(mistake) }
+
+        // Then the undo failed, and the Import, its row and its pair are as they were
+        assertThat(result).hasFailed()
+        assertThat(imports.find(mistake)).isEqualTo(before)
+        assertThat(imports.held(wrong.id)).hasSize(1)
+        assertThat(partnersOf(everyday)).containsExactly(wrong.id)
+    }
+
+    /**
+     * What [request] answers when the pairing it does is cancelled: it waits for another transaction, rolled back
+     * after, that is pairing [account]'s transaction with a rival Account's [rivalSide].
+     */
+    private fun cancelledWhilePaired(
+        account: Account,
+        rivalSide: ImportedTransaction,
+        request: () -> MvcTestResult,
+    ): MvcTestResult? = Executors.newSingleThreadExecutor().use { caller ->
+        TransactionTemplate(transactions).execute { holder ->
+            val rival = accounts.storeAccount()
+            imports.storeImport(rival, rivalSide)
+            transfers.pairBetween(account, rival)
+            val requested = caller.submit(Callable { request() })
+            await().until { dsl.cancelWaiting() }
+            holder.setRollbackOnly()
+            requested.get()
+        }
     }
 
     /** Runs [first], and [second] on another thread until it ends or waits for [first], which then commits. */
@@ -202,8 +276,10 @@ class TransferPairingTest {
     }
 
     /** Undoes the Import, as its details sheet does. */
-    private fun undo(import: Long) =
-        assertThat(mvc.post().uri("/api/imports/$import/undo").with(localCaller()).exchange()).hasStatusOk()
+    private fun undo(import: Long) = assertThat(requestUndo(import)).hasStatusOk()
+
+    private fun requestUndo(import: Long) =
+        mvc.post().uri("/api/imports/$import/undo").with(localCaller()).exchange()
 
     /** The id of the Account on the other side of each Transfer among [account]'s transactions in [DAY]'s month. */
     private fun partnersOf(account: Account): List<Long> {

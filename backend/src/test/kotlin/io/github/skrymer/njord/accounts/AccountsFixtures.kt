@@ -91,6 +91,12 @@ fun datesOver(year: Int): List<LocalDate> {
     return (0 until ROWS_A_YEAR).map { first.plusDays((it.toLong() * first.lengthOfYear()) / ROWS_A_YEAR) }
 }
 
+/**
+ * The size in cents of the Transfer one of a year's [datesOver] rows is a side of: every tenth row is, each of its own
+ * size within the year. Null for the other rows.
+ */
+fun transferCents(row: Int): Long? = if (row % 10 == 5) 100_000L + row else null
+
 /** Stores an Account through the port, at CommBank under a name of its own unless the test names them. */
 fun AccountRepository.storeAccount(
     name: String = nextAccountName(),

@@ -1,11 +1,16 @@
 package io.github.skrymer.njord.budgeting.api
 
+import io.github.skrymer.njord.accounts.ROWS_A_YEAR
 import io.github.skrymer.njord.accounts.datesOver
+import io.github.skrymer.njord.accounts.domain.Account
 import io.github.skrymer.njord.accounts.importedTransaction
+import io.github.skrymer.njord.accounts.pairBetween
 import io.github.skrymer.njord.accounts.service.AccountRepository
 import io.github.skrymer.njord.accounts.service.ImportRepository
+import io.github.skrymer.njord.accounts.service.TransferRepository
 import io.github.skrymer.njord.accounts.storeAccount
 import io.github.skrymer.njord.accounts.storeImport
+import io.github.skrymer.njord.accounts.transferCents
 import io.github.skrymer.njord.localapi.TEST_UI_TOKEN
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeAll
@@ -23,7 +28,8 @@ import kotlin.math.ceil
 
 /**
  * The Money in & out screen's endpoints against ADR 0001's latency targets, at the backend over its socket: p95
- * under 200 ms and p99 under 500 ms over ten years of made-up data, 3 Accounts of 5,000 Imported transactions a year.
+ * under 200 ms and p99 under 500 ms over ten years of made-up data, 3 Accounts of 5,000 Imported transactions a year,
+ * 500 of them a year paired Transfers between two of the Accounts.
  * It runs in `performanceTest`, on a database of its own, never in the fast suite.
  */
 @Tag("performance")
@@ -39,20 +45,31 @@ class MoneyInOutLatencyTest {
     @Autowired
     lateinit var imports: ImportRepository
 
+    @Autowired
+    lateinit var transfers: TransferRepository
+
     private val http = HttpClient.newHttpClient()
 
     @BeforeAll
     fun `ten years of made-up data`() {
-        repeat(ACCOUNTS) {
-            val account = accounts.storeAccount()
-            for (year in LAST_YEAR - YEARS + 1..LAST_YEAR) {
-                val rows = datesOver(year).mapIndexed { row, date ->
-                    val cents = if (row % 10 == 0) 250_000L else -(row % 9_000 + 100L)
-                    importedTransaction(date, cents)
-                }
-                imports.storeImport(account, *rows.toTypedArray())
-            }
+        val (everyday, saver, other) = List(ACCOUNTS) { accounts.storeAccount() }
+        for (year in LAST_YEAR - YEARS + 1..LAST_YEAR) {
+            storeYear(everyday, year) { row -> transferCents(row)?.let { -it } }
+            storeYear(saver, year) { row -> transferCents(row) }
+            storeYear(other, year) { null }
         }
+        transfers.pairBetween(everyday, saver)
+        val unpaired = transfers.unpaired().count { it.account == everyday }
+        check(unpaired == YEARS * ROWS_A_YEAR * 9 / 10) { "$unpaired of Everyday's transactions are unpaired" }
+    }
+
+    /** Stores a year of [account]'s transactions; where [transferSide] gives a row's cents, it is a Transfer's side. */
+    private fun storeYear(account: Account, year: Int, transferSide: (row: Int) -> Long?) {
+        val rows = datesOver(year).mapIndexed { row, date ->
+            val cents = transferSide(row) ?: if (row % 10 == 0) 250_000L else -(row % 9_000 + 100L)
+            importedTransaction(date, cents)
+        }
+        imports.storeImport(account, *rows.toTypedArray())
     }
 
     @Test

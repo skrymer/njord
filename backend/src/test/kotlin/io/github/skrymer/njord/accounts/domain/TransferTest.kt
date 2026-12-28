@@ -27,6 +27,24 @@ class TransferTest {
     }
 
     @Test
+    fun `a Transfer is out of one Account and the same amount into another, or it is refused`() {
+        // Given two sides on one Account, two of different amounts, and two the wrong way round
+        val out = accountTransaction(everyday, DAY, -50_000)
+        val into = accountTransaction(saver, DAY, 50_000)
+        val wrong = mapOf(
+            "one Account" to (out to accountTransaction(everyday, DAY, 50_000)),
+            "different amounts" to (out to accountTransaction(saver, DAY, 49_999)),
+            "the wrong way round" to (into to out),
+        )
+
+        // When a Transfer is made of each
+        val made = wrong.filterValues { (from, to) -> runCatching { Transfer(from, to) }.isSuccess }.keys
+
+        // Then every one is refused
+        assertEquals(emptySet(), made)
+    }
+
+    @Test
     fun `two transactions on the same Account never pair`() {
         // Given a purchase on Everyday and its refund there the same day
         val purchase = accountTransaction(everyday, DAY, -50_000)

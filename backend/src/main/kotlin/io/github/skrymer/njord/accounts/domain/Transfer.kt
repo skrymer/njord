@@ -5,6 +5,12 @@ import kotlin.math.abs
 
 /** Two Imported transactions moving money between two of the user's own Accounts: [out] of one, [into] the other. */
 data class Transfer(val out: AccountTransaction, val into: AccountTransaction) {
+    init {
+        require(out.account.id != into.account.id) { "a Transfer is between two Accounts" }
+        require(out.cents < 0) { "a Transfer's out is money out" }
+        require(into.cents == -out.cents) { "a Transfer's two sides are of the same amount" }
+    }
+
     companion object {
         /** How many days apart a Transfer's two sides can be, as banks take a few days to pass money on. */
         private const val MAX_DAYS_APART = 5
