@@ -21,8 +21,9 @@ class JooqAccountRepository(private val dsl: DSLContext) : AccountRepository {
 
     override fun all(): List<Account> = dsl.selectFrom(ACCOUNT).orderBy(ACCOUNT.ID).fetch { it.toAccount() }
 
-    override fun findLocked(id: Long): Account? =
-        dsl.selectFrom(ACCOUNT).where(ACCOUNT.ID.eq(id)).forNoKeyUpdate().fetchOne()?.toAccount()
+    // in one order for every caller, so two never each hold an Account the other waits for
+    override fun allLocked(): List<Account> =
+        dsl.selectFrom(ACCOUNT).orderBy(ACCOUNT.ID).forNoKeyUpdate().fetch { it.toAccount() }
 }
 
 /** A stored row's Account; its id is nullable in the record only because the database generates it. */

@@ -23,7 +23,7 @@ const saver = {
   institution: "COMMBANK",
 } as const
 
-function transaction(
+export function transaction(
   id: number,
   date: string,
   description: string,
@@ -37,7 +37,24 @@ function transaction(
     account,
     amountCents,
     category: "Uncategorised",
+    transfer: null,
   }
+}
+
+/** The two sides of a paired Transfer of 1,500.00 from Everyday to [into], as December lists them. */
+export function pairedTransfer(
+  into: MonthTransactionResponse["account"] = saver
+): MonthTransactionResponse[] {
+  return [
+    {
+      ...transaction(22, "2026-12-08", "Transfer to xx4021 NetBank", -150_000),
+      transfer: { account: into },
+    },
+    {
+      ...transaction(21, "2026-12-08", "Transfer from xx1187", 150_000, into),
+      transfer: { account: everyday },
+    },
+  ]
 }
 
 /** The baseline user's transactions by month, newest first as the backend lists them. */

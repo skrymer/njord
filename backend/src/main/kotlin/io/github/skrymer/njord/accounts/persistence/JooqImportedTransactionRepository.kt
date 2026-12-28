@@ -15,9 +15,7 @@ import java.time.LocalDate
 @Repository
 class JooqImportedTransactionRepository(private val dsl: DSLContext) : ImportedTransactionRepository {
     override fun dated(from: LocalDate, through: LocalDate): List<AccountTransaction> =
-        dsl.select(IMPORTED_TRANSACTION.asterisk(), ACCOUNT.asterisk())
-            .from(IMPORTED_TRANSACTION)
-            .join(ACCOUNT).on(ACCOUNT.ID.eq(IMPORTED_TRANSACTION.ACCOUNT_ID))
+        dsl.selectAccountTransactions()
             .where(IMPORTED_TRANSACTION.DATE.between(from, through))
             .orderBy(
                 IMPORTED_TRANSACTION.DATE.desc(),
@@ -26,14 +24,7 @@ class JooqImportedTransactionRepository(private val dsl: DSLContext) : ImportedT
                 IMPORTED_TRANSACTION.IMPORT_ID.desc(),
                 IMPORTED_TRANSACTION.ID,
             )
-            .fetch { row ->
-                val stored = row.into(IMPORTED_TRANSACTION)
-                AccountTransaction(
-                    checkNotNull(stored.id) { "A stored transaction has an id" },
-                    row.into(ACCOUNT).toAccount(),
-                    stored.toImportedTransaction(),
-                )
-            }
+            .fetch { it.toAccountTransaction() }
 }
 
 /** A stored row's Imported transaction, as the Institution reported it. */

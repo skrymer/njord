@@ -18,6 +18,7 @@ import {
   undoneImport,
 } from "../test/mocks/handlers/imports"
 import { backendUnavailable } from "../test/mocks/responses"
+import { expectToScroll, isCutShort } from "./support/layout"
 import { expect, test } from "./support/network"
 
 /** Opens the import dialog from the Imports screen. */
@@ -507,18 +508,6 @@ const earlierImports = Array.from({ length: 40 }, (_, index) => ({
   fileName: `earlier-${index}.csv`,
 }))
 
-/** That [page] is longer than its window. */
-const expectToScroll = (page: Page) =>
-  expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          document.documentElement.scrollHeight >
-          document.documentElement.clientHeight
-      )
-    )
-    .toBe(true)
-
 test("a long list of Imports shows the page's scrollbar, which takes its share of the width", async ({
   page,
   network,
@@ -602,12 +591,9 @@ test("two Accounts whose names differ at the end show them whole, beside their f
     files.first(),
   ]) {
     await expect(shown).toBeVisible()
-    const cutShort = await shown.evaluate(
-      (node) =>
-        node.scrollWidth > node.clientWidth ||
-        node.scrollHeight > node.clientHeight
+    expect(await isCutShort(shown), (await shown.textContent()) ?? "").toBe(
+      false
     )
-    expect(cutShort, (await shown.textContent()) ?? "").toBe(false)
   }
 })
 

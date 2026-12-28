@@ -69,8 +69,7 @@ class JooqImportRepository(private val dsl: DSLContext) : ImportRepository {
     override fun newestFirst(): List<Import> =
         summaries().orderBy(IMPORT.IMPORTED_AT.desc(), IMPORT.ID.desc()).fetch { it.toImport() }
 
-    override fun findLocked(id: Long): Import? =
-        summaries().where(IMPORT.ID.eq(id)).forNoKeyUpdate().fetchOne { it.toImport() }
+    override fun find(id: Long): Import? = summaries().where(IMPORT.ID.eq(id)).fetchOne { it.toImport() }
 
     override fun undo(import: Import): Int {
         dsl.update(IMPORT).set(IMPORT.STATUS, import.status.name).where(IMPORT.ID.eq(import.id)).execute()

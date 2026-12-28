@@ -12,10 +12,11 @@ interface AccountRepository {
     fun all(): List<Account>
 
     /**
-     * The Account, held until the caller's transaction ends: another caller asking for it waits until then, so two
-     * Imports into one Account run one after the other, the second seeing what the first added.
+     * Every Account, held until the caller's transaction ends: another caller asking for them waits until then, so
+     * Imports run one after the other, each seeing what the last one added. All of them, not just the Import's own,
+     * since its Transfers may pair with any other's transactions.
      */
-    fun findLocked(id: Long): Account?
+    fun allLocked(): List<Account>
 }
 
 /** Creates and lists the user's Accounts. */

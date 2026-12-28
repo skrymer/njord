@@ -17,7 +17,7 @@ class MoneyInOutService(private val transactions: ImportedTransactions) {
     fun endingWith(today: LocalDate): MoneyInOutSummary {
         val months = Months.endingWith(today, Months.SHOWN)
         val dated = transactions.dated(months.first().atDay(1), months.last().atEndOfMonth())
-        return MoneyInOutSummary(MoneyInOut.per(months, dated.map { it.transaction }))
+        return MoneyInOutSummary(MoneyInOut.per(months, dated))
     }
 
     /** Every Account's transactions in [month]; none has a Category but Uncategorised yet. */

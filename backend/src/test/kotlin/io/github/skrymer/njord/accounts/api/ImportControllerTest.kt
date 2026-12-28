@@ -452,9 +452,7 @@ class ImportControllerTest {
 
     /** Imports [content], the made-up CommBank export unless given, into the Account, as the dialog sends it. */
     private fun importFile(account: Long, fileName: String = "everyday.csv", content: String = COMMBANK_FILE) =
-        mvc.post().uri("/api/accounts/$account/imports").with(localCaller())
-            .multipart().file(MockMultipartFile("file", fileName, "text/csv", content.toByteArray()))
-            .exchange()
+        mvc.importFile(account, content, fileName)
 
     private companion object {
         /** An export of another CommBank Account, whose balance is nowhere near the made-up export's. */

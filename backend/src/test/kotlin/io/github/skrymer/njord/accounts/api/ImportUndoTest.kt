@@ -7,12 +7,12 @@ import io.github.skrymer.njord.accounts.service.ImportRepository
 import io.github.skrymer.njord.accounts.storeAccount
 import io.github.skrymer.njord.accounts.storeImport
 import io.github.skrymer.njord.accounts.storeRefusedImport
+import io.github.skrymer.njord.cancelWaiting
 import io.github.skrymer.njord.jooq.tables.references.IMPORTED_TRANSACTION
 import io.github.skrymer.njord.localapi.localCaller
 import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.Awaitility.await
 import org.jooq.DSLContext
-import org.jooq.impl.DSL
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
@@ -132,7 +132,7 @@ class ImportUndoTest {
 
                 // When the user undoes it, and PostgreSQL cancels the statement that waits
                 val undoing = caller.submit(Callable { undo(import.id) })
-                await().until { cancelWaiting() }
+                await().until { dsl.cancelWaiting() }
                 undoing.get()
             }
         }
@@ -264,16 +264,6 @@ class ImportUndoTest {
             .contains("account=${account.id}", "removed=2")
         // and nothing logged holds a description
         assertThat(output.all).doesNotContain("Coffee Corner", "Book Shop")
-    }
-
-    /** Cancels each statement on this database that waits for a lock, and says whether there was one. */
-    private fun cancelWaiting(): Boolean {
-        val pid = DSL.field(DSL.name("pid"), Int::class.java)
-        return dsl.select(DSL.function("pg_cancel_backend", Boolean::class.java, pid))
-            .from(DSL.table(DSL.name("pg_stat_activity")))
-            .where(DSL.field(DSL.name("wait_event_type"), String::class.java).eq("Lock"))
-            .and(DSL.field(DSL.name("datname"), String::class.java).eq(DSL.currentCatalog()))
-            .fetch().isNotEmpty
     }
 
     /** The Imports list, as the Imports screen reads it. */

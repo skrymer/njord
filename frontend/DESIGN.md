@@ -66,6 +66,10 @@ everywhere a number can sit above another.
   out is `money-out`; a transfer and a zero are `muted-foreground`. Currency is shown once per
   column header or card, not on every row, unless the column mixes currencies (holdings in USD
   or HKD): then each amount carries its code.
+- **Transfer label:** a paired transfer's row has a small arrows icon and "Transfer · <other
+  Account>" after its description, in the caption size and `muted-foreground`; its amount has no
+  sign. The label moves under a description it doesn't fit beside. "Transfer" is never cut; a long
+  Account name ends in "…", with the full name on hover. Settled on #15, 2026-12-27.
 - **Table:** 36px rows, taller only where text wraps, hairline rules between rows, no zebra
   stripes, sticky header, amounts in the last column.
 - **Text that doesn't fit:** an Account name, file name or transaction description takes up to two

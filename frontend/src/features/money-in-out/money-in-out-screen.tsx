@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { format, parseISO } from "date-fns"
+import { format } from "date-fns"
 import { InboxIcon } from "lucide-react"
 
 import type {
@@ -53,6 +53,7 @@ import { ImportDialog } from "@/features/imports"
 import { MonthsChart } from "./months-chart"
 import { monthName } from "./months"
 import { SignedAmount } from "./signed-amount"
+import { TransactionRow } from "./transaction-row"
 
 /** The screen's shape while its months load: the chart, the cards and the table's rows. */
 function MonthsLoading() {
@@ -245,26 +246,7 @@ function MonthTransactions({
               </TableRow>
             )}
             {transactions.map((transaction) => (
-              <TableRow key={transaction.id}>
-                <TableCell className="text-figure text-muted-foreground">
-                  {format(parseISO(transaction.date), "d MMM")}
-                </TableCell>
-                <TableCell
-                  className="max-w-0 truncate"
-                  title={transaction.description}
-                >
-                  {transaction.description}
-                </TableCell>
-                <TableCell
-                  className="max-w-0 truncate"
-                  title={transaction.account.name}
-                >
-                  {transaction.account.name}
-                </TableCell>
-                <TableCell className="text-right">
-                  <SignedAmount cents={transaction.amountCents} />
-                </TableCell>
-              </TableRow>
+              <TransactionRow key={transaction.id} transaction={transaction} />
             ))}
           </TableBody>
         </Table>

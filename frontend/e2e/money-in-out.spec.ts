@@ -10,8 +10,11 @@ import {
   laterImport,
   moneyThatGrowsOnImport,
   moneyThatShrinksOnUndo,
+  pairedTransfer,
   summaryOf,
+  transaction,
 } from "../test/mocks/handlers/money-in-out"
+import { expectToScroll, isCutShort } from "./support/layout"
 import { expect, test } from "./support/network"
 
 // A zone ahead of UTC, so the user's local day and UTC's differ around midnight.
@@ -882,6 +885,97 @@ test("the chart is drawn whole at once, with nothing sliding in", async ({
     () => (window as unknown as { firstDrawn: unknown }).firstDrawn
   )
   expect(first).toEqual({ "line-curve": "whole", "area-area": "whole" })
+})
+
+test("a Transfer's label is an arrows icon and its words, in the muted ink", async ({
+  page,
+  network,
+}) => {
+  // Given a month with a paired Transfer
+  network.use(handleMonthTransactions({ body: pairedTransfer() }))
+
+  // When the screen opens
+  await page.goto("/")
+  const words = page
+    .getByRole("row", { name: /Transfer to xx4021/ })
+    .getByText("Transfer ·")
+  await expect(words).toBeVisible()
+
+  // Then the icon is just before the words, on their line, and both are muted
+  // eslint-disable-next-line playwright/no-raw-locators -- the icon is decoration, with no role or name
+  const icon = words.locator("xpath=preceding-sibling::*[1]")
+  await expect(icon).toHaveClass(/lucide-arrow-left-right/)
+  const iconBox = (await icon.boundingBox())!
+  const wordsBox = (await words.boundingBox())!
+  expect(iconBox.x + iconBox.width).toBeLessThanOrEqual(wordsBox.x + 1)
+  expect(iconBox.y).toBeLessThan(wordsBox.y + wordsBox.height)
+  expect(iconBox.y + iconBox.height).toBeGreaterThan(wordsBox.y)
+  const muted = await colourOf(page, "--muted-foreground")
+  await expect(words).toHaveCSS("color", muted)
+  await expect(icon).toHaveCSS("stroke", muted)
+})
+
+test("a Transfer's label is whole beside its description, or under one too long for it, in the smallest window", async ({
+  page,
+  network,
+}) => {
+  // Given a window 1024px wide, and enough transactions to scroll: a Transfer, one with a long
+  // description, and one into an Account with a long name
+  const longName = "Joint Offset Savings for the House and the Garden ".repeat(
+    3
+  )
+  const longDescription =
+    "Transfer to xx4021 NetBank Christmas presents and the summer holiday, second part"
+  const [side] = pairedTransfer()
+  const [longAccount] = pairedTransfer({ ...everyday, id: 9, name: longName })
+  network.use(
+    handleMonthTransactions({
+      body: [
+        { ...side, id: 101, description: "Short" },
+        { ...side, id: 102, description: longDescription },
+        { ...longAccount, id: 103, description: "Into a long name" },
+        ...Array.from({ length: 30 }, (_, i) =>
+          transaction(i + 1, "2026-12-01", `Coffee ${i + 1}`, -550)
+        ),
+      ],
+    })
+  )
+  await page.setViewportSize({ width: 1024, height: 768 })
+
+  // When the screen opens
+  await page.goto("/")
+  const table = page.getByRole("table")
+  const row = (name: RegExp) => table.getByRole("row", { name })
+  await expect(row(/Short/)).toBeVisible()
+  await expectToScroll(page)
+
+  // Then a short description has its label beside it, and a long one has it below
+  const boxes = async (name: RegExp, description: string) => {
+    const own = row(name).getByText(description, { exact: true })
+    const label = row(name).getByText("Transfer ·")
+    return {
+      own: (await own.boundingBox())!,
+      label: (await label.boundingBox())!,
+    }
+  }
+  const beside = await boxes(/Short/, "Short")
+  expect(beside.label.x).toBeGreaterThan(beside.own.x + beside.own.width)
+  expect(beside.label.y).toBeLessThan(beside.own.y + beside.own.height)
+  const under = await boxes(/second part/, longDescription)
+  expect(under.label.y).toBeGreaterThanOrEqual(
+    under.own.y + under.own.height - 1
+  )
+
+  // And a long Account name ends inside its cell, whole on hover, with "Transfer" uncut before it
+  const cut = row(/Into a long name/)
+  const name = cut.getByTitle(longName)
+  const cell = (await cut
+    .getByRole("cell", { name: /Into a long name/ })
+    .boundingBox())!
+  const box = (await name.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(cell.x + cell.width + 1)
+  expect(await isCutShort(name)).toBe(true)
+  expect(await isCutShort(cut.getByText("Transfer ·"))).toBe(false)
 })
 
 test("figures take their direction's colour, a zero is muted, and the cards' figures are the large ones", async ({

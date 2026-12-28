@@ -1,12 +1,16 @@
 import { expect, test } from "@playwright/test"
+import { format } from "date-fns"
 
 import type { Account, NewAccount } from "../../src/api/generated"
 
-// A made-up CommBank export in the newer NetBank layout: every field quoted, newest first.
+const today = format(new Date(), "dd/MM/yyyy")
+
+// A made-up CommBank export in the newer NetBank layout: every field quoted, newest first. Dated today, so it
+// never lands in last month, whose figures the transfer smoke compares.
 const statement = [
   '"Transaction Date","Description","Amount","Balance"',
-  '"03/12/2026","Corner Bakery","-12.50","987.50"',
-  '"01/12/2026","Pay from Acme","1000.00","1000.00"',
+  `"${today}","Corner Bakery","-12.50","987.50"`,
+  `"${today}","Pay from Acme","1000.00","1000.00"`,
 ].join("\n")
 
 test("the user creates an Account, imports a CommBank file into it and sees the Import listed", async ({

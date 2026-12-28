@@ -99,7 +99,10 @@ class MoneyInOutController(private val moneyInOut: MoneyInOutService) {
     }
 }
 
-/** One of a month's transactions: its amount in cents, signed, and the name of its Category. */
+/** The paired Transfer a transaction is one side of: the [account] is the other side's. */
+data class TransferResponse(val account: Account)
+
+/** One of a month's transactions: its amount is signed, and one paired into a [transfer] is in no total. */
 data class MonthTransactionResponse(
     val id: Long,
     val date: LocalDate,
@@ -107,6 +110,7 @@ data class MonthTransactionResponse(
     val account: Account,
     val amountCents: Long,
     val category: String,
+    val transfer: TransferResponse?,
 ) {
     constructor(month: MonthTransaction) : this(
         month.transaction.id,
@@ -115,5 +119,6 @@ data class MonthTransactionResponse(
         month.transaction.account,
         month.transaction.transaction.amount.value,
         month.category.name,
+        month.transaction.transferWith?.let(::TransferResponse),
     )
 }

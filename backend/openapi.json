@@ -319,6 +319,13 @@
           "id" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "transfer" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/TransferResponse"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "account", "amountCents", "category", "date", "description", "id" ]
@@ -353,6 +360,15 @@
           }
         },
         "required" : [ "moneyInCents", "moneyOutCents", "netCents" ]
+      },
+      "TransferResponse" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "$ref" : "#/components/schemas/Account"
+          }
+        },
+        "required" : [ "account" ]
       }
     }
   }

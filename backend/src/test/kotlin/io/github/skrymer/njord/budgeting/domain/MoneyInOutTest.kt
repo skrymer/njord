@@ -1,7 +1,8 @@
 package io.github.skrymer.njord.budgeting.domain
 
+import io.github.skrymer.njord.accounts.account
+import io.github.skrymer.njord.accounts.accountTransaction
 import io.github.skrymer.njord.accounts.domain.Cents
-import io.github.skrymer.njord.accounts.importedTransaction
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.YearMonth
@@ -64,6 +65,28 @@ class MoneyInOutTest {
     }
 
     @Test
+    fun `a paired Transfer's sides are in neither total, each in its own month, and an unpaired one's side is`() {
+        // Given 500.00 moved from Everyday to Saver over the turn of the month, and 80.00 out with no partner yet
+        val (november, december) = (11..12).map { YearMonth.of(2026, it) }
+        val everyday = account("Everyday")
+        val saver = account("Saver")
+        val transactions = listOf(
+            accountTransaction(everyday, LocalDate.of(2026, 11, 30), -50_000, transferWith = saver),
+            accountTransaction(saver, LocalDate.of(2026, 12, 1), 50_000, transferWith = everyday),
+            accountTransaction(everyday, LocalDate.of(2026, 12, 2), -8_000),
+        )
+
+        // When both months are summed
+        val summary = MoneyInOut.per(listOf(november, december), transactions)
+
+        // Then only the 80.00 counts
+        assertEquals(
+            listOf(MonthInOut(november, Cents(0), Cents(0)), MonthInOut(december, Cents(0), Cents(-8_000))),
+            summary,
+        )
+    }
+
+    @Test
     fun `a month's Net is its Money in less what went out`() {
         // Given a month with 500.00 in and 123.45 out
         val month = MonthInOut(YearMonth.of(2026, 12), moneyIn = Cents(50_000), moneyOut = Cents(-12_345))
@@ -121,5 +144,5 @@ class MoneyInOutTest {
     }
 
     private fun transaction(date: LocalDate, description: String, cents: Long) =
-        importedTransaction(date, cents, description)
+        accountTransaction(account(), date, cents, description)
 }
