@@ -69,6 +69,23 @@ class TransferPairingTest {
     }
 
     @Test
+    fun `a transfer over a month's end pairs, and each side is marked in its own month`() {
+        // Given money that left Everyday on November's last day, and reached Saver on December's first
+        val everyday = accounts.storeAccount()
+        val saver = accounts.storeAccount()
+        val cents = nextCents()
+        val lastDay = LocalDate.of(2026, 11, 30)
+
+        // When both files are imported
+        importInto(everyday, importedTransaction(lastDay, -cents))
+        importInto(saver, importedTransaction(lastDay.plusDays(1), cents))
+
+        // Then November marks Everyday's side and December Saver's, each with the other's Account
+        assertThat(partnersOf(everyday, "2026-11")).containsExactly(saver.id)
+        assertThat(partnersOf(saver, "2026-12")).containsExactly(everyday.id)
+    }
+
+    @Test
     fun `undoing the Import of one side pairs the other with the candidate it had left`() {
         // Given Everyday's transfer paired with a file imported into the wrong Account, then the right one's file
         val everyday = accounts.storeAccount()
@@ -281,9 +298,9 @@ class TransferPairingTest {
     private fun requestUndo(import: Long) =
         mvc.post().uri("/api/imports/$import/undo").with(localCaller()).exchange()
 
-    /** The id of the Account on the other side of each Transfer among [account]'s transactions in [DAY]'s month. */
-    private fun partnersOf(account: Account): List<Long> {
-        val result = mvc.get().uri("/api/money-in-out/transactions?month=2026-08").with(localCaller()).exchange()
+    /** The id of the Account on the other side of each Transfer among [account]'s transactions in [month]. */
+    private fun partnersOf(account: Account, month: String = "2026-08"): List<Long> {
+        val result = mvc.get().uri("/api/money-in-out/transactions?month=$month").with(localCaller()).exchange()
         assertThat(result).hasStatus(200)
         val partners: List<Number> =
             JsonPath.read(result.response.contentAsString, "$[?(@.account.id == ${account.id})].transfer.account.id")
@@ -298,7 +315,7 @@ class TransferPairingTest {
     }
 
     private companion object {
-        /** Mid-month, so 5 days either side stay in it. */
+        /** Mid-month, so 5 days either side stay in the month [partnersOf] reads. */
         val DAY: LocalDate = LocalDate.of(2026, 8, 14)
     }
 }
