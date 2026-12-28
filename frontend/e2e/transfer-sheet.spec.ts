@@ -134,14 +134,42 @@ test("text selected in a Transfer's row, to copy it, doesn't open its sheet", as
     expect(await page.evaluate(() => String(getSelection())), text).not.toBe("")
   }
 
-  // And Enter on its description still opens the sheet, and so does a plain click
+  // And Enter on its description still opens the sheet, and so does a plain click on the selected text
   await row.getByRole("button").focus()
   await page.keyboard.press("Enter")
   await expect(sheetOf(page)).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(sheetOf(page)).toBeHidden()
-  await row.click()
+  expect(await page.evaluate(() => String(getSelection()))).not.toBe("")
+  await row.getByText("1,500.00").click()
   await expect(sheetOf(page)).toBeVisible()
+})
+
+test("a double-click on Unpair unpairs once, with no error", async ({
+  page,
+  network,
+}) => {
+  // Given a Transfer's sheet, slowed down as it closes, so an error would still show in it
+  network.use(...moneyThatUnpairs())
+  await page.goto("/")
+  await page.addStyleTag({
+    content: `[data-slot="sheet-content"][data-state="closed"] { animation-duration: 20s !important }`,
+  })
+  const row = page.getByRole("row", {
+    name: /Transfer to xx4021/,
+    includeHidden: true, // As it is behind an open sheet.
+  })
+  await row.click()
+
+  // When the user double-clicks Unpair, slowly enough for the first press to be answered
+  await sheetOf(page)
+    .getByRole("button", { name: "Unpair" })
+    .dblclick({ delay: 150 })
+
+  // Then the Transfer is unpaired, and the closing sheet says nothing went wrong
+  await expect(row).toContainText("−1,500.00")
+  await expect(sheetOf(page)).toHaveAttribute("data-state", "closed")
+  await expect(sheetOf(page).getByRole("alert")).toBeHidden()
 })
 
 test("an unpaired Transfer can't be unpaired again while its sheet slides away", async ({

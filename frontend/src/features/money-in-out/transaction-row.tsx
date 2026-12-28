@@ -1,3 +1,4 @@
+import { useRef } from "react"
 import { format, parseISO } from "date-fns"
 import { ArrowLeftRightIcon } from "lucide-react"
 
@@ -66,11 +67,23 @@ export function TransactionDescription({
   )
 }
 
-/** Whether some of [row]'s text is selected, as after a drag to copy it, which ends in a click too. */
-function holdsSelection(row: HTMLTableRowElement) {
+type Point = { clientX: number; clientY: number }
+
+/** How far a press can slip, in pixels, and still be a click and not a drag. */
+const SLIP = 4
+
+/**
+ * Whether a press from [down] to [up] dragged over [row]'s text to select it, which ends in a click
+ * too. A click on text selected before is no drag, though the text is still selected during it.
+ */
+function selectedText(row: HTMLTableRowElement, down: Point, up: Point) {
+  const moved = Math.hypot(up.clientX - down.clientX, up.clientY - down.clientY)
   const selection = window.getSelection()
   return (
-    !!selection && !selection.isCollapsed && selection.containsNode(row, true)
+    moved > SLIP &&
+    !!selection &&
+    !selection.isCollapsed &&
+    selection.containsNode(row, true)
   )
 }
 
@@ -93,6 +106,7 @@ export function TransactionRow({
   onOpen: (opened: OpenedTransfer) => void
 }) {
   const { date, description, account, amountCents, transfer } = transaction
+  const pressedAt = useRef<Point>({ clientX: 0, clientY: 0 })
   const open = (row: HTMLTableRowElement, transfer: TransferResponse) =>
     onOpen({
       transaction: { ...transaction, transfer },
@@ -105,13 +119,18 @@ export function TransactionRow({
   return (
     <TableRow
       tabIndex={-1} // So it can take the focus back.
+      onPointerDown={({ clientX, clientY }) => {
+        pressedAt.current = { clientX, clientY }
+      }}
       className={transfer ? "group/transfer cursor-pointer" : undefined}
       onClick={
         transfer
-          ? ({ currentTarget, detail: presses }) => {
+          ? (click) => {
+              const row = click.currentTarget
               // By keyboard there is no press, so what is selected doesn't matter.
-              if (presses > 0 && holdsSelection(currentTarget)) return
-              open(currentTarget, transfer)
+              const pressed = click.detail > 0
+              if (pressed && selectedText(row, pressedAt.current, click)) return
+              open(row, transfer)
             }
           : undefined
       }
