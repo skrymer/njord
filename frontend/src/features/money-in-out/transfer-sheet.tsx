@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { format, parseISO } from "date-fns"
 
 import type {
@@ -25,6 +25,9 @@ import { SignedAmount } from "./signed-amount"
 export type TransferTransaction = MonthTransactionResponse & {
   transfer: TransferResponse
 }
+
+/** How far apart the two presses of a double-click can be, by the common desktop default. */
+const DOUBLE_CLICK_MS = 500
 
 function Side({ side }: { side: TransferResponse }) {
   return (
@@ -53,6 +56,7 @@ export function TransferSheet({
   onClosed: (outcome: { unpaired: boolean }) => void
 }) {
   const [open, setOpen] = useState(true)
+  const openedAt = useRef(0)
   const unpair = useDialogMutation({
     ...unpairTransferMutation(),
     onSuccess: () => setOpen(false),
@@ -81,6 +85,12 @@ export function TransferSheet({
           // On the sheet, not on Unpair, or a held or doubled Enter on the row unpairs unread.
           event.preventDefault()
           ;(event.currentTarget as HTMLElement).focus()
+          openedAt.current = event.timeStamp
+        }}
+        onPointerDownOutside={(event) => {
+          // The second press of a double-click on the row isn't one to close the sheet.
+          if (event.timeStamp - openedAt.current < DOUBLE_CLICK_MS)
+            event.preventDefault()
         }}
         onCloseAutoFocus={() => {
           // StrictMode has it called as the sheet opens too.
@@ -115,10 +125,12 @@ export function TransferSheet({
             </p>
             <Button
               variant="outline"
-              disabled={unpair.isPending}
-              onClick={() =>
+              disabled={unpair.isPending || unpair.isSuccess}
+              onClick={({ detail: presses }) => {
+                // Nor is that press, or one more on Unpair itself, one to unpair.
+                if (presses > 1) return
                 unpair.mutate({ path: { outId: out.id, intoId: into.id } })
-              }
+              }}
             >
               Unpair
             </Button>

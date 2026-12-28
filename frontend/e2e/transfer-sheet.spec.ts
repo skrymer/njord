@@ -20,6 +20,13 @@ function sheetOf(page: Page) {
   return page.getByRole("dialog", { name: "Transfer" })
 }
 
+type Box = { x: number; y: number; width: number; height: number }
+
+const centreOf = ({ x, y, width, height }: Box) => ({
+  x: x + width / 2,
+  y: y + height / 2,
+})
+
 test("a click anywhere on a Transfer's row opens its sheet, and one on another row opens nothing", async ({
   page,
   network,
@@ -48,6 +55,63 @@ test("a click anywhere on a Transfer's row opens its sheet, and one on another r
   // And a click on a row that is no Transfer opens none
   await page.getByRole("row", { name: /Groceries/ }).click()
   await expect(page.getByRole("dialog")).toBeHidden()
+})
+
+test("a double-click on a Transfer's row opens its sheet and leaves it open and paired, wherever its second press lands", async ({
+  page,
+  network,
+}) => {
+  // Given a month with a paired Transfer, its row scrolled to where the open sheet has Unpair
+  network.use(...moneyThatUnpairs())
+  await page.goto("/")
+  const row = page.getByRole("row", { name: /Transfer to xx4021/ })
+  await row.click()
+  const unpair = sheetOf(page).getByRole("button", { name: "Unpair" })
+  await expect(unpair).toBeInViewport({ ratio: 1 })
+  const target = centreOf((await unpair.boundingBox())!)
+  await page.keyboard.press("Escape")
+  await expect(sheetOf(page)).toBeHidden()
+  const before = centreOf((await row.boundingBox())!)
+  await page.mouse.wheel(0, before.y - target.y)
+  await expect
+    .poll(async () =>
+      Math.abs(centreOf((await row.boundingBox())!).y - target.y)
+    )
+    .toBeLessThan(8)
+
+  // When the user double-clicks it left of the sheet, and then under Unpair
+  for (const x of [before.x, target.x]) {
+    const { y } = centreOf((await row.boundingBox())!)
+    await page.mouse.dblclick(x, y, { delay: 60 })
+
+    // Then the sheet isn't closing, no unpair has run, and the Transfer is still paired
+    await expect(unpair).toBeEnabled()
+    await expect(sheetOf(page)).toHaveAttribute("data-state", "open")
+    await page.keyboard.press("Escape")
+    await expect(sheetOf(page)).toBeHidden()
+    await expect(row).toContainText("Transfer · Saver")
+  }
+})
+
+test("an unpaired Transfer can't be unpaired again while its sheet slides away", async ({
+  page,
+  network,
+}) => {
+  // Given a Transfer's sheet, slowed down as it closes
+  network.use(...moneyThatUnpairs())
+  await page.goto("/")
+  await page.addStyleTag({
+    content: `[data-slot="sheet-content"][data-state="closed"] { animation-duration: 20s !important }`,
+  })
+  await page.getByRole("row", { name: /Transfer to xx4021/ }).click()
+  const unpair = sheetOf(page).getByRole("button", { name: "Unpair" })
+
+  // When the user unpairs it, and the sheet is on its way out
+  await unpair.click()
+  await expect(sheetOf(page)).toHaveAttribute("data-state", "closed")
+
+  // Then Unpair takes no other press, which would be told it is no longer paired
+  await expect(unpair).toBeDisabled()
 })
 
 test("a Transfer is unpaired by keyboard alone, from its row and back to it", async ({
