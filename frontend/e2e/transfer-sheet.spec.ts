@@ -148,7 +148,11 @@ test("an unpaired Transfer's row has the focus until it leaves, and a later clic
 
   // When the user moves the focus on, and clicks the row
   await page.keyboard.press("Shift+Tab")
-  await expect(row).not.toBeFocused()
+
+  // Then it goes to the control before the row, the chart's selected month
+  await expect(page.getByRole("radio", { checked: true })).toBeFocused()
+
+  // When the user clicks the row
   await row.click()
 
   // Then it doesn't take the focus
