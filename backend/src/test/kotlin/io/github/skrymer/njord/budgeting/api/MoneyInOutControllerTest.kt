@@ -1,10 +1,10 @@
 package io.github.skrymer.njord.budgeting.api
 
 import com.jayway.jsonpath.JsonPath
-import io.github.skrymer.njord.accounts.domain.Transfer
 import io.github.skrymer.njord.accounts.importedTransaction
 import io.github.skrymer.njord.accounts.nextAccountName
 import io.github.skrymer.njord.accounts.nextCents
+import io.github.skrymer.njord.accounts.pairBetween
 import io.github.skrymer.njord.accounts.service.AccountRepository
 import io.github.skrymer.njord.accounts.service.ImportRepository
 import io.github.skrymer.njord.accounts.service.TransferRepository
@@ -129,7 +129,7 @@ class MoneyInOutControllerTest {
         val cents = nextCents()
         imports.storeImport(everyday, importedTransaction(LocalDate.of(2025, 10, 7), -cents))
         imports.storeImport(saver, importedTransaction(LocalDate.of(2025, 10, 8), cents))
-        transfers.pair(Transfer.unambiguousAmong(transfers.unpaired().filter { it.account in setOf(everyday, saver) }))
+        transfers.pairBetween(everyday, saver)
 
         // When October's transactions and the summary are read
         val result = mvc.get().uri("/api/money-in-out/transactions?month=2025-10").with(localCaller()).exchange()

@@ -34,10 +34,10 @@ data class MoneyInOutSummary(val months: List<MonthInOut>) {
 /** Money in and Money out per month across all Accounts; a refund is money in, and a paired Transfer is neither. */
 object MoneyInOut {
     fun per(months: List<YearMonth>, transactions: List<AccountTransaction>): List<MonthInOut> {
-        val counted = transactions.filter { it.transferWith == null }.map { it.transaction }
-        val byMonth = counted.groupBy { YearMonth.from(it.date) }
+        val counted = transactions.filterNot { it.isPaired }.map { it.transaction }
+        val byMonth = counted.groupBy({ YearMonth.from(it.date) }, { it.amount.value })
         return months.map { month ->
-            val amounts = byMonth[month].orEmpty().map { it.amount.value }
+            val amounts = byMonth[month].orEmpty()
             MonthInOut(month, Cents(amounts.filter { it > 0 }.sum()), Cents(amounts.filter { it < 0 }.sum()))
         }
     }

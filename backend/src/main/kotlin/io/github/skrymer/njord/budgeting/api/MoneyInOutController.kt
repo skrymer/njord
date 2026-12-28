@@ -102,10 +102,7 @@ class MoneyInOutController(private val moneyInOut: MoneyInOutService) {
 /** The paired Transfer a transaction is one side of: the [account] is the other side's. */
 data class TransferResponse(val account: Account)
 
-/**
- * One of a month's transactions: its amount in cents, signed, the name of its Category, and the Transfer it is
- * paired into, which leaves it out of the month's totals, or null.
- */
+/** One of a month's transactions: its amount is signed, and one paired into a [transfer] is in no total. */
 data class MonthTransactionResponse(
     val id: Long,
     val date: LocalDate,

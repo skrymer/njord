@@ -3,22 +3,18 @@ package io.github.skrymer.njord.accounts.api
 import com.jayway.jsonpath.JsonPath
 import io.github.skrymer.njord.accounts.ROWS_A_YEAR
 import io.github.skrymer.njord.accounts.datesOver
-import io.github.skrymer.njord.accounts.domain.Account
 import io.github.skrymer.njord.accounts.importedTransaction
 import io.github.skrymer.njord.accounts.service.AccountRepository
 import io.github.skrymer.njord.accounts.service.ImportRepository
 import io.github.skrymer.njord.accounts.storeAccount
 import io.github.skrymer.njord.accounts.storeImport
-import io.github.skrymer.njord.localapi.localCaller
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
-import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.web.servlet.assertj.MockMvcTester
-import java.time.format.DateTimeFormatter
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTimedValue
 
@@ -47,13 +43,11 @@ class ImportLatencyTest {
             val rows = datesOver(year).map { importedTransaction(it, cents = -450) }
             imports.storeImport(account, *rows.toTypedArray())
         }
-        val file = datesOver(2026).joinToString("\n", prefix = "$HEADER\n") {
-            """"${it.format(DAY)}","Coffee Corner","-4.50","620.45""""
-        }
+        val file = commBankFile(datesOver(2026).map { importedTransaction(it, cents = -450, balance = 62_045) })
 
         // When the file is imported, and then imported again
-        val (added, adding) = measureTimedValue { importFile(account, file) }
-        val (skipped, skipping) = measureTimedValue { importFile(account, file) }
+        val (added, adding) = measureTimedValue { mvc.importFile(account.id, file).response.contentAsString }
+        val (skipped, skipping) = measureTimedValue { mvc.importFile(account.id, file).response.contentAsString }
         println("$ROWS_A_YEAR rows: added in $adding, skipped in $skipping")
 
         // Then each takes under 5 s, the first adding every row and the second skipping them all
@@ -63,14 +57,7 @@ class ImportLatencyTest {
         assertThat(skipping).isLessThan(TARGET)
     }
 
-    private fun importFile(account: Account, content: String): String =
-        mvc.post().uri("/api/accounts/${account.id}/imports").with(localCaller())
-            .multipart().file(MockMultipartFile("file", "year.csv", "text/csv", content.toByteArray()))
-            .exchange().response.contentAsString
-
     private companion object {
-        const val HEADER = """"Transaction Date","Description","Amount","Balance""""
-        val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu")
         val TARGET = 5.seconds
     }
 }

@@ -17,7 +17,7 @@ import { everyday } from "./accounts"
 import { firstImport, importsThatGrow, importsThatUndo } from "./imports"
 
 /** A second Account, so a month's transactions span more than one. */
-export const saver = {
+const saver = {
   id: 2,
   name: "Saver",
   institution: "COMMBANK",
@@ -43,12 +43,11 @@ export function transaction(
 
 /** The two sides of a paired Transfer of 1,500.00 from Everyday to [into], as December lists them. */
 export function pairedTransfer(
-  into: MonthTransactionResponse["account"] = saver,
-  description = "Transfer to xx4021 NetBank"
+  into: MonthTransactionResponse["account"] = saver
 ): MonthTransactionResponse[] {
   return [
     {
-      ...transaction(22, "2026-12-08", description, -150_000),
+      ...transaction(22, "2026-12-08", "Transfer to xx4021 NetBank", -150_000),
       transfer: { account: into },
     },
     {

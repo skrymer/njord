@@ -37,8 +37,11 @@ test("importing a transfer's second side takes it out of the month's figures, an
 
   // and its month on screen, where it counts as Money out until its partner is imported
   await page.goto("/")
-  await page.getByRole("combobox", { name: "Month" }).click()
-  await page.getByRole("option", { name: month }).click()
+  const showMonth = async () => {
+    await page.getByRole("combobox", { name: "Month" }).click()
+    await page.getByRole("option", { name: month }).click()
+  }
+  await showMonth()
   const moneyOut = page
     .getByRole("region", { name: month })
     .getByRole("group", { name: "Money out" })
@@ -75,8 +78,7 @@ test("importing a transfer's second side takes it out of the month's figures, an
   await expect(page.getByText("Undone").first()).toBeVisible()
   await page.keyboard.press("Escape")
   await page.getByRole("link", { name: "Money in & out" }).click()
-  await page.getByRole("combobox", { name: "Month" }).click()
-  await page.getByRole("option", { name: month }).click()
+  await showMonth()
   await expect(row).toContainText("−432.10")
   await expect(row).not.toContainText("Transfer ·")
   await expect(moneyOut).toHaveText(unpaired)

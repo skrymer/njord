@@ -3,9 +3,9 @@ package io.github.skrymer.njord.accounts.api
 import com.jayway.jsonpath.JsonPath
 import io.github.skrymer.njord.accounts.domain.Account
 import io.github.skrymer.njord.accounts.domain.ImportedTransaction
-import io.github.skrymer.njord.accounts.domain.Transfer
 import io.github.skrymer.njord.accounts.importedTransaction
 import io.github.skrymer.njord.accounts.nextCents
+import io.github.skrymer.njord.accounts.pairBetween
 import io.github.skrymer.njord.accounts.service.AccountRepository
 import io.github.skrymer.njord.accounts.service.ImportRepository
 import io.github.skrymer.njord.accounts.service.TransferRepository
@@ -21,13 +21,10 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
-import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
-import java.math.BigDecimal
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
@@ -100,7 +97,7 @@ class TransferPairingTest {
         imports.storeImport(saver, importedTransaction(DAY, cents))
 
         // When a file that is refused is imported, and then one that adds no rows
-        send(everyday, "not a CommBank file")
+        mvc.importFile(everyday.id, "not a CommBank file")
         val afterRefused = partnersOf(everyday)
         importInto(everyday)
 
@@ -175,11 +172,11 @@ class TransferPairingTest {
             TransactionTemplate(transactions).execute { holder ->
                 val rival = accounts.storeAccount()
                 imports.storeImport(rival, importedTransaction(DAY, cents))
-                val sides = transfers.unpaired().filter { it.account in setOf(everyday, rival) }
-                transfers.pair(Transfer.unambiguousAmong(sides))
+                transfers.pairBetween(everyday, rival)
 
                 // When Saver's side is imported, and PostgreSQL cancels the statement that waits
-                val importing = caller.submit(Callable { send(saver, commBankFile(importedTransaction(DAY, cents))) })
+                val file = commBankFile(listOf(importedTransaction(DAY, cents)))
+                val importing = caller.submit(Callable { mvc.importFile(saver.id, file) })
                 await().until { dsl.cancelWaiting() }
                 holder.setRollbackOnly()
                 importing.get()
@@ -219,29 +216,13 @@ class TransferPairingTest {
 
     /** Imports a CommBank file of [rows] into [account], and returns the Import's id. */
     private fun importInto(account: Account, vararg rows: ImportedTransaction): Long {
-        val result = send(account, commBankFile(*rows))
+        val result = mvc.importFile(account.id, commBankFile(rows.toList()))
         assertThat(result).hasStatus(201)
         return JsonPath.read<Number>(result.response.contentAsString, "$.id").toLong()
     }
 
-    /** Sends a file of [content] to be imported into [account], as the dialog does. */
-    private fun send(account: Account, content: String) =
-        mvc.post().uri("/api/accounts/${account.id}/imports").with(localCaller())
-            .multipart().file(MockMultipartFile("file", "made-up.csv", "text/csv", content.toByteArray()))
-            .exchange()
-
-    /** A CommBank export of [rows]. */
-    private fun commBankFile(vararg rows: ImportedTransaction): String {
-        val lines = rows.map { """"${it.date.format(DATE)}","${it.description}","${dollars(it)}","0.00"""" }
-        return (listOf(HEADER) + lines).joinToString("\n")
-    }
-
-    private fun dollars(row: ImportedTransaction) = BigDecimal.valueOf(row.amount.value, 2).toPlainString()
-
     private companion object {
         /** Mid-month, so 5 days either side stay in it. */
         val DAY: LocalDate = LocalDate.of(2026, 8, 14)
-        val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
-        const val HEADER = """"Transaction Date","Description","Amount","Balance""""
     }
 }

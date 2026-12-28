@@ -2,9 +2,7 @@ package io.github.skrymer.njord.budgeting.domain
 
 import io.github.skrymer.njord.accounts.account
 import io.github.skrymer.njord.accounts.accountTransaction
-import io.github.skrymer.njord.accounts.domain.AccountTransaction
 import io.github.skrymer.njord.accounts.domain.Cents
-import io.github.skrymer.njord.accounts.importedTransaction
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.YearMonth
@@ -146,5 +144,5 @@ class MoneyInOutTest {
     }
 
     private fun transaction(date: LocalDate, description: String, cents: Long) =
-        AccountTransaction(id = 1, account(), importedTransaction(date, cents, description))
+        accountTransaction(account(), date, cents, description)
 }

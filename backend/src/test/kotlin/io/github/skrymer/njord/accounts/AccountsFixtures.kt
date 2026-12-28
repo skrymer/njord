@@ -11,8 +11,10 @@ import io.github.skrymer.njord.accounts.domain.ImportedTransaction
 import io.github.skrymer.njord.accounts.domain.Institution
 import io.github.skrymer.njord.accounts.domain.Reading
 import io.github.skrymer.njord.accounts.domain.Refusal
+import io.github.skrymer.njord.accounts.domain.Transfer
 import io.github.skrymer.njord.accounts.service.AccountRepository
 import io.github.skrymer.njord.accounts.service.ImportRepository
+import io.github.skrymer.njord.accounts.service.TransferRepository
 import java.time.Instant
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicInteger
@@ -63,8 +65,22 @@ fun importedTransaction(date: LocalDate, cents: Long, description: String = "Cof
 fun account(name: String = nextAccountName()) = Account(next.incrementAndGet().toLong(), name, Institution.COMMBANK)
 
 /** An Imported transaction on [account] under an id of its own, for a rule tested without a database. */
-fun accountTransaction(account: Account, date: LocalDate, cents: Long, transferWith: Account? = null) =
-    AccountTransaction(next.incrementAndGet().toLong(), account, importedTransaction(date, cents), transferWith)
+fun accountTransaction(
+    account: Account,
+    date: LocalDate,
+    cents: Long,
+    description: String = "Coffee Corner",
+    transferWith: Account? = null,
+) = AccountTransaction(
+    next.incrementAndGet().toLong(),
+    account,
+    importedTransaction(date, cents, description),
+    transferWith,
+)
+
+/** Pairs the unambiguous Transfers among the transactions [accounts] hold, and leaves every other test's alone. */
+fun TransferRepository.pairBetween(vararg accounts: Account) =
+    pair(Transfer.unambiguousAmong(unpaired().filter { it.account in accounts }))
 
 /** ADR 0001's volume: how many Imported transactions a year brings. */
 const val ROWS_A_YEAR = 5_000
