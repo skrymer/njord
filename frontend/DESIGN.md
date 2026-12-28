@@ -127,7 +127,8 @@ everywhere a number can sit above another.
   sides. The sheet can't be closed while the unpair runs, and closes once it worked. A Transfer
   already unpaired elsewhere says so in the error banner, and the foot goes. Chosen by UI
   prototype, 2026-12-28: a popover showed only the other side and cramped the error, and a button
-  in the row was easy to press by mistake.
+  in the row was easy to press by mistake. The sheet opens with the focus on itself, not on Unpair,
+  so a held Enter unpairs nothing unread.
 - **Refused outcome:** a file the backend refused is an outcome, not a failed request, so it is
   no error banner: it replaces the dialog's form, as Imported does, with the reason and that
   nothing was added, and offers "Choose another file" (back to the form, Account kept, file

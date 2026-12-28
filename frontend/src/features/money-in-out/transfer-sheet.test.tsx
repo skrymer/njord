@@ -201,6 +201,24 @@ describe("a Transfer's sheet", () => {
     ).not.toBeInTheDocument()
   })
 
+  it("opens with the focus on itself, so a doubled Enter on the row doesn't unpair it unread", async () => {
+    // Given December has a Transfer from Everyday to Saver, its description focused
+    server.use(...moneyThatUnpairs())
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+    const row = await rowOf(/Transfer to xx4021 NetBank/)
+    within(row).getByRole("button").focus()
+
+    // When the user presses Enter twice
+    await user.keyboard("{Enter}{Enter}")
+
+    // Then the sheet is open and has the focus, and nothing was unpaired
+    const sheet = screen.queryByRole("dialog", { name: "Transfer" })
+    expect(sheet).not.toBeNull()
+    expect(sheet).toHaveFocus()
+    expect(within(sheet!).getByRole("button", { name: "Unpair" })).toBeEnabled()
+  })
+
   it("puts the focus back on the row once it is unpaired, though the row is no Transfer any more", async () => {
     // Given a Transfer's sheet
     server.use(...moneyThatUnpairs())

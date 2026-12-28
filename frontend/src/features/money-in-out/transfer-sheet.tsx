@@ -77,6 +77,11 @@ export function TransferSheet({
       <SheetContent
         showCloseButton={!unpair.isPending}
         className="data-[side=right]:sm:max-w-md"
+        onOpenAutoFocus={(event) => {
+          // On the sheet, not on Unpair, or a held or doubled Enter on the row unpairs unread.
+          event.preventDefault()
+          ;(event.currentTarget as HTMLElement).focus()
+        }}
         onCloseAutoFocus={() => {
           // StrictMode has it called as the sheet opens too.
           if (!open) onClosed({ unpaired: unpair.isSuccess || refused })
