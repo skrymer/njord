@@ -15,13 +15,13 @@ import org.springframework.stereotype.Repository
 @Repository
 class JooqTransferRepository(private val dsl: DSLContext) : TransferRepository {
     override fun unpaired(): List<AccountTransaction> =
-        dsl.selectAccountTransactions().where(PARTNER.ID.isNull).fetch { it.toAccountTransaction() }
+        dsl.selectAccountTransactions().where(UNPAIRED).fetch { it.toAccountTransaction() }
 
     override fun unpairedLike(match: Match): List<AccountTransaction> {
         val side = IMPORTED_TRANSACTION.`as`("side")
         val size = select(abs(side.AMOUNT)).from(side).where(side.ID.eq(match.outId))
         return dsl.selectAccountTransactions()
-            .where(PARTNER.ID.isNull, abs(IMPORTED_TRANSACTION.AMOUNT).eq(size))
+            .where(UNPAIRED, abs(IMPORTED_TRANSACTION.AMOUNT).eq(size))
             .fetch { it.toAccountTransaction() }
     }
 
