@@ -25,9 +25,23 @@ function TransferLabel({ accountName }: { accountName: string }) {
   )
 }
 
+/** Focuses [row], which can take the focus only until it leaves, so that a click never gives it. */
+function focusRow(row: HTMLTableRowElement) {
+  row.tabIndex = -1
+  row.focus()
+  const left = () => {
+    // Another window in front takes the focus only for a while.
+    if (row === document.activeElement) return
+    row.removeAttribute("tabindex")
+    row.removeEventListener("blur", left)
+  }
+  row.addEventListener("blur", left)
+}
+
 /** Gives [button]'s focus to its row when it goes, as it does once its Transfer is unpaired. */
 const leaveFocusToRow = (button: HTMLButtonElement) => () => {
-  if (button === document.activeElement) button.closest("tr")?.focus()
+  const row = button.closest("tr")
+  if (row && button === document.activeElement) focusRow(row)
 }
 
 /**
@@ -113,13 +127,14 @@ export function TransactionRow({
       returnFocus: ({ unpaired }) => {
         // Once unpaired, the description's button goes when the month is read again; the row stays.
         const button = unpaired ? null : row.querySelector("button")
-        ;(button ?? row).focus()
+        if (button) button.focus()
+        else focusRow(row)
       },
     })
   return (
     <TableRow
-      tabIndex={-1} // So it can take the focus back.
-      onPointerDown={({ clientX, clientY }) => {
+      // No pointerdown comes while another button is held.
+      onMouseDown={({ clientX, clientY }) => {
         pressedAt.current = { clientX, clientY }
       }}
       className={transfer ? "group/transfer cursor-pointer" : undefined}

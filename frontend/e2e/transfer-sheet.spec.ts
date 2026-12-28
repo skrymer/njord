@@ -111,6 +111,73 @@ test("only a Transfer's row looks clickable", async ({ page, network }) => {
   )
 })
 
+test("a click on a row that is no Transfer gives it no focus, which would look like it opens", async ({
+  page,
+  network,
+}) => {
+  // Given a month with a plain transaction
+  network.use(...moneyThatUnpairs())
+  await page.goto("/")
+  const row = page.getByRole("row", { name: /Groceries/ })
+
+  // When the user clicks it, and presses a key, which shows where the focus is
+  await row.click()
+  await page.keyboard.press("Shift")
+
+  // Then it isn't on the row
+  await expect(row).not.toBeFocused()
+})
+
+test("an unpaired Transfer's row has the focus until it leaves, and a later click doesn't give it back", async ({
+  page,
+  network,
+}) => {
+  // Given a Transfer just unpaired, the focus on its row
+  network.use(...moneyThatUnpairs())
+  await page.goto("/")
+  const row = page.getByRole("row", { name: /Transfer to xx4021/ })
+  await row.click()
+  await sheetOf(page).getByRole("button", { name: "Unpair" }).click()
+  await expect(row).toBeFocused()
+
+  // When another window comes in front, which blurs the row though it stays the focused element
+  await row.dispatchEvent("blur")
+
+  // Then the row still has the focus
+  await expect(row).toBeFocused()
+
+  // When the user moves the focus on, and clicks the row
+  await page.keyboard.press("Shift+Tab")
+  await expect(row).not.toBeFocused()
+  await row.click()
+
+  // Then it doesn't take the focus
+  await expect(row).not.toBeFocused()
+})
+
+test("a click with another mouse button held opens a Transfer's sheet, though its text is selected", async ({
+  page,
+  network,
+}) => {
+  // Given a Transfer's row with its text selected, as all text on the page
+  network.use(...moneyThatUnpairs())
+  await page.goto("/")
+  const row = page.getByRole("row", { name: /Transfer to xx4021/ })
+  await row.scrollIntoViewIfNeeded()
+  await page.keyboard.press("ControlOrMeta+a")
+
+  // When the user presses the right button beside the table, and clicks the row with the left
+  const { x, y } = centreOf((await row.boundingBox())!)
+  await page.mouse.move(2, y)
+  await page.mouse.down({ button: "right" })
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.up()
+
+  // Then the sheet opens
+  await expect(sheetOf(page)).toBeVisible()
+})
+
 test("text selected in a Transfer's row, to copy it, doesn't open its sheet", async ({
   page,
   network,
