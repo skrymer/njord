@@ -49,7 +49,12 @@ A pair of **Imported transactions** moving money between two of the user's own *
 **Institution**. Two pair on their own when they have the same amount, opposite signs and dates
 within 5 days, and each is the other's only candidate; otherwise the user pairs them, and can unpair
 any. Only unpaired transactions are candidates, so a later match never breaks a pair, and an amount of
-zero has none. njord looks for pairs after every **Import** that isn't refused, and after every undo.
+zero has none. njord looks for pairs after every **Import** that isn't refused, after every undo and
+after every unpairing.
+The user rejects a match by unpairing it, or by saying a suggested one is "Not a transfer". njord
+remembers it: those two are no longer each other's candidates, so they never pair on their own again,
+but each can still pair with another. The user takes a rejection back by pairing the two, and undoing
+an **Import** that added either forgets it.
 One with no partner yet counts as money in or out until its partner is imported.
 _Avoid_: Internal payment
 
