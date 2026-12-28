@@ -102,11 +102,13 @@ describe("a Transfer's sheet", () => {
     ).toHaveTextContent("−2,073.45")
   })
 
-  it("can't be closed, nor the Transfer unpaired again, while the unpair runs", async () => {
+  it("can't be closed, nor the Transfer unpaired again, while the unpair runs, the month still behind it", async () => {
     // Given a Transfer's sheet, and a backend that never answers an unpair
     server.use(...moneyThatUnpairs())
     const { user, sheet } = await openSheet()
     server.use(handleUnpairTransfer(() => new Promise<never>(() => {})))
+    const rows = screen.getAllByRole("row", { hidden: true })
+    const asRead = rows.map((row) => row.textContent)
 
     // When the user presses Unpair, and then Escape
     const unpair = within(sheet).getByRole("button", { name: "Unpair" })
@@ -119,6 +121,13 @@ describe("a Transfer's sheet", () => {
     expect(
       within(sheet).queryByRole("button", { name: "Close" })
     ).not.toBeInTheDocument()
+
+    // And every row behind it is still shown as it was read, the Transfer's too
+    expect(asRead.join()).toContain("Transfer · Saver")
+    expect(
+      screen.getAllByRole("row", { hidden: true }).map((row) => row.textContent)
+    ).toEqual(asRead)
+    rows.forEach((row) => expect(row).toBeVisible())
   })
 
   it("says when an unpair failed, the Transfer still paired, and unpairs it on retry", async () => {

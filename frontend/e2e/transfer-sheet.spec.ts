@@ -93,6 +93,24 @@ test("a double-click on a Transfer's row opens its sheet and leaves it open and 
   }
 })
 
+test("only a Transfer's row looks clickable", async ({ page, network }) => {
+  // Given a month with a paired Transfer
+  network.use(...moneyThatUnpairs())
+
+  // When the user looks at its rows
+  await page.goto("/")
+
+  // Then the Transfer's shows the pointer over it, and another doesn't
+  await expect(page.getByRole("row", { name: /Transfer to xx4021/ })).toHaveCSS(
+    "cursor",
+    "pointer"
+  )
+  await expect(page.getByRole("row", { name: /Groceries/ })).not.toHaveCSS(
+    "cursor",
+    "pointer"
+  )
+})
+
 test("text selected in a Transfer's row, to copy it, doesn't open its sheet", async ({
   page,
   network,
