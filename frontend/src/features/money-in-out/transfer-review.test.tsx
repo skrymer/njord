@@ -877,6 +877,35 @@ describe("the review of ambiguous Transfers", () => {
     expect(note).toHaveFocus()
   })
 
+  it("leaves the focus on Review when the note shows beside it, with an amount left", async () => {
+    // Given one of two amounts paired, the sheet closed before all is read again, and months that can't be
+    server.use(...moneyThatPairs([...twoOutTwoIn(), ...oneOutTwoIn()]))
+    const { user, sheet } = await openReview()
+    let readAgain = () => {}
+    server.use(
+      handleMoneyInOut(() => backendUnavailable()),
+      handleAmbiguousTransfers(async () => {
+        await new Promise<void>((resolve) => (readAgain = resolve))
+        return undefined
+      })
+    )
+    const last = within(sheet).getByRole("region", { name: "$500.00" })
+    await choose(user, last, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(last).getByRole("button", { name: "Pair" }))
+    await within(sheet).findByRole("status")
+    await user.keyboard("{Escape}")
+    const review = await screen.findByRole("button", { name: "Review" })
+    await waitFor(() => expect(review).toHaveFocus())
+
+    // When the amounts are read, one of them left, and the note shows
+    readAgain()
+    await screen.findByText("Paired:")
+
+    // Then Review still has the focus
+    expect(screen.getByText(/^1 amount could be/)).toBeVisible()
+    expect(review).toHaveFocus()
+  })
+
   it("leaves the focus where the user moved it when the note shows later", async () => {
     // Given the only amount paired, and the sheet closed before a slow backend says none is left
     server.use(...moneyThatPairs(oneOutTwoIn()))

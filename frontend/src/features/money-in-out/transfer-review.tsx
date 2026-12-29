@@ -23,8 +23,8 @@ import { type Answer, ReviewGroup } from "./review-group"
 import { RowSheet } from "./row-sheet"
 
 /**
- * Says how many [groups] are left for the user to pair, when there are any. Its [ref] is the Review
- * button.
+ * Says how many [groups] are left for the user to pair, which are one or more. Its [ref] is the
+ * Review button.
  */
 function ReviewBanner({
   groups,
@@ -35,7 +35,6 @@ function ReviewBanner({
   onReview: () => void
   ref: Ref<HTMLButtonElement>
 }) {
-  if (groups.length === 0) return null
   const one = groups.length === 1
   return (
     <Alert role="status">
@@ -128,12 +127,12 @@ export function TransferReview({
     )
     if (left?.length === 0 || failed) setShowing("note")
   })
+  // Not under the note when they couldn't be read again: they count the amount answered too.
+  const isOffered = groups.length > 0 && !(showing === "note" && isStale)
   useEffect(() => {
-    // The note takes Review's place, and its focus: Review is gone by now, or about to go.
-    const focused = document.activeElement
-    if (focused === document.body || focused === review.current)
-      note.current?.focus()
-  }, [showing])
+    // A Review that goes with the focus on it leaves it on nothing: the note in its place takes it.
+    if (document.activeElement === document.body) note.current?.focus()
+  }, [showing, isOffered])
   return (
     <>
       {showing === "note" && outcome && (
@@ -143,8 +142,7 @@ export function TransferReview({
           onDismiss={() => setShowing("banner")}
         />
       )}
-      {/* Not under the note when they couldn't be read again: they count the amount answered too. */}
-      {!(showing === "note" && isStale) && (
+      {isOffered && (
         <ReviewBanner
           ref={review}
           groups={groups}
