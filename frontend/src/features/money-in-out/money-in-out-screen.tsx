@@ -365,7 +365,9 @@ export function MoneyInOutScreen() {
       )}
       {summary && selected && (
         <>
-          {toPair.data && <TransferReview groups={toPair.data} />}
+          {toPair.data && (
+            <TransferReview groups={toPair.data} isStale={toPair.isError} />
+          )}
           <MonthsChart
             months={months}
             totals={summary.totals}

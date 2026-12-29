@@ -8,6 +8,8 @@ import {
   handleRejectMatch,
 } from "@/api/generated/msw.gen"
 
+import { importIntoEveryday } from "../../../test/import-csv"
+import { importsThatGrow } from "../../../test/mocks/handlers/imports"
 import {
   cannotPairReason,
   moneyThatPairs,
@@ -272,6 +274,28 @@ describe("the review of ambiguous Transfers", () => {
     // And it goes when the user dismisses it
     await user.click(within(note).getByRole("button", { name: "Dismiss" }))
     expect(note).not.toBeInTheDocument()
+  })
+
+  it("offers an amount that comes while the note shows, beside the note", async () => {
+    // Given the note of the last amount, on the screen
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+    await waitFor(() => expect(sheet).not.toBeInTheDocument())
+
+    // When the user imports a file, after which 80.00 could be a Transfer in more than one way
+    server.use(...importsThatGrow(), ...moneyThatPairs(twoOutTwoIn()))
+    await importIntoEveryday(user)
+    await screen.findByRole("row", { name: /First top-up/ })
+
+    // Then the banner offers it, below the note
+    expect(
+      screen.queryAllByRole("status").map((one) => one.textContent)
+    ).toEqual([
+      expect.stringMatching(/^Paired: Everyday/),
+      expect.stringMatching(/^1 amount /),
+    ])
   })
 
   it("says when an answer failed, keeps the two chosen, and sends it again on retry", async () => {

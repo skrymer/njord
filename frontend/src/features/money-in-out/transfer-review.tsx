@@ -57,11 +57,16 @@ function ReviewBanner({
   )
 }
 
-/** The [groups] of transactions the user is to pair, each of one amount: a banner, and its sheet. */
+/**
+ * The [groups] of transactions the user is to pair, each of one amount: a banner, and its sheet. They
+ * are an earlier read's when [isStale].
+ */
 export function TransferReview({
   groups,
+  isStale,
 }: {
   groups: AmbiguousTransfersResponse[]
+  isStale: boolean
 }) {
   const [showing, setShowing] = useState<"banner" | "sheet" | "note">("banner")
   const note = useRef<HTMLDivElement>(null)
@@ -100,13 +105,15 @@ export function TransferReview({
     answer.data && { ...answered, ...answer.data }
   return (
     <>
-      {showing === "note" && outcome ? (
+      {showing === "note" && outcome && (
         <OutcomeNote
           ref={note}
           outcome={outcome}
           onDismiss={() => setShowing("banner")}
         />
-      ) : (
+      )}
+      {/* Not under the note when they couldn't be read again: they count the amount answered too. */}
+      {!(showing === "note" && isStale) && (
         <ReviewBanner
           ref={review}
           groups={groups}
