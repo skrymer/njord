@@ -393,6 +393,21 @@ describe("the review of ambiguous Transfers", () => {
     expect(note).not.toBeInTheDocument()
   })
 
+  it("gives the screen's heading the focus when the note is dismissed with nothing left to pair", async () => {
+    // Given the note of the last amount, on the screen
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+    await waitFor(() => expect(sheet).not.toBeInTheDocument())
+
+    // When the user dismisses it, and its button goes with it
+    await user.click(screen.getByRole("button", { name: "Dismiss" }))
+
+    // Then the heading has the focus, as there is no Review
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus()
+  })
+
   it("offers an amount that comes while the note shows, beside the note", async () => {
     // Given the note of the last amount, on the screen
     server.use(...moneyThatPairs(oneOutTwoIn()))

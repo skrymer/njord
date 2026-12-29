@@ -148,7 +148,10 @@ export function TransferReview({
         <OutcomeNote
           ref={note}
           outcome={outcome}
-          onDismiss={() => setShowing("banner")}
+          onDismiss={() => {
+            setShowing("banner")
+            heading.current?.focus()
+          }}
         />
       )}
       {isOffered && (
