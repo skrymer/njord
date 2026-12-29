@@ -788,6 +788,29 @@ describe("the review of ambiguous Transfers", () => {
     )
   })
 
+  it("says nothing of a failed answer when it is opened again before all is read again", async () => {
+    // Given a pairing that failed, and a backend that never answers what is left
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+    server.use(
+      handlePairTransfer(() => backendUnavailable()),
+      handleAmbiguousTransfers(() => new Promise<never>(() => {}))
+    )
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+    await within(sheet).findByRole("alert")
+
+    // When the user closes the sheet and presses Review
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(sheet).not.toBeInTheDocument())
+    await user.click(screen.getByRole("button", { name: "Review" }))
+
+    // Then the failure is gone
+    expect(
+      within(screen.getByRole("dialog")).queryByRole("alert")
+    ).not.toBeInTheDocument()
+  })
+
   it("gives the note the focus when it replaces a Review that had it", async () => {
     // Given the only amount paired, and the sheet closed before a slow backend says none is left
     server.use(...moneyThatPairs(oneOutTwoIn()))

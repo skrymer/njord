@@ -167,6 +167,38 @@ test("the review's sheet has room for its two sides, 672px", async ({
   expect(Math.abs(width - 672)).toBeLessThanOrEqual(1)
 })
 
+test("what Not a transfer can lead to is said beside the buttons, and what was done at the sheet's top", async ({
+  page,
+  network,
+}) => {
+  // Given the review of two amounts, with two chosen in the first
+  network.use(...moneyThatPairs([...twoOutTwoIn(), ...oneOutTwoIn()]))
+  const sheet = await openReview(page)
+  await expect(sheet).toBeInViewport({ ratio: 1 })
+  const first = sheet.getByRole("region", { name: "$80.00" })
+  await first.getByRole("button", { name: /To Rabo from savings/ }).click()
+  await first.getByRole("button", { name: /Second top-up/ }).click()
+
+  // Then the hint is on the buttons' line, after them
+  const reject = first.getByRole("button", { name: "Not a transfer" })
+  const button = (await reject.boundingBox())!
+  const hint = (await first
+    .getByText("Not a transfer can leave one match")
+    .boundingBox())!
+  expect(hint.x).toBeGreaterThanOrEqual(button.x + button.width - 1)
+  expect(hint.y).toBeLessThan(button.y + button.height)
+  expect(hint.y + hint.height).toBeGreaterThan(button.y)
+
+  // When the user pairs them
+  await first.getByRole("button", { name: "Pair", exact: true }).click()
+  await expect(sheet.getByRole("region")).toHaveCount(1)
+
+  // Then the note of it is above the amount that is left
+  const note = (await sheet.getByRole("status").boundingBox())!
+  const left = (await sheet.getByRole("region").boundingBox())!
+  expect(note.y + note.height).toBeLessThanOrEqual(left.y + 1)
+})
+
 test("leaving the screen while the review slides away raises no error", async ({
   page,
   network,

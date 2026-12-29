@@ -79,6 +79,19 @@ class JooqTransferRepositoryTest {
     }
 
     @Test
+    fun `two that fit could pair however old they are`() {
+        // Given money out and money in that fit, from twenty years before the other tests' rows
+        val longAgo = DAY.minusYears(20)
+        val own = nextCents().let { listOf(store(-it, longAgo), store(it, longAgo.plusDays(1))) }
+
+        // When those that could pair are read
+        val couldPair = transfers.unpairedWithOpposite().map { it.id }
+
+        // Then both are among them
+        assertThat(couldPair).containsAll(own)
+    }
+
+    @Test
     fun `whatever is unpaired, every transaction that fits another as a Transfer could pair`() {
         val random = Random(18)
         repeat(20) {
