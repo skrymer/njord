@@ -48,7 +48,7 @@ export const portTakenFailure = (port: number): Failure => ({
  */
 export const portHeldFailure = (port: number): Failure => ({
   reason: `A connection on this machine holds port ${port} on 127.0.0.1, so the backend can't start.`,
-  hint: `It usually ends by itself, and the port can stay held for about a minute after: wait, then choose Restart. If it happens often, ${MOVE}`,
+  hint: `It usually ends by itself, and the port can stay held for about a minute after: wait, then choose Restart. If it stays held, another program may have the port. If it happens often, ${MOVE}`,
 })
 
 /**

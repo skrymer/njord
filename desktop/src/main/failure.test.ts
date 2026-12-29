@@ -55,6 +55,16 @@ describe("what a failure says", () => {
     expect(hint).toMatch(/desktop\/src\/main\/port\.ts/)
     expect(`${reason} ${hint}`).not.toMatch(/stop the program|listening/i)
   })
+
+  it("says another program may have a port that stays held", () => {
+    // Given a port held by what looks like a connection, as one a program reserved without listening does
+
+    // When the failure is worked out
+    const { hint } = portHeldFailure(23123)
+
+    // Then it names the other thing that can hold the port for longer
+    expect(hint).toMatch(/if it stays held, another program may have the port/i)
+  })
 })
 
 describe("the failure page", () => {
