@@ -134,6 +134,12 @@ describe("a transaction whose match the user rejected", () => {
       )
     )
     expect(within(sheet).queryByRole("button", { name: "Pair" })).toBeNull()
+
+    // And it is still open once the month is read again, with all four labelled as Transfers
+    await waitFor(() =>
+      expect(screen.getAllByText("Transfer ·")).toHaveLength(4)
+    )
+    expect(sheet).toBeVisible()
   })
 
   it("says when the pairing failed, and pairs the two on retry", async () => {
