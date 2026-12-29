@@ -269,6 +269,33 @@ test("leaving the screen while the review slides away raises no error", async ({
   expect(errors).toEqual([])
 })
 
+test("the review takes no answer while it slides away, which nothing would tell the outcome of", async ({
+  page,
+  network,
+}) => {
+  // Given the review of two amounts, two chosen in one, and slowed down as it closes
+  network.use(...moneyThatPairs([...twoOutTwoIn(), ...oneOutTwoIn()]))
+  const sheet = await openReview(page)
+  await page.addStyleTag({
+    content: `[data-slot="sheet-content"][data-state="closed"] { animation-duration: 2s !important }`,
+  })
+  const last = sheet.getByRole("region", { name: "$500.00" })
+  await last.getByRole("button", { name: /Transfer to xx4021/ }).click()
+  await last.getByRole("button", { name: /Transfer from xx1187/ }).click()
+
+  // When the user closes it, and presses Pair on its way out
+  await page.keyboard.press("Escape")
+  await expect(sheet).toHaveAttribute("data-state", "closed")
+  // Forced, as Playwright waits for a button that moves to stand still.
+  await last
+    .getByRole("button", { name: "Pair", exact: true })
+    .click({ force: true })
+
+  // Then both amounts are still to pair once it is gone
+  await expect(sheet).toBeHidden()
+  await expect(page.getByRole("status")).toContainText("2 amounts")
+})
+
 test("an answer given at the end of a review taller than the window shows its failure there", async ({
   page,
   network,

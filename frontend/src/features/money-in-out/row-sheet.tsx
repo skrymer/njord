@@ -70,7 +70,8 @@ export function RowSheet({
         }}
         onClickCapture={(click) => {
           // Nor is it one to press what is in the sheet, where a button would undo its first press.
-          if (click.detail > 1) click.stopPropagation()
+          // One while the sheet slides away would do what nothing then tells the outcome of.
+          if (click.detail > 1 || !open) click.stopPropagation()
         }}
         onCloseAutoFocus={() => {
           // Leaving the screen with the sheet open calls it too.
