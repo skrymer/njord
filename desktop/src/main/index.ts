@@ -43,7 +43,7 @@ import {
   healthWaitFor,
   javaArgs,
   javaFailure,
-  portTaken,
+  portWait,
   running,
   signalGroup,
   spawnBackend,
@@ -57,6 +57,7 @@ import {
   StartupFailure,
   failurePage,
   fromFailurePage,
+  portHeldFailure,
   portTakenFailure,
   type Failure,
 } from "./failure.ts"
@@ -489,8 +490,17 @@ async function start(signal: AbortSignal): Promise<Running> {
     return attached
   }
   // There's no other port to fall back to: scripts and AI clients rely on this one.
-  if (await portTaken(resolved.port))
-    throw new StartupFailure(portTakenFailure(resolved.port))
+  const holder = await portWait(resolved.port, {
+    signal,
+    onWait: () =>
+      say(`Waiting for port ${resolved.port}, which a connection holds`),
+  })
+  if (holder)
+    throw new StartupFailure(
+      (holder === "connection" ? portHeldFailure : portTakenFailure)(
+        resolved.port
+      )
+    )
   // The bundled PostgreSQL needs a glibc as new as the one it was built on, which Linux alone has.
   if (process.platform === "linux") {
     const glibc = glibcFailure(runtimeGlibc())
