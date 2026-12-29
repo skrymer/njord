@@ -318,7 +318,7 @@ export function MoneyInOutScreen() {
   const today = useToday()
   const heading = useRef<HTMLHeadingElement>(null)
   const queryClient = useQueryClient()
-  const { data, isPending, isError, error, refetch } = useQuery({
+  const { data, isPending, isError, error } = useQuery({
     ...moneyInOutOptions({ query: { today } }),
     // The last day's months stay on screen while the new day's load.
     placeholderData: keepPreviousData,
@@ -333,6 +333,14 @@ export function MoneyInOutScreen() {
   const [chosen, setChosen] = useState<string>()
   // The current month until the user picks another.
   const selected = months.find((m) => m.month === chosen) ?? months.at(-1)
+  /** What this screen reads; a month's transactions only once there is a month. */
+  const figures = [
+    moneyInOutQueryKey({ query: { today } }),
+    ambiguousTransfersQueryKey(),
+    ...(selected
+      ? [monthTransactionsQueryKey({ query: { month: selected.month } })]
+      : []),
+  ]
   return (
     <div className="flex flex-col gap-6 p-6">
       <header className="flex items-center justify-between gap-4">
@@ -356,15 +364,9 @@ export function MoneyInOutScreen() {
           title="Money in & out couldn't load"
           error={error ?? toPair.error}
           onRetry={() => {
-            void refetch()
-            void toPair.refetch()
             // The month's failure shows in this banner too, so its retry reads the month again.
-            if (selected)
-              void queryClient.refetchQueries({
-                queryKey: monthTransactionsQueryKey({
-                  query: { month: selected.month },
-                }),
-              })
+            for (const queryKey of figures)
+              void queryClient.refetchQueries({ queryKey })
           }}
         />
       )}
@@ -375,13 +377,7 @@ export function MoneyInOutScreen() {
               groups={toPair.data}
               isStale={toPair.isError}
               heading={heading}
-              figures={[
-                moneyInOutQueryKey({ query: { today } }),
-                monthTransactionsQueryKey({
-                  query: { month: selected.month },
-                }),
-                ambiguousTransfersQueryKey(),
-              ]}
+              figures={figures}
             />
           )}
           <MonthsChart
