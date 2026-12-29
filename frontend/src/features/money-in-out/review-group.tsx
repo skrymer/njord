@@ -78,18 +78,28 @@ function ChoiceOf({
   )
 }
 
-/** One amount that could be Transfers in more than one way: its money out beside its money in. */
+/**
+ * One amount that could be Transfers in more than one way: its money out beside its money in. Each
+ * choice, and each one cleared, calls [onChoose].
+ */
 export function ReviewGroup({
   group,
+  onChoose,
   onAnswer,
 }: {
   group: AmbiguousTransfersResponse
+  onChoose: () => void
   onAnswer: (answer: Answer) => void
 }) {
   const amountId = useId()
   const [out, setOut] = useState<UnpairedTransactionResponse>()
   const [into, setInto] = useState<UnpairedTransactionResponse>()
   const areChosen = out !== undefined && into !== undefined
+  const choosing =
+    (choose: typeof setOut) => (transaction?: UnpairedTransactionResponse) => {
+      choose(transaction)
+      onChoose()
+    }
   const answerAs = (verdict: Verdict) => {
     if (areChosen) onAnswer({ verdict, out, into })
   }
@@ -107,14 +117,14 @@ export function ReviewGroup({
           transactions={group.outs}
           chosen={out}
           other={into}
-          onChoose={setOut}
+          onChoose={choosing(setOut)}
         />
         <ChoiceOf
           title="Money in"
           transactions={group.intos}
           chosen={into}
           other={out}
-          onChoose={setInto}
+          onChoose={choosing(setInto)}
         />
       </div>
       <div className="flex items-center gap-2">

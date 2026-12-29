@@ -426,6 +426,43 @@ describe("the review of ambiguous Transfers", () => {
     expect(screen.getByRole("status")).toHaveTextContent(/^Not a transfer: /)
   })
 
+  it("offers no Retry of the last answer once the user has chosen others", async () => {
+    // Given 500.00 that fits either of two, and a pairing that failed
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+    server.use(handlePairTransfer(() => backendUnavailable(), { once: true }))
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+    await within(sheet).findByRole("button", { name: "Retry" })
+
+    // When the user chooses the other money in instead
+    await choose(user, sheet, /Payment received/)
+
+    // Then the failure and its Retry are gone, and Pair pairs the two chosen now
+    expect(within(sheet).queryByRole("button", { name: "Retry" })).toBeNull()
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+    await waitFor(() => expect(sheet).not.toBeInTheDocument())
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /^Paired: Everyday, 1 Dec 2026 → Rabo, 3 Dec 2026/
+    )
+  })
+
+  it("offers no Retry of the last answer once the user has cleared its money out", async () => {
+    // Given 500.00 that fits either of two, and a pairing that failed
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+    server.use(handlePairTransfer(() => backendUnavailable()))
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+    await within(sheet).findByRole("button", { name: "Retry" })
+
+    // When the user presses the money out again, which clears it
+    await choose(user, sheet, /Transfer to xx4021/)
+
+    // Then the failure and its Retry are gone
+    expect(within(sheet).queryByRole("button", { name: "Retry" })).toBeNull()
+  })
+
   it("stays open saying why when the two were paired elsewhere, with the amounts read again and no Retry", async () => {
     // Given the review of 500.00, the only amount, which has been paired since it was read
     server.use(...moneyThatPairs(oneOutTwoIn()))

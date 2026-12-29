@@ -156,6 +156,10 @@ export function TransferReview({
               <ReviewGroup
                 key={JSON.stringify(group)}
                 group={group}
+                onChoose={() => {
+                  // Its Retry would send the two chosen before.
+                  if (answer.isError) answer.reset()
+                }}
                 onAnswer={(next) => {
                   setAnswered(next)
                   mutationOf(next.verdict).mutate({
