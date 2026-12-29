@@ -541,6 +541,35 @@ describe("the review of ambiguous Transfers", () => {
     await waitFor(() => expect(again).not.toBeInTheDocument())
   })
 
+  it("stays open while an answer is sent, though the amounts read meanwhile are none, and says why it is refused", async () => {
+    // Given the only amount, paired in another window, and a backend slow to refuse the user's answer
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+    await pairTransfer({ path: { outId: 31, intoId: 33 } })
+    let refuse = () => {}
+    server.use(
+      handlePairTransfer(async () => {
+        await new Promise<void>((resolve) => (refuse = resolve))
+        return undefined
+      })
+    )
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+
+    // When the user comes back to the window, which reads that none is left
+    window.dispatchEvent(new Event("visibilitychange"))
+    await waitFor(() =>
+      expect(within(sheet).queryByRole("region")).not.toBeInTheDocument()
+    )
+
+    // Then the sheet is still open, and says why once the answer is refused
+    expect(sheet).toHaveAttribute("data-state", "open")
+    refuse()
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(
+      cannotPairReason
+    )
+  })
+
   it("leaves the focus on the screen's heading when it is closed with nothing left to pair", async () => {
     // Given the review of the only amount, refused as it was paired elsewhere, so none is left
     server.use(...moneyThatPairs(oneOutTwoIn()))
