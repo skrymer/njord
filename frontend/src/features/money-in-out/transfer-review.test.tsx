@@ -841,6 +841,35 @@ describe("the review of ambiguous Transfers", () => {
     ).not.toBeInTheDocument()
   })
 
+  it("stays open on the last answer until the months are read again too, and then gives the note the focus", async () => {
+    // Given the review of the only amount, and a backend slow with the months
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+    let readMonths = () => {}
+    server.use(
+      handleMoneyInOut(async () => {
+        await new Promise<void>((resolve) => (readMonths = resolve))
+        return undefined
+      })
+    )
+
+    // When the user pairs it, and none is left before the months are read
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+    await waitFor(() =>
+      expect(within(sheet).queryByRole("region")).not.toBeInTheDocument()
+    )
+
+    // Then the sheet is still open, on what was paired
+    expect(sheet).toHaveAttribute("data-state", "open")
+    expect(within(sheet).getByRole("status")).toHaveTextContent(/^Paired:/)
+
+    // And it closes on the note once they are read
+    readMonths()
+    await waitFor(() => expect(sheet).not.toBeInTheDocument())
+    expect(screen.getByRole("status")).toHaveFocus()
+  })
+
   it("gives the note the focus when it replaces a Review that had it", async () => {
     // Given the only amount paired, and the sheet closed before a slow backend says none is left
     server.use(...moneyThatPairs(oneOutTwoIn()))
