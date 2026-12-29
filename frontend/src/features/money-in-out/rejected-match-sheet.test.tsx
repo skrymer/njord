@@ -142,6 +142,31 @@ describe("a transaction whose match the user rejected", () => {
     expect(sheet).toBeVisible()
   })
 
+  it("stays open on that note from the money in's row too, until it is closed", async () => {
+    // Given 80.00 whose rejected match, once paired, leaves two others with only each other
+    const [second, first, ofSaver, ofEveryday] = twoOutTwoIn()
+    server.use(
+      ...moneyThatPairs([second, ofEveryday, ...rejectedPairOf(ofSaver, first)])
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+    await user.click(await rowOf(/First top-up/))
+    const sheet = await screen.findByRole("dialog", { name: "Not a transfer" })
+
+    // When the user pairs it from its money in
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+
+    // Then the sheet names the two, money out first, and Escape closes it
+    await waitFor(() =>
+      expect(within(sheet).queryByRole("status")).toHaveTextContent(
+        /^Paired: Saver, 6 Dec 2026 → Rabo, 7 Dec 2026That left only one match/
+      )
+    )
+    expect(within(sheet).queryByRole("button", { name: "Close" })).toBeVisible()
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(sheet).not.toBeInTheDocument())
+  })
+
   it("says when the pairing failed, and pairs the two on retry", async () => {
     // Given the sheet of a rejected match, and a backend that fails the first pairing
     server.use(...moneyThatPairs(unpairedTransfer()))
@@ -177,6 +202,23 @@ describe("a transaction whose match the user rejected", () => {
       cannotPairReason
     )
     expect(within(sheet).queryByRole("button", { name: "Retry" })).toBeNull()
+    expect(within(sheet).queryByRole("button", { name: "Pair" })).toBeNull()
+  })
+
+  it("offers no Pair from the money in's row either, once one of the two was paired elsewhere", async () => {
+    // Given the sheet of a rejected match, opened from its money in, and the match refused
+    server.use(...moneyThatPairs(unpairedTransfer()))
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+    await user.click(await rowOf(/Transfer from xx1187/))
+    const sheet = await screen.findByRole("dialog", { name: "Not a transfer" })
+    server.use(handlePairTransfer(() => problem(409, cannotPairReason)))
+
+    // When the user pairs it
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+    await within(sheet).findByRole("alert")
+
+    // Then it is offered no more
     expect(within(sheet).queryByRole("button", { name: "Pair" })).toBeNull()
   })
 

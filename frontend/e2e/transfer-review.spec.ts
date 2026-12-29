@@ -104,7 +104,7 @@ test("long descriptions and Account names wrap in the review and its note, uncut
   const account = {
     ...everyday,
     id: 9,
-    name: "Joint Offset Savings for the House and the Garden ".repeat(3).trim(),
+    name: `Joint Offset Savings ${"HouseAndGarden".repeat(12)}`,
   }
   const description = `Transfer to xx4021 ${"NetBankReference".repeat(8)}`
   const [received, transferred, out] = oneOutTwoIn()
@@ -165,6 +165,32 @@ test("the review's sheet has room for its two sides, 672px", async ({
   await expect(sheet).toBeInViewport({ ratio: 1 })
   const { width } = (await sheet.boundingBox())!
   expect(Math.abs(width - 672)).toBeLessThanOrEqual(1)
+})
+
+test("leaving the screen while the review slides away raises no error", async ({
+  page,
+  network,
+}) => {
+  // Given the review, on a screen the user came to from Imports
+  const errors: string[] = []
+  page.on("pageerror", ({ message }) => errors.push(message))
+  network.use(...moneyThatPairs(oneOutTwoIn()))
+  await page.goto("/imports")
+  await page.getByRole("link", { name: "Money in & out" }).click()
+  await page.getByRole("button", { name: "Review" }).click()
+  const sheet = page.getByRole("dialog")
+  await expect(sheet).toBeInViewport({ ratio: 1 })
+
+  // When the user closes it and goes back before it is gone
+  await page.keyboard.press("Escape")
+  await page.evaluate(() => history.back())
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Imports" })
+  ).toBeVisible()
+
+  // Then nothing failed, also once the focus would have been given back
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 100)))
+  expect(errors).toEqual([])
 })
 
 test("an answer given at the end of a review taller than the window shows its failure there", async ({

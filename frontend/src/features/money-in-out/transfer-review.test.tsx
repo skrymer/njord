@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent, { type UserEvent } from "@testing-library/user-event"
 
@@ -325,6 +325,28 @@ describe("the review of ambiguous Transfers", () => {
     await waitFor(() => expect(last).not.toBeInTheDocument())
   })
 
+  it("keeps the note of an answer while the user chooses in the next amount", async () => {
+    // Given the review of two amounts, the first of them paired
+    server.use(...moneyThatPairs([...twoOutTwoIn(), ...oneOutTwoIn()]))
+    const { user, sheet } = await openReview()
+    const first = within(sheet).getByRole("region", { name: "$80.00" })
+    await choose(user, first, /To Rabo from savings/, /Second top-up/)
+    await user.click(within(first).getByRole("button", { name: "Pair" }))
+    await waitFor(() =>
+      expect(
+        within(sheet).getByRole("button", { name: /Transfer to xx4021/ })
+      ).toBeEnabled()
+    )
+
+    // When the user chooses one of the second
+    await choose(user, sheet, /Transfer to xx4021/)
+
+    // Then the note still says what was paired
+    expect(within(sheet).queryByRole("status")).toHaveTextContent(
+      /^Paired: Saver, 6 Dec 2026/
+    )
+  })
+
   it("still shows what was chosen in a later amount once an earlier one is answered", async () => {
     // Given the review of two amounts, with two chosen in the second
     server.use(...moneyThatPairs([...twoOutTwoIn(), ...oneOutTwoIn()]))
@@ -503,6 +525,20 @@ describe("the review of ambiguous Transfers", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus()
   })
 
+  it("leaves the screen's heading out of what Tab reaches", async () => {
+    // Given the screen with an amount to pair
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+    await screen.findByRole("button", { name: "Review" })
+
+    // When the user presses Tab from the page's start
+    await user.tab()
+
+    // Then the first control has the focus, not the heading before it
+    expect(screen.getByRole("combobox", { name: "Month" })).toHaveFocus()
+  })
+
   it("shows nothing of itself while the amounts load, with the rest of the screen there", async () => {
     // Given a backend that never answers which amounts there are to pair
     server.use(...moneyThatPairs(oneOutTwoIn()))
@@ -627,6 +663,74 @@ describe("the review of ambiguous Transfers", () => {
     expect(sheet).toBeVisible()
   })
 
+  it("still offers the amounts read before when a later read of them fails", async () => {
+    // Given the screen with an amount to pair, and a backend that then fails to read them
+    server.use(...importsThatGrow(), ...moneyThatPairs(oneOutTwoIn()))
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+    await screen.findByRole("button", { name: "Review" })
+    server.use(handleAmbiguousTransfers(() => backendUnavailable()))
+
+    // When an import has the screen read again
+    await importIntoEveryday(user)
+
+    // Then the banner is there under the load error
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).toHaveAccessibleName(
+        "Money in & out couldn't load"
+      )
+    )
+    expect(screen.queryByRole("status")).toHaveTextContent(/^1 amount /)
+  })
+
+  it("fails at nothing when the screen is left, and what it read forgotten, before all is read again", async () => {
+    // Given an answer that worked, beside the Accounts, which a backend is slow to read again
+    const failures: unknown[] = []
+    const onFailure = (reason: unknown) => failures.push(reason)
+    process.on("unhandledRejection", onFailure)
+    onTestFinished(() => {
+      process.off("unhandledRejection", onFailure)
+    })
+    function Accounts() {
+      const queryClient = useQueryClient()
+      const { isError } = useQuery(listAccountsOptions())
+      return (
+        <button onClick={() => queryClient.removeQueries({ type: "inactive" })}>
+          {isError ? "No Accounts" : "Forget"}
+        </button>
+      )
+    }
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const user = userEvent.setup()
+    const { rerender } = renderWithProviders(
+      <>
+        <Accounts />
+        <MoneyInOutScreen />
+      </>
+    )
+    await user.click(await screen.findByRole("button", { name: "Review" }))
+    const sheet = await screen.findByRole("dialog")
+    let answerAccounts = () => {}
+    server.use(
+      handleListAccounts(async () => {
+        await new Promise<void>((resolve) => (answerAccounts = resolve))
+        return backendUnavailable()
+      })
+    )
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+    await within(sheet).findByRole("status")
+
+    // When the user leaves the screen, its figures leave the cache, and the Accounts are answered
+    rerender(<Accounts />)
+    await user.click(await screen.findByRole("button", { name: "Forget" }))
+    answerAccounts()
+    await screen.findByRole("button", { name: "No Accounts" })
+
+    // Then nothing failed
+    expect(failures).toEqual([])
+  })
+
   it("takes no other answer until the amounts are read again, but can be closed meanwhile", async () => {
     // Given the review of two amounts, and a backend that never answers the next read of them
     server.use(...moneyThatPairs([...twoOutTwoIn(), ...oneOutTwoIn()]))
@@ -672,6 +776,28 @@ describe("the review of ambiguous Transfers", () => {
     await user.click(within(sheet).getByRole("button", { name: "Close" }))
     await waitFor(() => expect(sheet).not.toBeInTheDocument())
     await user.click(screen.getByRole("button", { name: "Review" }))
+    expect(
+      within(screen.getByRole("dialog")).queryByRole("alert")
+    ).not.toBeInTheDocument()
+  })
+
+  it("says nothing of a failed Not a transfer either, once it is opened again", async () => {
+    // Given the review of 500.00, and a rejection that failed
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+    server.use(handleRejectMatch(() => backendUnavailable()))
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(
+      within(sheet).getByRole("button", { name: "Not a transfer" })
+    )
+    await within(sheet).findByRole("alert")
+
+    // When the user closes the sheet and presses Review
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(sheet).not.toBeInTheDocument())
+    await user.click(screen.getByRole("button", { name: "Review" }))
+
+    // Then the failure is gone
     expect(
       within(screen.getByRole("dialog")).queryByRole("alert")
     ).not.toBeInTheDocument()

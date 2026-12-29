@@ -310,6 +310,23 @@ test("a Transfer is unpaired by keyboard alone, from its row and back to it", as
   await expect(moneyOut("Last 12 months")).toContainText("−2,153.45")
 })
 
+test("a Transfer's sheet is 448px wide, so its texts seldom wrap", async ({
+  page,
+  network,
+}) => {
+  // Given a Transfer
+  network.use(...moneyThatUnpairs())
+  await page.goto("/")
+
+  // When the user opens it
+  await page.getByRole("row", { name: /Transfer to xx4021/ }).click()
+
+  // Then its sheet is as wide as the design doc says, once it has slid in
+  await expect(sheetOf(page)).toBeInViewport({ ratio: 1 })
+  const { width } = (await sheetOf(page).boundingBox())!
+  expect(Math.abs(width - 448)).toBeLessThanOrEqual(1)
+})
+
 test("a sheet taller than the window scrolls to its Unpair", async ({
   page,
   network,
