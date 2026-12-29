@@ -7,6 +7,18 @@ import type { Account, NewAccount } from "../../src/api/generated"
 export const runKey = (testInfo: TestInfo) =>
   `${process.env.SMOKE_RUN}-${testInfo.testId}-${testInfo.retry}`
 
+/**
+ * Dollars and cents of [run]'s own, from 100.00 to 999.99, for a test whose rows would pair with
+ * another run's of the same amount.
+ */
+export function amountOf(run: string) {
+  const hash = [...run].reduce(
+    (sum, char) => (sum * 31 + char.charCodeAt(0)) % 90_000,
+    0
+  )
+  return ((10_000 + hash) / 100).toFixed(2)
+}
+
 /** Creates an Account at CommBank named [name], and returns the answer for the test to check. */
 export function createAccount(request: APIRequestContext, name: string) {
   const account: NewAccount = { name, institution: "COMMBANK" }
