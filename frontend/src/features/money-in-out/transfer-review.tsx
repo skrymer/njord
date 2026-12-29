@@ -135,7 +135,8 @@ export function TransferReview({
   // Not under the note when they couldn't be read again: they count the amount answered too.
   const isOffered = groups.length > 0 && !(showing === "note" && isStale)
   // No note takes the place of a Review that goes when a refusal left nothing to pair.
-  const instead = showing === "banner" && answer.isError ? heading : note
+  const isRefusedAway = showing === "banner" && !isOffered && answer.isError
+  const instead = isRefusedAway ? heading : note
   useEffect(() => {
     // A Review that goes with the focus on it leaves it on nothing: what is there instead takes it.
     // The user may have scrolled on since, so the page stays where it is.
