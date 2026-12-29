@@ -22,6 +22,7 @@ import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Toaster } from "@/components/ui/sonner"
 import { Spinner } from "@/components/ui/spinner"
+import { OutcomeNote } from "@/features/money-in-out"
 
 import { Block, BlockGrid, Example, Section } from "./showcase"
 
@@ -98,6 +99,33 @@ function ErrorBanner() {
           </span>
         </Example>
       </div>
+    </Block>
+  )
+}
+
+const everyday = { id: 1, name: "Everyday", institution: "COMMBANK" } as const
+const saver = { id: 2, name: "NetBank Saver", institution: "COMMBANK" } as const
+
+function Note() {
+  return (
+    <Block
+      title="Note"
+      use="What the user's last answer did, when what it was about has left the screen. It stays until dismissed or the next answer."
+      wide
+    >
+      <OutcomeNote
+        outcome={{
+          verdict: "Not a transfer",
+          out: { account: everyday, date: "2026-12-10" },
+          into: { account: saver, date: "2026-12-11" },
+          thenPaired: [
+            {
+              out: { account: everyday, date: "2026-12-10" },
+              into: { account: saver, date: "2026-12-12" },
+            },
+          ],
+        }}
+      />
     </Block>
   )
 }
@@ -198,6 +226,7 @@ export function Feedback() {
       <BlockGrid>
         <Alerts />
         <ErrorBanner />
+        <Note />
         <Toasts />
         <Progressing />
         <Loading />

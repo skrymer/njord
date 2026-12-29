@@ -11,5 +11,5 @@ data class AccountTransaction(
     val transferWith: TransferSide?,
 )
 
-/** The other side of a paired Transfer: a stored Imported transaction on another Account. */
+/** The other side of a paired Transfer or a rejected match: a stored Imported transaction on another Account. */
 data class TransferSide(val id: Long, val account: Account, val transaction: ImportedTransaction)

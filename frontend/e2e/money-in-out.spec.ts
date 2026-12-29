@@ -1157,6 +1157,7 @@ test("a long month's table keeps its header in view while its rows scroll", asyn
         account: everyday,
         amountCents: -(1_000 + i),
         category: "Uncategorised",
+        rejectedMatches: [],
       })),
     })
   )

@@ -92,6 +92,16 @@ class MoneyInOutLatencyTest {
         assertMeetsTargets(timings)
     }
 
+    @Test
+    fun `what is left for the user to pair answers at p95 under 200 ms and p99 under 500 ms`() {
+        // Given ten years of data, and a warmed-up backend
+        // When the ambiguous Transfers are asked for over and over
+        val timings = timed("/api/transfers/ambiguous")
+
+        // Then it meets ADR 0001's dashboard targets
+        assertMeetsTargets(timings)
+    }
+
     private fun assertMeetsTargets(timings: List<Double>) {
         val summary = summary(timings)
         assertThat(percentile(timings, P95)).describedAs("p95 of %s", summary).isLessThan(P95_TARGET_MS)

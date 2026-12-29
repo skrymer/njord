@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { createAccount, importFile, listAccounts, listImports, moneyInOut, monthTransactions, type Options, undoImport, unpairTransfer } from '../sdk.gen';
-import type { CreateAccountData, CreateAccountResponse, ImportFileData, ImportFileResponse, ListAccountsData, ListAccountsResponse, ListImportsData, ListImportsResponse, MoneyInOutData, MoneyInOutResponse2, MonthTransactionsData, MonthTransactionsResponse, UndoImportData, UndoImportResponse, UnpairTransferData, UnpairTransferResponse } from '../types.gen';
+import { ambiguousTransfers, createAccount, importFile, listAccounts, listImports, moneyInOut, monthTransactions, type Options, pairTransfer, rejectMatch, undoImport, unpairTransfer } from '../sdk.gen';
+import type { AmbiguousTransfersData, AmbiguousTransfersResponse2, CreateAccountData, CreateAccountResponse, ImportFileData, ImportFileResponse, ListAccountsData, ListAccountsResponse, ListImportsData, ListImportsResponse, MoneyInOutData, MoneyInOutResponse2, MonthTransactionsData, MonthTransactionsResponse, PairTransferData, PairTransferResponse, RejectMatchData, RejectMatchResponse, UndoImportData, UndoImportResponse, UnpairTransferData, UnpairTransferResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -141,10 +141,53 @@ export const monthTransactionsOptions = (options: Options<MonthTransactionsData>
     queryKey: monthTransactionsQueryKey(options)
 });
 
+export const rejectMatchMutation = (options?: Partial<Options<RejectMatchData>>): UseMutationOptions<RejectMatchResponse, DefaultError, Options<RejectMatchData>> => {
+    const mutationOptions: UseMutationOptions<RejectMatchResponse, DefaultError, Options<RejectMatchData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await rejectMatch({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const ambiguousTransfersQueryKey = (options?: Options<AmbiguousTransfersData>) => createQueryKey('ambiguousTransfers', options);
+
+export const ambiguousTransfersOptions = (options?: Options<AmbiguousTransfersData>) => queryOptions<AmbiguousTransfersResponse2, DefaultError, AmbiguousTransfersResponse2, ReturnType<typeof ambiguousTransfersQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await ambiguousTransfers({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: ambiguousTransfersQueryKey(options)
+});
+
 export const unpairTransferMutation = (options?: Partial<Options<UnpairTransferData>>): UseMutationOptions<UnpairTransferResponse, DefaultError, Options<UnpairTransferData>> => {
     const mutationOptions: UseMutationOptions<UnpairTransferResponse, DefaultError, Options<UnpairTransferData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await unpairTransfer({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const pairTransferMutation = (options?: Partial<Options<PairTransferData>>): UseMutationOptions<PairTransferResponse, DefaultError, Options<PairTransferData>> => {
+    const mutationOptions: UseMutationOptions<PairTransferResponse, DefaultError, Options<PairTransferData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await pairTransfer({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

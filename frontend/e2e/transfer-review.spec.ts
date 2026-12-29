@@ -1,0 +1,172 @@
+import type { Page } from "@playwright/test"
+
+import { handleRejectMatch } from "@/api/generated/msw.gen"
+
+import { everyday } from "../test/mocks/handlers/accounts"
+import {
+  moneyThatPairs,
+  oneOutTwoIn,
+  transaction,
+  twoOutTwoIn,
+} from "../test/mocks/handlers/money-in-out"
+import { backendUnavailable } from "../test/mocks/responses"
+import { expectToScroll, isCutShort } from "./support/layout"
+import { expect, test } from "./support/network"
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-20T09:30:00Z"))
+})
+
+/** Opens the screen, and the review's sheet. */
+async function openReview(page: Page) {
+  await page.goto("/")
+  await page.getByRole("button", { name: "Review" }).click()
+  const sheet = page.getByRole("dialog", {
+    name: "Which of these are the same money?",
+  })
+  await expect(sheet).toBeVisible()
+  return sheet
+}
+
+test("the amounts are paired by keyboard alone, from Review to the note in its place", async ({
+  page,
+  network,
+}) => {
+  // Given two amounts to pair, and Review focused
+  network.use(...moneyThatPairs([...twoOutTwoIn(), ...oneOutTwoIn()]))
+  await page.goto("/")
+  await page.getByRole("button", { name: "Review" }).focus()
+  const sheet = page.getByRole("dialog")
+  const press = async (name: RegExp | string) => {
+    const button = sheet.getByRole("button", { name }).first()
+    await expect(async () => {
+      await page.keyboard.press("Tab")
+      await expect(button).toBeFocused({ timeout: 100 })
+    }).toPass()
+    await page.keyboard.press("Enter")
+  }
+
+  // When the user opens it, and pairs the first amount and then the second
+  await page.keyboard.press("Enter")
+  await press(/To Rabo from savings/)
+  await press(/Second top-up/)
+  await press("Pair")
+  await expect(sheet.getByRole("region")).toHaveCount(1)
+  await press(/Transfer to xx4021/)
+  await press(/Transfer from xx1187/)
+  await press("Pair")
+
+  // Then the sheet closes on the note, which has the focus
+  await expect(sheet).toBeHidden()
+  await expect(page.getByRole("status")).toBeFocused()
+
+  // And the month's money out counts neither amount any more
+  await expect(
+    page.getByRole("row", { name: /Transfer to xx4021/ })
+  ).toContainText("Transfer · Saver")
+  await expect(
+    page.getByRole("row", { name: /To Rabo from savings/ })
+  ).toContainText("Transfer · Rabo")
+
+  // And the note is gone once the user has left the screen
+  await page.getByRole("link", { name: "Imports" }).click()
+  await page.getByRole("link", { name: "Money in & out" }).click()
+  await expect(
+    page.getByRole("row", { name: /Transfer to xx4021/ })
+  ).toBeVisible()
+  await expect(page.getByRole("status")).toHaveCount(0)
+})
+
+test("a double-click on Review opens the sheet, and leaves it open with nothing chosen", async ({
+  page,
+  network,
+}) => {
+  // Given two amounts to pair
+  network.use(...moneyThatPairs([...twoOutTwoIn(), ...oneOutTwoIn()]))
+  await page.goto("/")
+
+  // When the user double-clicks Review
+  await page.getByRole("button", { name: "Review" }).dblclick({ delay: 60 })
+
+  // Then the sheet is open, not closing, with nothing chosen
+  const sheet = page.getByRole("dialog")
+  await expect(sheet.getByRole("region")).toHaveCount(2)
+  await expect(sheet).toHaveAttribute("data-state", "open")
+  await expect(sheet.getByRole("button", { pressed: true })).toHaveCount(0)
+})
+
+test("long descriptions and Account names wrap in the review and its note, uncut, in the smallest window", async ({
+  page,
+  network,
+}) => {
+  // Given a window 1024px wide, a page long enough to scroll, and an amount whose texts are long,
+  // one with nowhere to break
+  const account = {
+    ...everyday,
+    id: 9,
+    name: "Joint Offset Savings for the House and the Garden ".repeat(3).trim(),
+  }
+  const description = `Transfer to xx4021 ${"NetBankReference".repeat(8)}`
+  const [received, transferred, out] = oneOutTwoIn()
+  network.use(
+    ...moneyThatPairs([
+      received,
+      transferred,
+      { ...out, account, description },
+      ...Array.from({ length: 30 }, (_, i) =>
+        transaction(i + 101, "2026-12-01", `Coffee ${i + 1}`, -550)
+      ),
+    ])
+  )
+  await page.setViewportSize({ width: 1024, height: 768 })
+  const sheet = await openReview(page)
+  await expectToScroll(page)
+
+  // When the user looks at its two sides
+  const long = sheet.getByRole("button", { name: /NetBankReference/ })
+  const short = sheet.getByRole("button", { name: /Payment received/ })
+  await expect(short).toBeInViewport({ ratio: 1 })
+
+  // Then the long one is whole, beside the short one and clear of it
+  await expect(long).toBeInViewport({ ratio: 1 })
+  expect(await isCutShort(long)).toBe(false)
+  const [left, right] = [
+    (await long.boundingBox())!,
+    (await short.boundingBox())!,
+  ]
+  expect(left.x + left.width).toBeLessThanOrEqual(right.x + 1)
+
+  // And so is the note that names it
+  await long.click()
+  await short.click()
+  await sheet.getByRole("button", { name: "Pair", exact: true }).click()
+  await expect(sheet).toBeHidden()
+  const note = page.getByRole("status")
+  await expect(note).toBeInViewport({ ratio: 1 })
+  expect(await isCutShort(note)).toBe(false)
+})
+
+test("an answer given at the end of a review taller than the window shows its failure there", async ({
+  page,
+  network,
+}) => {
+  // Given a review that doesn't fit in a low window, and a backend that fails a rejection
+  network.use(...moneyThatPairs([...twoOutTwoIn(), ...oneOutTwoIn()]))
+  network.use(handleRejectMatch(() => backendUnavailable()))
+  await page.setViewportSize({ width: 1024, height: 480 })
+  const sheet = await openReview(page)
+  const last = sheet.getByRole("region", { name: "$500.00" })
+  const reject = last.getByRole("button", { name: "Not a transfer" })
+  await expect(reject).not.toBeInViewport({ ratio: 1 })
+
+  // When the user answers its last amount
+  await last.getByRole("button", { name: /Transfer to xx4021/ }).click()
+  await last.getByRole("button", { name: /Transfer from xx1187/ }).click()
+  await reject.click()
+
+  // Then the failure and its Retry are in view, without scrolling up to them
+  await expect(sheet.getByRole("alert")).toBeInViewport({ ratio: 1 })
+  await expect(sheet.getByRole("button", { name: "Retry" })).toBeInViewport({
+    ratio: 1,
+  })
+})

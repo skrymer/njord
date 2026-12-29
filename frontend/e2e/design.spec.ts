@@ -62,6 +62,32 @@ test("the sample Transfer has the app's own label, naming the other Account, and
   await expect(transfer.getByText("Uncategorised")).toBeVisible()
 })
 
+test("the sample of a rejected match has the app's own label, and keeps its sign", async ({
+  page,
+}) => {
+  // Given the design page, whose sample transactions include one whose match was rejected
+  await page.goto("/design")
+
+  // When its row shows
+  const samples = page.getByRole("row", { name: /Not a transfer · Everyday/ })
+
+  // Then its amount is money in
+  await expect(samples.filter({ hasText: "+80.00" })).not.toHaveCount(0)
+})
+
+test("the design page shows the app's own note of what an answer in the review did", async ({
+  page,
+}) => {
+  // Given the design page
+  await page.goto("/design")
+
+  // When its samples show
+  const note = page.getByRole("status").filter({ hasText: "njord paired it" })
+
+  // Then one is a note that names a pair njord made itself
+  await expect(note).toHaveCount(1)
+})
+
 test("the sample Transfer has no button, as no sheet opens from it here", async ({
   page,
 }) => {

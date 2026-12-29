@@ -116,7 +116,7 @@ class MoneyInOutControllerTest {
         assertThat(JsonPath.parse(own.single()).jsonString()).isEqualTo(
             """{"id":$november,"date":"2026-11-03","description":"Coffee Corner",""" +
                 """"account":{"id":${account.id},"name":"${account.name}","institution":"COMMBANK"},""" +
-                """"amountCents":-450,"category":"Uncategorised","transfer":null}""",
+                """"amountCents":-450,"category":"Uncategorised","transfer":null,"rejectedMatches":[]}""",
         )
     }
 

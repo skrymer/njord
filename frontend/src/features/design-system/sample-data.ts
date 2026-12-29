@@ -10,6 +10,8 @@ export type SampleTransaction = {
   account: string
   /** The Account on the other side of a paired Transfer. */
   transferWith?: string
+  /** The Account of the match the user rejected. */
+  notTransferWith?: string
   direction: Direction
   /** Whole cents, never negative: the direction carries the sign. */
   cents: number
@@ -71,6 +73,16 @@ export const transactions: SampleTransaction[] = [
     account: "NetBank Saver",
     direction: "in",
     cents: 4_312,
+  },
+  {
+    id: "t7",
+    date: "7 Dec",
+    description: "Transfer from J Citizen",
+    category: "Uncategorised",
+    account: "NetBank Saver",
+    notTransferWith: "Everyday",
+    direction: "in",
+    cents: 8_000,
   },
 ]
 

@@ -2,6 +2,7 @@ package io.github.skrymer.njord.accounts.api
 
 import io.github.skrymer.njord.accounts.ROWS_A_YEAR
 import io.github.skrymer.njord.accounts.datesOver
+import io.github.skrymer.njord.accounts.domain.Match
 import io.github.skrymer.njord.accounts.domain.Transfer
 import io.github.skrymer.njord.accounts.importedTransaction
 import io.github.skrymer.njord.accounts.service.AccountRepository
@@ -22,8 +23,8 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.measureTime
 
 /**
- * Unpairing a Transfer against ADR 0001's target for an edit: p95 under 100 ms over ten years of made-up data, 5,000
- * Imported transactions a year of which 500 are Transfers to another Account.
+ * Unpairing, pairing and rejecting a Transfer against ADR 0001's target for an edit: p95 under 100 ms over ten years
+ * of made-up data, 5,000 Imported transactions a year of which 500 are Transfers to another Account.
  * It runs in `performanceTest`, on a database of its own, never in the fast suite.
  */
 @Tag("performance")
@@ -43,7 +44,7 @@ class UnpairLatencyTest {
     lateinit var transfers: TransferRepository
 
     @Test
-    fun `unpairing answers at p95 under 100 ms over ten years of data`() {
+    fun `unpairing, pairing and rejecting each answer at p95 under 100 ms over ten years of data`() {
         // Given ten years of transactions, their Transfers paired
         val everyday = accounts.storeAccount()
         val saver = accounts.storeAccount()
@@ -59,20 +60,29 @@ class UnpairLatencyTest {
         transfers.pair(paired)
         assertThat(paired).hasSize(ROWS_A_YEAR)
 
-        // When the user unpairs one after another, once the backend is warmed up
-        val timings = paired.take(WARM_UP + SAMPLES).map { it.match }
-            .map { (out, into) ->
-                measureTime {
-                    val result = mvc.delete().uri("/api/transfers/$out/$into").with(localCaller()).exchange()
-                    assertThat(result).hasStatus(204)
-                }
-            }.drop(WARM_UP).sorted()
+        // When the user unpairs one after another, pairs each again, and says others are "Not a transfer"
+        val (edited, others) = paired.map { it.match }.chunked(WARM_UP + SAMPLES)
+        others.forEach { transfers.unpair(it) }
+        val timings = mapOf(
+            "unpair" to edited.timed { (out, into) -> mvc.delete().uri("/api/transfers/$out/$into") },
+            "pair" to edited.timed { (out, into) -> mvc.post().uri("/api/transfers/$out/$into") },
+            "reject" to others.timed { (out, into) -> mvc.post().uri("/api/rejected-matches/$out/$into") },
+        )
 
-        // Then 95 in 100 take under 100 ms
-        println("unpair, ${timings.size} calls: median ${timings[SAMPLES / 2]}, p95 ${timings[SAMPLES * 95 / 100 - 1]}")
-        assertThat(timings).hasSize(SAMPLES)
-        assertThat(timings[SAMPLES * 95 / 100 - 1]).isLessThan(100.milliseconds)
+        // Then 95 in 100 of each take under 100 ms
+        for ((edit, times) in timings) {
+            val p95 = times[SAMPLES * 95 / 100 - 1]
+            println("$edit, ${times.size} calls: median ${times[SAMPLES / 2]}, p95 $p95")
+            assertThat(times).describedAs(edit).hasSize(SAMPLES)
+            assertThat(p95).describedAs(edit).isLessThan(100.milliseconds)
+        }
     }
+
+    /** How long the [edit] of each of these took, shortest first, but for the first ones, which warm the backend up. */
+    private fun List<Match>.timed(edit: (Match) -> MockMvcTester.MockMvcRequestBuilder) =
+        map { match ->
+            measureTime { assertThat(edit(match).with(localCaller()).exchange()).hasStatus2xxSuccessful() }
+        }.drop(WARM_UP).sorted()
 
     private companion object {
         const val WARM_UP = 20

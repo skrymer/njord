@@ -12,6 +12,7 @@ import type {
   MonthTransactionResponse,
 } from "@/api/generated"
 import {
+  ambiguousTransfersOptions,
   moneyInOutOptions,
   monthTransactionsOptions,
   monthTransactionsQueryKey,
@@ -53,7 +54,9 @@ import { ImportDialog } from "@/features/imports"
 import { MonthsChart } from "./months-chart"
 import { monthName } from "./months"
 import { SignedAmount } from "./signed-amount"
-import { type OpenedTransfer, TransactionRow } from "./transaction-row"
+import { RejectedMatchSheet } from "./rejected-match-sheet"
+import { type OpenedRow, TransactionRow } from "./transaction-row"
+import { TransferReview } from "./transfer-review"
 import { TransferSheet } from "./transfer-sheet"
 
 /** The screen's shape while its months load: the chart, the cards and the table's rows. */
@@ -189,8 +192,8 @@ function MonthTransactions({
   const standIn = useStandInRows(month, data, isPending)
   const isLoading = isPending && !standIn
   const transactions = data ?? standIn ?? []
-  // Held here, not in its row, which is no Transfer any more once it is unpaired.
-  const [opened, setOpened] = useState<OpenedTransfer>()
+  // Held here, not in its row, which may have nothing to open once its Transfer or match changes.
+  const [opened, setOpened] = useState<OpenedRow>()
   return (
     <>
       {/* Above the rows, which stay: they are what the cards' figures add up. */}
@@ -259,15 +262,34 @@ function MonthTransactions({
         </Table>
       </Card>
       {opened && (
-        <TransferSheet
+        <OpenedRowSheet
           transaction={opened.transaction}
-          onClosed={(outcome) => {
-            opened.returnFocus(outcome)
+          onClosed={() => {
+            opened.returnFocus()
             setOpened(undefined)
           }}
         />
       )}
     </>
+  )
+}
+
+/** The sheet of an opened row: its Transfer's, or its rejected matches'. */
+function OpenedRowSheet({
+  transaction,
+  onClosed,
+}: {
+  transaction: MonthTransactionResponse
+  onClosed: () => void
+}) {
+  const { transfer } = transaction
+  return transfer ? (
+    <TransferSheet
+      transaction={{ ...transaction, transfer }}
+      onClosed={onClosed}
+    />
+  ) : (
+    <RejectedMatchSheet transaction={transaction} onClosed={onClosed} />
   )
 }
 
@@ -297,6 +319,8 @@ export function MoneyInOutScreen() {
     // The last day's months stay on screen while the new day's load.
     placeholderData: keepPreviousData,
   })
+  const toPair = useQuery(ambiguousTransfersOptions())
+  const screenFailed = isError || toPair.isError
   // And under the error when they fail: a failed query hands back no data, placeholder or not.
   const [lastLoaded, setLastLoaded] = useState(data)
   if (data && data !== lastLoaded) setLastLoaded(data)
@@ -321,12 +345,13 @@ export function MoneyInOutScreen() {
         </div>
       </header>
       {isPending && <MonthsLoading />}
-      {isError && (
+      {screenFailed && (
         <LoadError
           title="Money in & out couldn't load"
-          error={error}
+          error={error ?? toPair.error}
           onRetry={() => {
             void refetch()
+            void toPair.refetch()
             // The month's failure shows in this banner too, so its retry reads the month again.
             if (selected)
               void queryClient.refetchQueries({
@@ -339,6 +364,7 @@ export function MoneyInOutScreen() {
       )}
       {summary && selected && (
         <>
+          {toPair.data && <TransferReview groups={toPair.data} />}
           <MonthsChart
             months={months}
             totals={summary.totals}
@@ -346,7 +372,10 @@ export function MoneyInOutScreen() {
             onSelect={setChosen}
           />
           <MonthFigures month={selected} />
-          <MonthTransactions month={selected.month} screenFailed={isError} />
+          <MonthTransactions
+            month={selected.month}
+            screenFailed={screenFailed}
+          />
         </>
       )}
     </div>

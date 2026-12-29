@@ -27,6 +27,10 @@ fun MockMvcTester.partnersOf(account: Account, month: String): List<Long> =
 fun MockMvcTester.partnerTransactionsOf(account: Account, month: String): List<Long> =
     idsOf(account, month, "transfer.id")
 
+/** The id of the other side of each rejected match [account]'s transactions in [month] have. */
+fun MockMvcTester.rejectedMatchesOf(account: Account, month: String): List<Long> =
+    idsOf(account, month, "rejectedMatches[*].id")
+
 /** The ids of [account]'s transactions in [month], newest first. */
 fun MockMvcTester.transactionsOf(account: Account, month: String): List<Long> = idsOf(account, month, "id")
 

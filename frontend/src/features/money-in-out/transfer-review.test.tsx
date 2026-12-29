@@ -1,0 +1,474 @@
+import { screen, waitFor, within } from "@testing-library/react"
+import userEvent, { type UserEvent } from "@testing-library/user-event"
+
+import { pairTransfer } from "@/api/generated"
+import {
+  handleAmbiguousTransfers,
+  handlePairTransfer,
+  handleRejectMatch,
+} from "@/api/generated/msw.gen"
+
+import {
+  cannotPairReason,
+  moneyThatPairs,
+  oneOutTwoIn,
+  rejectedPairOf,
+  twoOutTwoIn,
+} from "../../../test/mocks/handlers/money-in-out"
+import { server } from "../../../test/mocks/node"
+import { backendUnavailable } from "../../../test/mocks/responses"
+import { renderWithProviders } from "../../../test/render"
+import { MoneyInOutScreen } from "./money-in-out-screen"
+
+/** Opens the screen, and the review's sheet. */
+async function openReview() {
+  const user = userEvent.setup()
+  renderWithProviders(<MoneyInOutScreen />)
+  await user.click(await screen.findByRole("button", { name: "Review" }))
+  const sheet = await screen.findByRole("dialog", {
+    name: "Which of these are the same money?",
+  })
+  return { user, sheet }
+}
+
+/** Chooses the transactions [descriptions] name in the group [amount]. */
+async function choose(
+  user: UserEvent,
+  amount: HTMLElement,
+  ...descriptions: RegExp[]
+) {
+  for (const name of descriptions)
+    await user.click(within(amount).getByRole("button", { name }))
+}
+
+describe("the review of ambiguous Transfers", () => {
+  beforeEach(() => {
+    // Only the date: the queries' and Testing Library's timers run as usual.
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date(2026, 11, 20, 9, 30))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it("is offered by a banner that counts the amounts to pair, not their transactions", async () => {
+    // Given 500.00 that could be a Transfer in two ways, and 80.00 that could be in four
+    server.use(...moneyThatPairs([...twoOutTwoIn(), ...oneOutTwoIn()]))
+
+    // When the screen opens
+    renderWithProviders(<MoneyInOutScreen />)
+    await screen.findByRole("region", { name: "December 2026" })
+
+    // Then a banner says there are 2, and what they count as meanwhile
+    await waitFor(() =>
+      expect(screen.queryByRole("status")).toHaveTextContent(
+        "2 amounts could be transfers in more than one wayThey count as money in or out until paired."
+      )
+    )
+  })
+
+  it("is offered for one amount in the singular, and not at all when there is none", async () => {
+    // Given one amount that could be a Transfer in two ways, and then none, as the baseline has
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+
+    // When the screen opens on each
+    const { unmount } = renderWithProviders(<MoneyInOutScreen />)
+    await waitFor(() =>
+      expect(screen.queryByRole("status")).toHaveTextContent(
+        "1 amount could be a transfer in more than one wayIt counts as money in or out until paired."
+      )
+    )
+    unmount()
+    server.resetHandlers()
+    renderWithProviders(<MoneyInOutScreen />)
+    await screen.findByRole("row", { name: /Groceries/ })
+
+    // Then the second time there is no banner
+    expect(screen.queryByText(/more than one way/)).not.toBeInTheDocument()
+  })
+
+  it("opens a sheet with a group for each amount, money out beside money in, each transaction once", async () => {
+    // Given 80.00 out twice that fits either of two in, and 500.00 out that fits either of two in
+    server.use(...moneyThatPairs([...twoOutTwoIn(), ...oneOutTwoIn()]))
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+
+    // When the user presses Review
+    await user.click(await screen.findByRole("button", { name: "Review" }))
+
+    // Then a sheet lists each amount's transactions, newest first, on the side they are on
+    const sheet = screen.queryByRole("dialog", {
+      name: "Which of these are the same money?",
+    })
+    expect(sheet).toBeVisible()
+    const listed = within(sheet!)
+      .getAllByRole("region")
+      .map((amount) => [
+        within(amount).getByRole("heading").textContent,
+        ...["Money out", "Money in"].map((side) =>
+          within(within(amount).getByRole("group", { name: side }))
+            .getAllByRole("button")
+            .map((one) => one.textContent)
+        ),
+      ])
+    expect(listed).toEqual([
+      [
+        "$80.00",
+        [
+          "Saver · 6 Dec 2026To Rabo from savings",
+          "Everyday · 5 Dec 2026To Rabo",
+        ],
+        ["Rabo · 8 Dec 2026Second top-up", "Rabo · 7 Dec 2026First top-up"],
+      ],
+      [
+        "$500.00",
+        ["Everyday · 1 Dec 2026Transfer to xx4021"],
+        [
+          "Rabo · 3 Dec 2026Payment received",
+          "Saver · 2 Dec 2026Transfer from xx1187",
+        ],
+      ],
+    ])
+  })
+
+  it("lets the user choose one on each side that fit each other, and only then pair or reject them", async () => {
+    // Given 80.00 out of Saver that only fits Rabo's second top-up, and out of Everyday that fits both
+    const [second, first, ofSaver, ofEveryday] = twoOutTwoIn()
+    server.use(
+      ...moneyThatPairs([second, ofEveryday, ...rejectedPairOf(ofSaver, first)])
+    )
+    const { user, sheet } = await openReview()
+    const button = (name: RegExp | string) =>
+      within(sheet).getByRole("button", { name })
+
+    // When the user chooses Saver's
+    await user.click(button(/To Rabo from savings/))
+
+    // Then it is chosen, only the second top-up can go with it, and there is nothing to pair yet
+    expect(button(/To Rabo from savings/)).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    )
+    expect(button(/First top-up/)).toBeDisabled()
+    expect(button(/Second top-up/)).toBeEnabled()
+    expect(button("Pair")).toBeDisabled()
+    expect(button("Not a transfer")).toBeDisabled()
+    expect(sheet).toHaveTextContent("Choose one on each side.")
+
+    // And with the second top-up chosen too, they can be paired or rejected
+    await user.click(button(/Second top-up/))
+    expect(button("Pair")).toBeEnabled()
+    expect(button("Not a transfer")).toBeEnabled()
+    expect(sheet).toHaveTextContent(
+      "Not a transfer can leave one match, which njord then pairs."
+    )
+
+    // And choosing Saver's again clears it, so the first top-up can be chosen instead
+    await user.click(button(/To Rabo from savings/))
+    expect(button(/First top-up/)).toBeEnabled()
+    expect(button("Pair")).toBeDisabled()
+  })
+
+  it("gives the focus back to Review when it is closed with amounts left", async () => {
+    // Given the review of 500.00
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+
+    // When the user closes it
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(sheet).not.toBeInTheDocument())
+
+    // Then Review has the focus
+    expect(screen.getByRole("button", { name: "Review" })).toHaveFocus()
+  })
+
+  it("takes a double-click on a transaction as choosing it, not as choosing and clearing it", async () => {
+    // Given the review of 500.00
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+
+    // When the user double-clicks its money out
+    const out = within(sheet).getByRole("button", { name: /to xx4021/ })
+    await user.dblClick(out)
+
+    // Then it is chosen
+    expect(out).toHaveAttribute("aria-pressed", "true")
+  })
+
+  it("pairs the two chosen, notes what njord then paired itself, and goes on with the next amount", async () => {
+    // Given 80.00 out twice that fits either of two in, and 500.00 out that fits either of two in
+    server.use(...moneyThatPairs([...twoOutTwoIn(), ...oneOutTwoIn()]))
+    const { user, sheet } = await openReview()
+    const first = within(sheet).getByRole("region", { name: "$80.00" })
+
+    // When the user pairs Saver's 80.00 with Rabo's second top-up
+    await choose(user, first, /To Rabo from savings/, /Second top-up/)
+    await user.click(within(first).getByRole("button", { name: "Pair" }))
+
+    // Then a note names the two, and the two njord paired as only they were left
+    await waitFor(() =>
+      expect(within(sheet).queryByRole("status")).toHaveTextContent(
+        "Paired: Saver, 6 Dec 2026 → Rabo, 8 Dec 2026" +
+          "That left only one match, so njord paired it: Everyday, 5 Dec 2026 → Rabo, 7 Dec 2026. Wrong? Unpair it from its row."
+      )
+    )
+
+    // And only 500.00 is left, in the sheet and in the banner, and the month shows the Transfers
+    await waitFor(() => expect(first).not.toBeInTheDocument())
+    expect(within(sheet).getByRole("region", { name: "$500.00" })).toBeVisible()
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(sheet).not.toBeInTheDocument())
+    expect(screen.getByRole("status")).toHaveTextContent(/^1 amount /)
+    for (const [description, account] of [
+      ["To Rabo from savings", "Rabo"],
+      ["Second top-up", "Saver"],
+      ["First top-up", "Everyday"],
+    ])
+      expect(
+        screen.getByRole("row", { name: new RegExp(description) })
+      ).toHaveTextContent(`${description}Transfer · ${account}`)
+  })
+
+  it("rejects the two chosen on Not a transfer, and says so, with what njord then paired", async () => {
+    // Given 80.00 out twice that fits either of two in, and 500.00 out that fits either of two in
+    server.use(...moneyThatPairs([...twoOutTwoIn(), ...oneOutTwoIn()]))
+    const { user, sheet } = await openReview()
+    const last = within(sheet).getByRole("region", { name: "$500.00" })
+
+    // When the user says 500.00 out of Everyday and into Saver are not a transfer
+    await choose(user, last, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(
+      within(last).getByRole("button", { name: "Not a transfer" })
+    )
+
+    // Then the note names the two, and that Everyday's is paired with Rabo's
+    await waitFor(() =>
+      expect(within(sheet).queryByRole("status")).toHaveTextContent(
+        "Not a transfer: Everyday, 1 Dec 2026 → Saver, 2 Dec 2026" +
+          "That left only one match, so njord paired it: Everyday, 1 Dec 2026 → Rabo, 3 Dec 2026. Wrong? Unpair it from its row."
+      )
+    )
+
+    // And its amount is gone from the sheet
+    await waitFor(() => expect(last).not.toBeInTheDocument())
+  })
+
+  it("closes after the last amount, its note in the banner's place until it is dismissed", async () => {
+    // Given 500.00 that fits either of two, the only amount left to pair
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+
+    // When the user pairs it
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+
+    // Then the sheet is gone, and the note is on the screen, focused, with no banner
+    await waitFor(() => expect(sheet).not.toBeInTheDocument())
+    const note = screen.getByRole("status")
+    expect(note).toHaveTextContent(
+      "Paired: Everyday, 1 Dec 2026 → Saver, 2 Dec 2026"
+    )
+    expect(note).toHaveFocus()
+    expect(screen.queryByText(/more than one way/)).not.toBeInTheDocument()
+
+    // And it goes when the user dismisses it
+    await user.click(within(note).getByRole("button", { name: "Dismiss" }))
+    expect(note).not.toBeInTheDocument()
+  })
+
+  it("says when an answer failed, keeps the two chosen, and sends it again on retry", async () => {
+    // Given 500.00 that fits either of two, and a backend that fails the first rejection
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+    server.use(handleRejectMatch(() => backendUnavailable(), { once: true }))
+
+    // When the user says two of them are not a transfer
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(
+      within(sheet).getByRole("button", { name: "Not a transfer" })
+    )
+
+    // Then the sheet says it wasn't saved, with the two still chosen
+    await waitFor(() =>
+      expect(within(sheet).queryByRole("alert")).toHaveAccessibleName(
+        "Your answer wasn't saved"
+      )
+    )
+    expect(
+      within(sheet)
+        .getAllByRole("button", { pressed: true })
+        .map((one) => one.textContent)
+    ).toEqual([
+      "Everyday · 1 Dec 2026Transfer to xx4021",
+      "Saver · 2 Dec 2026Transfer from xx1187",
+    ])
+
+    // And a retry rejects them, which closes the sheet on its note
+    await user.click(within(sheet).getByRole("button", { name: "Retry" }))
+    await waitFor(() => expect(sheet).not.toBeInTheDocument())
+    expect(screen.getByRole("status")).toHaveTextContent(/^Not a transfer: /)
+  })
+
+  it("stays open saying why when the two were paired elsewhere, with the amounts read again and no Retry", async () => {
+    // Given the review of 500.00, the only amount, which has been paired since it was read
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+    await pairTransfer({ path: { outId: 31, intoId: 33 } })
+
+    // When the user pairs its money out with the other money in
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+
+    // Then the sheet says why, with the amount gone, and nothing to retry
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(
+      cannotPairReason
+    )
+    await waitFor(() =>
+      expect(within(sheet).queryByRole("region")).not.toBeInTheDocument()
+    )
+    expect(sheet).toBeVisible()
+    expect(within(sheet).queryByRole("button", { name: "Retry" })).toBeNull()
+  })
+
+  it("shows nothing of itself while the amounts load, with the rest of the screen there", async () => {
+    // Given a backend that never answers which amounts there are to pair
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    server.use(handleAmbiguousTransfers(() => new Promise<never>(() => {})))
+
+    // When the screen's months and transactions are there
+    renderWithProviders(<MoneyInOutScreen />)
+    await screen.findByRole("row", { name: /Transfer to xx4021/ })
+
+    // Then there is no banner, no Review and no error
+    expect(screen.queryByText(/more than one way/)).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Review" })).toBeNull()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  it("fails to load as the screen does, whose Retry reads it again", async () => {
+    // Given a backend that fails the first read of the amounts to pair
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    server.use(
+      handleAmbiguousTransfers(() => backendUnavailable(), { once: true })
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+
+    // When the screen's months are there
+    await screen.findByRole("region", { name: "December 2026" })
+
+    // Then the screen's error says so, with no banner
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).toHaveAccessibleName(
+        "Money in & out couldn't load"
+      )
+    )
+    expect(screen.queryByText(/more than one way/)).not.toBeInTheDocument()
+
+    // And its Retry brings the banner instead
+    await user.click(screen.getByRole("button", { name: "Retry" }))
+    expect(await screen.findByText(/more than one way/)).toBeVisible()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  it("closes on its note when the answer worked but the screen couldn't be read again", async () => {
+    // Given the review of two amounts, and a backend that fails to read them again
+    server.use(...moneyThatPairs([...twoOutTwoIn(), ...oneOutTwoIn()]))
+    const { user, sheet } = await openReview()
+    server.use(
+      handleAmbiguousTransfers(() => backendUnavailable(), { once: true })
+    )
+    const last = within(sheet).getByRole("region", { name: "$500.00" })
+
+    // When the user pairs one of the two
+    await choose(user, last, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(last).getByRole("button", { name: "Pair" }))
+
+    // Then the sheet closes on the screen's error, with the note where the banner had an old count
+    await waitFor(() => expect(sheet).not.toBeInTheDocument())
+    expect(screen.getByRole("alert")).toHaveAccessibleName(
+      "Money in & out couldn't load"
+    )
+    expect(screen.getByRole("status")).toHaveTextContent(/^Paired: Everyday/)
+
+    // And once it is read again and the note dismissed, the banner has the amount left
+    await user.click(screen.getByRole("button", { name: "Retry" }))
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    )
+    await user.click(screen.getByRole("button", { name: "Dismiss" }))
+    expect(screen.getByRole("status")).toHaveTextContent(/^1 amount /)
+  })
+
+  it("takes no other answer until the amounts are read again, but can be closed meanwhile", async () => {
+    // Given the review of two amounts, and a backend that never answers the next read of them
+    server.use(...moneyThatPairs([...twoOutTwoIn(), ...oneOutTwoIn()]))
+    const { user, sheet } = await openReview()
+    server.use(handleAmbiguousTransfers(() => new Promise<never>(() => {})))
+    const last = within(sheet).getByRole("region", { name: "$500.00" })
+
+    // When the user pairs two, and that is done
+    await choose(user, last, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(last).getByRole("button", { name: "Pair" }))
+    await within(sheet).findByRole("status")
+
+    // Then none of the old amounts can be answered
+    expect(within(last).getByRole("button", { name: "Pair" })).toBeDisabled()
+    expect(
+      within(sheet).getByRole("button", { name: /First top-up/ })
+    ).toBeDisabled()
+
+    // And the sheet closes
+    await user.click(within(sheet).getByRole("button", { name: "Close" }))
+    await waitFor(() => expect(sheet).not.toBeInTheDocument())
+  })
+
+  it("says only what the last answer did: a failure replaces the note, and closing it clears both", async () => {
+    // Given the review of two amounts, the first of them paired, and then a backend that fails
+    server.use(...moneyThatPairs([...twoOutTwoIn(), ...oneOutTwoIn()]))
+    const { user, sheet } = await openReview()
+    const first = within(sheet).getByRole("region", { name: "$80.00" })
+    await choose(user, first, /To Rabo from savings/, /Second top-up/)
+    await user.click(within(first).getByRole("button", { name: "Pair" }))
+    await waitFor(() => expect(first).not.toBeInTheDocument())
+    server.use(handlePairTransfer(() => backendUnavailable()))
+
+    // When the pairing of the second amount fails
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+    await within(sheet).findByRole("alert")
+
+    // Then the first amount's note is gone
+    expect(within(sheet).queryByRole("status")).not.toBeInTheDocument()
+
+    // And a sheet opened again says nothing of the failure
+    await user.click(within(sheet).getByRole("button", { name: "Close" }))
+    await waitFor(() => expect(sheet).not.toBeInTheDocument())
+    await user.click(screen.getByRole("button", { name: "Review" }))
+    expect(
+      within(screen.getByRole("dialog")).queryByRole("alert")
+    ).not.toBeInTheDocument()
+  })
+
+  it("can't be closed, nor anything in it pressed, while an answer is sent", async () => {
+    // Given the review of two amounts, and a backend that never answers a pairing
+    server.use(...moneyThatPairs([...twoOutTwoIn(), ...oneOutTwoIn()]))
+    const { user, sheet } = await openReview()
+    server.use(handlePairTransfer(() => new Promise<never>(() => {})))
+    const last = within(sheet).getByRole("region", { name: "$500.00" })
+
+    // When the user pairs two, and then presses Escape
+    await choose(user, last, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(last).getByRole("button", { name: "Pair" }))
+    await waitFor(() =>
+      expect(
+        within(sheet).getByRole("button", { name: /First top-up/ })
+      ).toBeDisabled()
+    )
+    for (const one of within(sheet).getAllByRole("button"))
+      expect(one).toBeDisabled()
+    await user.keyboard("{Escape}")
+
+    // Then the sheet is still open, with no Close
+    expect(sheet).toBeVisible()
+    expect(within(sheet).queryByRole("button", { name: "Close" })).toBeNull()
+  })
+})

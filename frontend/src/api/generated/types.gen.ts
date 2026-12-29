@@ -10,6 +10,12 @@ export type Account = {
     name: string;
 };
 
+export type AmbiguousTransfersResponse = {
+    amountCents: number;
+    intos: Array<UnpairedTransactionResponse>;
+    outs: Array<UnpairedTransactionResponse>;
+};
+
 export type Import = {
     account: Account;
     added: number;
@@ -20,6 +26,10 @@ export type Import = {
     skipped: number;
     status: 'IMPORTED' | 'FLAGGED' | 'REFUSED' | 'UNDONE';
     undoable: boolean;
+};
+
+export type MatchAnsweredResponse = {
+    thenPaired: Array<PairedTransferResponse>;
 };
 
 export type MoneyInOutResponse = {
@@ -41,12 +51,23 @@ export type MonthTransactionResponse = {
     date: string;
     description: string;
     id: number;
+    rejectedMatches: Array<TransferResponse>;
     transfer?: TransferResponse | null;
 };
 
 export type NewAccount = {
     institution: 'COMMBANK';
     name: string;
+};
+
+export type PairedSideResponse = {
+    account: Account;
+    date: string;
+};
+
+export type PairedTransferResponse = {
+    into: PairedSideResponse;
+    out: PairedSideResponse;
 };
 
 export type TotalInOutResponse = {
@@ -58,6 +79,14 @@ export type TotalInOutResponse = {
 export type TransferResponse = {
     account: Account;
     amountCents: number;
+    date: string;
+    description: string;
+    id: number;
+};
+
+export type UnpairedTransactionResponse = {
+    account: Account;
+    candidateIds: Array<number>;
     date: string;
     description: string;
     id: number;
@@ -185,6 +214,41 @@ export type MonthTransactionsResponses = {
 
 export type MonthTransactionsResponse = MonthTransactionsResponses[keyof MonthTransactionsResponses];
 
+export type RejectMatchData = {
+    body?: never;
+    path: {
+        outId: number;
+        intoId: number;
+    };
+    query?: never;
+    url: '/api/rejected-matches/{outId}/{intoId}';
+};
+
+export type RejectMatchResponses = {
+    /**
+     * OK
+     */
+    200: MatchAnsweredResponse;
+};
+
+export type RejectMatchResponse = RejectMatchResponses[keyof RejectMatchResponses];
+
+export type AmbiguousTransfersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/transfers/ambiguous';
+};
+
+export type AmbiguousTransfersResponses = {
+    /**
+     * OK
+     */
+    200: Array<AmbiguousTransfersResponse>;
+};
+
+export type AmbiguousTransfersResponse2 = AmbiguousTransfersResponses[keyof AmbiguousTransfersResponses];
+
 export type UnpairTransferData = {
     body?: never;
     path: {
@@ -203,3 +267,22 @@ export type UnpairTransferResponses = {
 };
 
 export type UnpairTransferResponse = UnpairTransferResponses[keyof UnpairTransferResponses];
+
+export type PairTransferData = {
+    body?: never;
+    path: {
+        outId: number;
+        intoId: number;
+    };
+    query?: never;
+    url: '/api/transfers/{outId}/{intoId}';
+};
+
+export type PairTransferResponses = {
+    /**
+     * OK
+     */
+    200: MatchAnsweredResponse;
+};
+
+export type PairTransferResponse = PairTransferResponses[keyof PairTransferResponses];

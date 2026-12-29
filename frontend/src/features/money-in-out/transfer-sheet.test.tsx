@@ -14,6 +14,7 @@ import {
   pairOf,
   pairedTransfer,
   transaction,
+  unpairedAndTaken,
 } from "../../../test/mocks/handlers/money-in-out"
 import { server } from "../../../test/mocks/node"
 import { backendUnavailable } from "../../../test/mocks/responses"
@@ -84,7 +85,9 @@ describe("a Transfer's sheet", () => {
     await waitFor(() =>
       expect(cellIn(out, "Amount (AUD)")).toHaveTextContent("−1,500.00")
     )
-    expect(cellIn(out, "Description")).not.toHaveTextContent("Saver")
+    expect(cellIn(out, "Description")).toHaveTextContent(
+      /Not a transfer · Saver$/
+    )
     const into = await rowOf(/Transfer from xx1187/)
     expect(cellIn(into, "Amount (AUD)")).toHaveTextContent("+1,500.00")
 
@@ -248,7 +251,7 @@ describe("a Transfer's sheet", () => {
     expect(within(sheet!).getByRole("button", { name: "Unpair" })).toBeEnabled()
   })
 
-  it("puts the focus back on the row once it is unpaired, though the row is no Transfer any more", async () => {
+  it("puts the focus back on the row's description once it is unpaired, which opens the rejected match", async () => {
     // Given a Transfer's sheet
     server.use(...moneyThatUnpairs())
     const { user, sheet } = await openSheet()
@@ -261,13 +264,13 @@ describe("a Transfer's sheet", () => {
       expect(cellIn(row, "Amount (AUD)")).toHaveTextContent("−1,500.00")
     )
 
-    // Then the focus is on its row
-    expect(row).toHaveFocus()
+    // Then the focus is on its description
+    expect(within(row).getByRole("button")).toHaveFocus()
   })
 
-  it("keeps the focus on the row of a Transfer unpaired elsewhere, closed before the month is read again", async () => {
-    // Given a refused unpair, and a backend that holds the month's next read until let go
-    server.use(...moneyThatUnpairs())
+  it("moves the focus to the row of a Transfer unpaired elsewhere, closed before the month is read again, once it opens nothing", async () => {
+    // Given a refused unpair, its money in taken since, and a backend that holds the month's next read until let go
+    server.use(...moneyThatUnpairs(unpairedAndTaken()))
     const { user, sheet } = await openSheet()
     await unpairTransfer({ path: { outId: 22, intoId: 21 } })
     let letGo = () => {}
@@ -295,8 +298,9 @@ describe("a Transfer's sheet", () => {
   })
 
   it("moves the focus to the row when its Transfer turns out unpaired, the answer to the unpair lost", async () => {
-    // Given an unpair that worked though its answer never came, and a backend that holds the month's next read
-    server.use(...moneyThatUnpairs())
+    // Given an unpair that worked though its answer never came, its money in taken since, and a backend that
+    // holds the month's next read
+    server.use(...moneyThatUnpairs(unpairedAndTaken()))
     const { user, sheet } = await openSheet()
     const row = screen.getByRole<HTMLTableRowElement>("row", {
       name: /Transfer to xx4021 NetBank/,
@@ -367,7 +371,7 @@ describe("a Transfer's sheet", () => {
     // When the user unpairs it
     await user.click(within(sheet).getByRole("button", { name: "Unpair" }))
 
-    // Then the sheet is gone, and the focused row is a Transfer with Rabo
+    // Then the sheet is gone, and the row, its description focused, is a Transfer with Rabo
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     )
@@ -375,7 +379,7 @@ describe("a Transfer's sheet", () => {
     await waitFor(() =>
       expect(cellIn(row, "Description")).toHaveTextContent(/Transfer · Rabo$/)
     )
-    expect(row).toHaveFocus()
+    expect(within(row).getByRole("button")).toHaveFocus()
   })
 
   it("says what a Transfer is, and what unpairing it does", async () => {

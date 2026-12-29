@@ -57,11 +57,17 @@ class ImportsTest {
 
             override fun unpairedLike(match: Match) = error("not used")
 
+            override fun unpairedWithOpposite() = error("not used")
+
+            override fun unpairedOf(match: Match) = error("not used")
+
             override fun pair(transfers: List<Transfer>) = error("not used")
 
             override fun unpair(match: Match) = error("not used")
 
             override fun reject(match: Match) = error("not used")
+
+            override fun takeBackRejection(match: Match) = error("not used")
 
             override fun rejected() = error("not used")
         }

@@ -12,6 +12,15 @@ interface TransferRepository {
     /** Those of [unpaired] of the same amount as [match]'s two, in or out: all that could pair with either. */
     fun unpairedLike(match: Match): List<AccountTransaction>
 
+    /**
+     * Those of [unpaired] whose amount another Account has the other way, near enough in days to be a Transfer: all
+     * that have a candidate, and some whose match is rejected or whose opposite is paired.
+     */
+    fun unpairedWithOpposite(): List<AccountTransaction>
+
+    /** Those of [unpaired] that are [match]'s own two: fewer when one is paired, or no longer held. */
+    fun unpairedOf(match: Match): List<AccountTransaction>
+
     /** Stores [transfers], whose transactions are then paired. */
     fun pair(transfers: List<Transfer>)
 
@@ -20,6 +29,9 @@ interface TransferRepository {
 
     /** Remembers that the user rejected [match], for as long as both its transactions are held. */
     fun reject(match: Match)
+
+    /** Forgets that the user rejected [match], if they did. */
+    fun takeBackRejection(match: Match)
 
     /** Every match the user rejected. */
     fun rejected(): Set<Match>

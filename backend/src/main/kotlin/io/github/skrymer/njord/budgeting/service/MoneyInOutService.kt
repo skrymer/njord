@@ -20,6 +20,9 @@ class MoneyInOutService(private val transactions: ImportedTransactions) {
     }
 
     /** Every Account's transactions in [month]; none has a Category but Uncategorised yet. */
-    fun transactionsIn(month: YearMonth): List<MonthTransaction> =
-        transactions.dated(month.atDay(1), month.atEndOfMonth()).map { MonthTransaction(it, Category.UNCATEGORISED) }
+    fun transactionsIn(month: YearMonth): List<MonthTransaction> {
+        val rejected = transactions.rejectedMatches(month.atDay(1), month.atEndOfMonth())
+        return transactions.dated(month.atDay(1), month.atEndOfMonth())
+            .map { MonthTransaction(it, Category.UNCATEGORISED, rejected[it.id].orEmpty()) }
+    }
 }
