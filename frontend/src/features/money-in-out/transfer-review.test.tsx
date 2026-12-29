@@ -504,6 +504,11 @@ describe("the review of ambiguous Transfers", () => {
     )
     expect(sheet).toBeVisible()
     expect(within(sheet).queryByRole("button", { name: "Retry" })).toBeNull()
+
+    // And the reason is still there once nothing is left
+    expect(within(sheet).queryByRole("alert")).toHaveTextContent(
+      cannotPairReason
+    )
   })
 
   it("leaves the focus on the screen's heading when it is closed with nothing left to pair", async () => {
@@ -752,6 +757,64 @@ describe("the review of ambiguous Transfers", () => {
     // And the sheet closes
     await user.click(within(sheet).getByRole("button", { name: "Close" }))
     await waitFor(() => expect(sheet).not.toBeInTheDocument())
+  })
+
+  it("keeps the last answer's note when it is closed and opened again before all is read again", async () => {
+    // Given the review of the only amount, and a backend that is slow to read what is left
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+    let readAgain = () => {}
+    server.use(
+      handleAmbiguousTransfers(async () => {
+        await new Promise<void>((resolve) => (readAgain = resolve))
+        return undefined
+      })
+    )
+
+    // When the user pairs two, closes the sheet and presses Review meanwhile, and all is then read
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+    await within(sheet).findByRole("status")
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(sheet).not.toBeInTheDocument())
+    await user.click(screen.getByRole("button", { name: "Review" }))
+    const again = await screen.findByRole("dialog")
+    readAgain()
+    await waitFor(() => expect(again).not.toBeInTheDocument())
+
+    // Then the note says what was paired
+    expect(screen.queryByRole("status")).toHaveTextContent(
+      /^Paired: Everyday, 1 Dec 2026 → Saver/
+    )
+  })
+
+  it("gives the note the focus when it replaces a Review that had it", async () => {
+    // Given the only amount paired, and the sheet closed before a slow backend says none is left
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+    let readAgain = () => {}
+    server.use(
+      handleAmbiguousTransfers(async () => {
+        await new Promise<void>((resolve) => (readAgain = resolve))
+        return undefined
+      })
+    )
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+    await within(sheet).findByRole("status")
+    await user.keyboard("{Escape}")
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Review" })).toHaveFocus()
+    )
+
+    // When it is read, and Review goes
+    readAgain()
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Review" })).toBeNull()
+    )
+
+    // Then the note in its place has the focus
+    expect(screen.getByRole("status")).toHaveFocus()
   })
 
   it("says only what the last answer did: a failure replaces the note, and closing it clears both", async () => {

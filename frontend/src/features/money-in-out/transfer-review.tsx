@@ -1,4 +1,4 @@
-import { type Ref, type RefObject, useRef, useState } from "react"
+import { type Ref, type RefObject, useEffect, useRef, useState } from "react"
 import { type QueryKey, useQueryClient } from "@tanstack/react-query"
 import { ArrowLeftRightIcon } from "lucide-react"
 
@@ -128,6 +128,12 @@ export function TransferReview({
     )
     if (left?.length === 0 || failed) setShowing("note")
   })
+  useEffect(() => {
+    // The note takes Review's place, and its focus: Review is gone by now, or about to go.
+    const focused = document.activeElement
+    if (focused === document.body || focused === review.current)
+      note.current?.focus()
+  }, [showing])
   return (
     <>
       {showing === "note" && outcome && (
@@ -143,7 +149,8 @@ export function TransferReview({
           ref={review}
           groups={groups}
           onReview={() => {
-            reset()
+            // One that worked is still to end on its note, once all is read again.
+            if (!isBusy || answer.isError) reset()
             setShowing("sheet")
           }}
         />
