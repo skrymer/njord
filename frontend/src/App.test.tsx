@@ -1,10 +1,9 @@
-import "../test/node-uploads"
-
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import { handleListAccounts, handleMoneyInOut } from "@/api/generated/msw.gen"
 
+import { importIntoEveryday } from "../test/import-csv"
 import { server } from "../test/mocks/node"
 import { backendUnavailable } from "../test/mocks/responses"
 import { renderWithProviders } from "../test/render"
@@ -102,17 +101,7 @@ it("leaves the sidebar's Accounts as they were when Money in & out's error is re
   await within(sidebar).findByText("Everyday")
   await screen.findByRole("cell", { name: "Rent" })
   server.use(handleMoneyInOut(() => backendUnavailable(), { once: true }))
-  await user.click(screen.getByRole("button", { name: "Import CSV" }))
-  const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
-  await user.upload(
-    within(dialog).getByLabelText("CommBank CSV file"),
-    new File(["x"], "statement.csv", { type: "text/csv" })
-  )
-  await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
-  await user.click(await screen.findByRole("option", { name: "Everyday" }))
-  await user.click(within(dialog).getByRole("button", { name: "Import" }))
-  await within(dialog).findByRole("status", { name: "Imported" })
-  await user.keyboard("{Escape}")
+  await importIntoEveryday(user)
   const alert = await screen.findByRole("alert", {
     name: "Money in & out couldn't load",
   })
