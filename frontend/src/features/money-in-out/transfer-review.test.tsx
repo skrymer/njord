@@ -589,6 +589,24 @@ describe("the review of ambiguous Transfers", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus()
   })
 
+  it("keeps the focus in the sheet when a refusal leaves nothing to pair in it", async () => {
+    // Given the review of the only amount, which was paired elsewhere
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+    await pairTransfer({ path: { outId: 31, intoId: 33 } })
+
+    // When the user pairs it, is refused, and the amount goes with the button that had the focus
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+    await waitFor(() =>
+      expect(within(sheet).queryByRole("region")).not.toBeInTheDocument()
+    )
+
+    // Then Tab goes on in the sheet, to its Close, and not on the screen behind it
+    await user.tab()
+    expect(within(sheet).getByRole("button", { name: "Close" })).toHaveFocus()
+  })
+
   it("gives the screen's heading the focus when Review goes after a refusal that left nothing to pair", async () => {
     // Given the only amount refused, as it was paired elsewhere, and the sheet closed before a slow
     // backend says none is left
