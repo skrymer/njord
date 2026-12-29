@@ -589,6 +589,37 @@ describe("the review of ambiguous Transfers", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus()
   })
 
+  it("gives the screen's heading the focus when Review goes after a refusal that left nothing to pair", async () => {
+    // Given the only amount refused, as it was paired elsewhere, and the sheet closed before a slow
+    // backend says none is left
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+    await pairTransfer({ path: { outId: 31, intoId: 33 } })
+    let readAgain = () => {}
+    server.use(
+      handleAmbiguousTransfers(async () => {
+        await new Promise<void>((resolve) => (readAgain = resolve))
+        return undefined
+      })
+    )
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+    await within(sheet).findByRole("alert")
+    await user.keyboard("{Escape}")
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Review" })).toHaveFocus()
+    )
+
+    // When it is read, and Review goes
+    readAgain()
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Review" })).toBeNull()
+    )
+
+    // Then the heading has the focus
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus()
+  })
+
   it("leaves the screen's heading out of what Tab reaches", async () => {
     // Given the screen with an amount to pair
     server.use(...moneyThatPairs(oneOutTwoIn()))
