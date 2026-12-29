@@ -840,6 +840,43 @@ describe("the review of ambiguous Transfers", () => {
     expect(screen.getByRole("status")).toHaveFocus()
   })
 
+  it("gives the note the focus when Review went before the rest was read", async () => {
+    // Given the only amount paired, and the sheet closed before a backend slow to say none is left, and
+    // slower with the months
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+    let readAgain = () => {}
+    let readMonths = () => {}
+    server.use(
+      handleAmbiguousTransfers(async () => {
+        await new Promise<void>((resolve) => (readAgain = resolve))
+        return undefined
+      }),
+      handleMoneyInOut(async () => {
+        await new Promise<void>((resolve) => (readMonths = resolve))
+        return undefined
+      })
+    )
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+    await within(sheet).findByRole("status")
+    await user.keyboard("{Escape}")
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Review" })).toHaveFocus()
+    )
+
+    // When Review goes, and the months are read after it
+    readAgain()
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Review" })).toBeNull()
+    )
+    readMonths()
+
+    // Then the note has the focus
+    const note = await screen.findByRole("status")
+    expect(note).toHaveFocus()
+  })
+
   it("says only what the last answer did: a failure replaces the note, and closing it clears both", async () => {
     // Given the review of two amounts, the first of them paired, and then a backend that fails
     server.use(...moneyThatPairs([...twoOutTwoIn(), ...oneOutTwoIn()]))
