@@ -127,6 +127,9 @@ export function TransferReview({
     )
     if (left?.length === 0 || failed) setShowing("note")
   })
+  // Opened again before a refused answer's amounts are read, it can turn out to have nothing in it.
+  const isEmpty = groups.length === 0 && !isBusy && !outcome && !answer.isError
+  if (showing === "sheet" && isEmpty) setShowing("banner")
   // Not under the note when they couldn't be read again: they count the amount answered too.
   const isOffered = groups.length > 0 && !(showing === "note" && isStale)
   useEffect(() => {

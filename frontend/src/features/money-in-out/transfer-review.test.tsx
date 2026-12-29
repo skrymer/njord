@@ -511,6 +511,36 @@ describe("the review of ambiguous Transfers", () => {
     )
   })
 
+  it("closes when it is opened again after a refusal, and nothing turns out to be left", async () => {
+    // Given the only amount refused, as it was paired elsewhere, and a backend slow to say none is left
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+    await pairTransfer({ path: { outId: 31, intoId: 33 } })
+    let readAgain = () => {}
+    server.use(
+      handleAmbiguousTransfers(async () => {
+        await new Promise<void>((resolve) => (readAgain = resolve))
+        return undefined
+      })
+    )
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+    await within(sheet).findByRole("alert")
+
+    // When the user closes the sheet and opens it again, and only then it is read
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(sheet).not.toBeInTheDocument())
+    await user.click(screen.getByRole("button", { name: "Review" }))
+    const again = screen.getByRole("dialog")
+    readAgain()
+    await waitFor(() =>
+      expect(within(again).queryByRole("region")).not.toBeInTheDocument()
+    )
+
+    // Then there is no empty sheet
+    await waitFor(() => expect(again).not.toBeInTheDocument())
+  })
+
   it("leaves the focus on the screen's heading when it is closed with nothing left to pair", async () => {
     // Given the review of the only amount, refused as it was paired elsewhere, so none is left
     server.use(...moneyThatPairs(oneOutTwoIn()))
