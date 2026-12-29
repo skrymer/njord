@@ -5,7 +5,7 @@ import type {
   UnpairedTransactionResponse,
 } from "@/api/generated"
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
+import { Toggle } from "@/components/ui/toggle"
 
 import { dayName } from "./months"
 import type { Verdict } from "./outcome-note"
@@ -54,16 +54,13 @@ function ChoiceOf({
         // By id: a read brings new objects, and what was chosen stays so.
         const isChosen = id === chosen?.id
         return (
-          <button
+          <Toggle
             key={id}
-            type="button"
-            aria-pressed={isChosen}
+            variant="outline"
+            pressed={isChosen}
             disabled={other && !other.candidateIds.includes(id)}
-            onClick={() => onChoose(isChosen ? undefined : transaction)}
-            className={cn(
-              "flex cursor-pointer flex-col rounded-lg border p-3 text-left hover:bg-muted disabled:pointer-events-none disabled:opacity-50",
-              isChosen && "border-primary bg-primary/5"
-            )}
+            onPressedChange={(next) => onChoose(next ? transaction : undefined)}
+            className="h-auto cursor-pointer flex-col items-start justify-start gap-0 p-3 text-left whitespace-normal aria-pressed:border-primary aria-pressed:bg-primary/5 data-[state=on]:bg-primary/5"
           >
             <span className="text-label wrap-anywhere">
               {account.name} · {dayName(date)}
@@ -71,7 +68,7 @@ function ChoiceOf({
             <span className="text-caption wrap-anywhere text-muted-foreground">
               {description}
             </span>
-          </button>
+          </Toggle>
         )
       })}
     </div>
