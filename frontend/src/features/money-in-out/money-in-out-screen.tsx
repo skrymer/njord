@@ -13,7 +13,9 @@ import type {
 } from "@/api/generated"
 import {
   ambiguousTransfersOptions,
+  ambiguousTransfersQueryKey,
   moneyInOutOptions,
+  moneyInOutQueryKey,
   monthTransactionsOptions,
   monthTransactionsQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen"
@@ -366,7 +368,17 @@ export function MoneyInOutScreen() {
       {summary && selected && (
         <>
           {toPair.data && (
-            <TransferReview groups={toPair.data} isStale={toPair.isError} />
+            <TransferReview
+              groups={toPair.data}
+              isStale={toPair.isError}
+              figures={[
+                moneyInOutQueryKey({ query: { today } }),
+                monthTransactionsQueryKey({
+                  query: { month: selected.month },
+                }),
+                ambiguousTransfersQueryKey(),
+              ]}
+            />
           )}
           <MonthsChart
             months={months}

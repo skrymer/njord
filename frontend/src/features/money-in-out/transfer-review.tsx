@@ -1,5 +1,5 @@
 import { type Ref, useRef, useState } from "react"
-import { useQueryClient } from "@tanstack/react-query"
+import { type QueryKey, useQueryClient } from "@tanstack/react-query"
 import { ArrowLeftRightIcon } from "lucide-react"
 
 import type { AmbiguousTransfersResponse } from "@/api/generated"
@@ -59,14 +59,17 @@ function ReviewBanner({
 
 /**
  * The [groups] of transactions the user is to pair, each of one amount: a banner, and its sheet. They
- * are an earlier read's when [isStale].
+ * are an earlier read's when [isStale]. The screen reads its [figures], the groups among them, by
+ * these keys.
  */
 export function TransferReview({
   groups,
   isStale,
+  figures,
 }: {
   groups: AmbiguousTransfersResponse[]
   isStale: boolean
+  figures: QueryKey[]
 }) {
   const [showing, setShowing] = useState<"banner" | "sheet" | "note">("banner")
   const note = useRef<HTMLDivElement>(null)
@@ -75,8 +78,8 @@ export function TransferReview({
   const [isRereading, setIsRereading] = useState(false)
   /**
    * Reads all again, the fieldset disabled until it is: the amounts in it may be answered already.
-   * An answer that was [saved] ends on the note with none left to pair, or when what is left can't
-   * be read.
+   * An answer that was [saved] ends on the note with none left to pair, or when one of the [figures]
+   * can't be read, so the screen's error shows.
    */
   const rereadAfter = async (saved: boolean) => {
     setIsRereading(true)
@@ -84,10 +87,9 @@ export function TransferReview({
     setIsRereading(false)
     if (!saved) return
     const left = queryClient.getQueryData(ambiguousTransfersOptions().queryKey)
-    const failed = queryClient
-      .getQueryCache()
-      .findAll({ type: "active" })
-      .some(({ state }) => state.status === "error")
+    const failed = figures.some(
+      (queryKey) => queryClient.getQueryState(queryKey)?.status === "error"
+    )
     if (left?.length === 0 || failed) setShowing("note")
   }
   // Not awaited: the answer stands whether or not the rest can be read again. A refused one is

@@ -7,10 +7,13 @@ import { handlePairTransfer } from "@/api/generated/msw.gen"
 import {
   cannotPairReason,
   moneyThatPairs,
+  oneOutRejectedWithTwo,
+  rejectedPairOf,
+  twoOutTwoIn,
   unpairedTransfer,
 } from "../../../test/mocks/handlers/money-in-out"
 import { server } from "../../../test/mocks/node"
-import { backendUnavailable } from "../../../test/mocks/responses"
+import { backendUnavailable, problem } from "../../../test/mocks/responses"
 import { renderWithProviders } from "../../../test/render"
 import { cellIn, rowOf } from "../../../test/table"
 import { MoneyInOutScreen } from "./money-in-out-screen"
@@ -48,6 +51,30 @@ describe("a transaction whose match the user rejected", () => {
     expect(cellIn(out, "Amount (AUD)")).toHaveTextContent("−1,500.00")
     expect(cellIn(into, "Description")).toHaveTextContent(
       /Not a transfer · Everyday$/
+    )
+  })
+
+  it("names an Account once, though matches with two of its transactions were rejected", async () => {
+    // Given 80.00 out of Saver, whose matches with both of Rabo's were rejected
+    const [second, first, ofSaver] = twoOutTwoIn()
+    const rejected = [second, first].map((of) => rejectedPairOf(ofSaver, of))
+    server.use(
+      ...moneyThatPairs([
+        ...rejected.map(([, into]) => into),
+        {
+          ...ofSaver,
+          rejectedMatches: rejected.flatMap(([out]) => out.rejectedMatches),
+        },
+      ])
+    )
+
+    // When the screen opens on it
+    renderWithProviders(<MoneyInOutScreen />)
+
+    // Then its label has Rabo once
+    const row = await rowOf(/To Rabo from savings/)
+    expect(cellIn(row, "Description")).toHaveTextContent(
+      /Not a transfer · Rabo$/
     )
   })
 
@@ -122,6 +149,29 @@ describe("a transaction whose match the user rejected", () => {
     )
     expect(within(sheet).queryByRole("button", { name: "Retry" })).toBeNull()
     expect(within(sheet).queryByRole("button", { name: "Pair" })).toBeNull()
+  })
+
+  it("still offers Pair on the other matches once one of them is refused", async () => {
+    // Given 500.00 out of Everyday whose matches with Rabo's and Saver's were both rejected
+    server.use(...moneyThatPairs(oneOutRejectedWithTwo()))
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+    await user.click(await rowOf(/Transfer to xx4021/))
+    const sheet = await screen.findByRole("dialog", { name: "Not a transfer" })
+    server.use(
+      handlePairTransfer(() => problem(409, cannotPairReason), { once: true })
+    )
+    const [, refused, other] = within(sheet).getAllByRole("listitem")
+
+    // When pairing with the first is refused, as it was paired elsewhere
+    await user.click(within(refused).getByRole("button", { name: "Pair" }))
+    await within(sheet).findByRole("alert")
+
+    // Then only the second can still be paired
+    expect(within(refused).queryByRole("button", { name: "Pair" })).toBeNull()
+    const left = within(other).queryByRole("button", { name: "Pair" })
+    expect(left).toBeInTheDocument()
+    expect(left).toBeEnabled()
   })
 
   it("can't be closed, nor its two paired again, while the pairing runs", async () => {

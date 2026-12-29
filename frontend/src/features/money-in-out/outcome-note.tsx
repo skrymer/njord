@@ -26,7 +26,7 @@ const pairOf = ({ out, into }: PairedTransferResponse) =>
   `${named(out)} → ${named(into)}`
 
 /**
- * Says what the last answer did, as the transactions it was about are gone from the review. With
+ * Says what the last answer did, since those it paired are gone from what is left to pair. With
  * [onDismiss] it has a button that does it.
  */
 export function OutcomeNote({
@@ -51,8 +51,9 @@ export function OutcomeNote({
       <p>
         <span className="text-label">{outcome.verdict}:</span> {pairOf(outcome)}
       </p>
-      {outcome.thenPaired.map((pair) => (
-        <p key={pairOf(pair)} className="flex gap-2">
+      {/* By place: two can read the same, and the lines hold no state. */}
+      {outcome.thenPaired.map((pair, line) => (
+        <p key={line} className="flex gap-2">
           <ArrowLeftRightIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>
             That left only one match, so njord paired it: {pairOf(pair)}. Wrong?

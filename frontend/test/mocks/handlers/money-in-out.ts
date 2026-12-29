@@ -308,6 +308,16 @@ export function oneOutTwoIn(): MonthTransactionResponse[] {
   ]
 }
 
+/** [oneOutTwoIn], the user having rejected both its matches. */
+export function oneOutRejectedWithTwo(): MonthTransactionResponse[] {
+  const [ofRabo, ofSaver, out] = oneOutTwoIn()
+  return [
+    rejectedPairOf(out, ofRabo)[1],
+    rejectedPairOf(out, ofSaver)[1],
+    { ...out, rejectedMatches: [sideOf(ofRabo), sideOf(ofSaver)] },
+  ]
+}
+
 /** 80.00 out of Everyday and out of Saver, each fitting both of Rabo's money in. */
 export function twoOutTwoIn(): MonthTransactionResponse[] {
   return [

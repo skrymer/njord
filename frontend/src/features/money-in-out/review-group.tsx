@@ -51,7 +51,8 @@ function ChoiceOf({
       </p>
       {transactions.map((transaction) => {
         const { id, account, date, description } = transaction
-        const isChosen = transaction === chosen
+        // By id: a read brings new objects, and what was chosen stays so.
+        const isChosen = id === chosen?.id
         return (
           <button
             key={id}

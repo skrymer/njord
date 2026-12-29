@@ -2,7 +2,10 @@ import { useRef } from "react"
 import { format, parseISO } from "date-fns"
 import { ArrowLeftRightIcon } from "lucide-react"
 
-import type { MonthTransactionResponse } from "@/api/generated"
+import type {
+  MonthTransactionResponse,
+  TransferResponse,
+} from "@/api/generated"
 import { Amount } from "@/components/amount"
 import { TableCell, TableRow } from "@/components/ui/table"
 
@@ -116,6 +119,12 @@ function selectedText(row: HTMLTableRowElement, down: Point, up: Point) {
   )
 }
 
+/** The Accounts of [matches], each once, or nothing when there are none. */
+function accountsOf(matches: TransferResponse[]) {
+  const names = new Set(matches.map(({ account }) => account.name))
+  return names.size > 0 ? [...names].join(", ") : undefined
+}
+
 /** The [transaction] whose row was opened: one of a Transfer's sides, or of a rejected match's. */
 export type OpenedRow = {
   transaction: MonthTransactionResponse
@@ -174,9 +183,7 @@ export function TransactionRow({
         <TransactionDescription
           description={description}
           transferWith={transfer?.account.name}
-          notTransferWith={rejectedMatches
-            .map((match) => match.account.name)
-            .join(", ")}
+          notTransferWith={accountsOf(rejectedMatches)}
           opensSheet={opensSheet}
         />
       </TableCell>

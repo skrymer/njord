@@ -34,6 +34,9 @@ export function RejectedMatchSheet({
     const [out, into] = outAndInto(transaction, match)
     pair.mutate({ path: { outId: out.id, intoId: into.id } })
   }
+  /** Whether the last pairing sent was with [match]. */
+  const wasSentWith = ({ id }: TransferResponse) =>
+    pair.variables?.path.outId === id || pair.variables?.path.intoId === id
   return (
     <RowSheet
       title="Not a transfer"
@@ -53,7 +56,7 @@ export function RejectedMatchSheet({
         {transaction.rejectedMatches.map((match) => (
           <Side key={match.id} side={match}>
             {/* Refused, one of them was paired elsewhere, so the two are no match to pair. */}
-            {!refusedAgain(pair.error) && (
+            {!(refusedAgain(pair.error) && wasSentWith(match)) && (
               <Button
                 variant="outline"
                 size="sm"
