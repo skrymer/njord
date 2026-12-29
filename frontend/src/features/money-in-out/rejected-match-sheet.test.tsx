@@ -113,6 +113,29 @@ describe("a transaction whose match the user rejected", () => {
     ).toHaveTextContent(/^1,500\.00$/)
   })
 
+  it("stays open on a note when njord then paired two others itself", async () => {
+    // Given 80.00 whose rejected match, once paired, leaves two others with only each other
+    const [second, first, ofSaver, ofEveryday] = twoOutTwoIn()
+    server.use(
+      ...moneyThatPairs([second, ofEveryday, ...rejectedPairOf(ofSaver, first)])
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<MoneyInOutScreen />)
+    await user.click(await rowOf(/To Rabo from savings/))
+    const sheet = await screen.findByRole("dialog", { name: "Not a transfer" })
+
+    // When the user pairs it
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+
+    // Then the sheet names the two, and the two njord paired, with nothing more to pair
+    await waitFor(() =>
+      expect(within(sheet).queryByRole("status")).toHaveTextContent(
+        /^Paired: Saver, 6 Dec 2026 → Rabo, 7 Dec 2026That left only one match, so njord paired it: Everyday, 5 Dec 2026 → Rabo, 8 Dec 2026\./
+      )
+    )
+    expect(within(sheet).queryByRole("button", { name: "Pair" })).toBeNull()
+  })
+
   it("says when the pairing failed, and pairs the two on retry", async () => {
     // Given the sheet of a rejected match, and a backend that fails the first pairing
     server.use(...moneyThatPairs(unpairedTransfer()))

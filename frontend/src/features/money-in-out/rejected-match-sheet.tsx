@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { useDialogMutation } from "@/hooks/use-dialog-mutation"
 import { useRereadAll } from "@/hooks/use-reread-all"
 
+import { OutcomeNote } from "./outcome-note"
 import { RowSheet, Side } from "./row-sheet"
 import { outAndInto } from "./sides"
 
@@ -27,7 +28,10 @@ export function RejectedMatchSheet({
   const [open, setOpen] = useState(true)
   const pair = useDialogMutation({
     ...pairTransferMutation(),
-    onSuccess: () => setOpen(false),
+    // It stays to say what njord then paired itself, which leaves the totals too.
+    onSuccess: ({ thenPaired }) => {
+      if (thenPaired.length === 0) setOpen(false)
+    },
     onSettled: useRereadAll(),
   })
   const pairWith = (match: TransferResponse) => {
@@ -37,6 +41,27 @@ export function RejectedMatchSheet({
   /** Whether the last pairing sent was with [match]. */
   const wasSentWith = ({ id }: TransferResponse) =>
     pair.variables?.path.outId === id || pair.variables?.path.intoId === id
+  const paired = transaction.rejectedMatches.find(wasSentWith)
+  // Not when it paired none: the sheet is on its way out, and changes no more.
+  if (paired && pair.data?.thenPaired.length) {
+    const [out, into] = outAndInto(transaction, paired)
+    return (
+      <RowSheet
+        title="Paired"
+        description="These two are a transfer now, so neither counts as money in or out."
+        open={open}
+        isPending={false}
+        onOpenChange={setOpen}
+        onClosed={onClosed}
+      >
+        <div className="px-4">
+          <OutcomeNote
+            outcome={{ verdict: "Paired", out, into, ...pair.data }}
+          />
+        </div>
+      </RowSheet>
+    )
+  }
   return (
     <RowSheet
       title="Not a transfer"
