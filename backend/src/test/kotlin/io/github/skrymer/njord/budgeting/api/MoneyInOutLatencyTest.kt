@@ -38,7 +38,10 @@ import kotlin.math.ceil
  */
 @Tag("performance")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = ["app.data-dir=\${test.data-dir:build/test-data/default}/money-in-out-latency"],
+)
 class MoneyInOutLatencyTest {
     @LocalServerPort
     var port = 0
@@ -56,6 +59,8 @@ class MoneyInOutLatencyTest {
 
     @BeforeAll
     fun `ten years of made-up data`() {
+        val before = transfers.unpaired().size
+        check(before == 0) { "The database already holds $before unpaired transactions, which each read would go over" }
         val (everyday, saver, other) = List(ACCOUNTS) { accounts.storeAccount() }
         for (year in LAST_YEAR - YEARS + 1..LAST_YEAR) {
             storeYear(everyday, year) { row -> transferCents(row)?.let { -it } }
