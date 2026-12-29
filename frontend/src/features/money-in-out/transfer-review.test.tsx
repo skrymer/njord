@@ -877,6 +877,39 @@ describe("the review of ambiguous Transfers", () => {
     expect(note).toHaveFocus()
   })
 
+  it("leaves the focus where the user moved it when the note shows later", async () => {
+    // Given the only amount paired, and the sheet closed before a slow backend says none is left
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+    let readAgain = () => {}
+    server.use(
+      handleAmbiguousTransfers(async () => {
+        await new Promise<void>((resolve) => (readAgain = resolve))
+        return undefined
+      })
+    )
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+    await within(sheet).findByRole("status")
+    await user.keyboard("{Escape}")
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Review" })).toHaveFocus()
+    )
+
+    // When the user goes on to Import CSV, and the note shows after that
+    await user.tab({ shift: true })
+    const importCsv = screen.getByRole("button", { name: "Import CSV" })
+    expect(importCsv).toHaveFocus()
+    readAgain()
+    await screen.findByText("Paired:")
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Review" })).toBeNull()
+    )
+
+    // Then the focus is still there
+    expect(importCsv).toHaveFocus()
+  })
+
   it("says only what the last answer did: a failure replaces the note, and closing it clears both", async () => {
     // Given the review of two amounts, the first of them paired, and then a backend that fails
     server.use(...moneyThatPairs([...twoOutTwoIn(), ...oneOutTwoIn()]))
