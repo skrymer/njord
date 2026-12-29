@@ -51,7 +51,12 @@ class UnpairLatencyTest {
 
         // When the user unpairs one after another, once the backend is warmed up
         val timings = paired.take(WARM_UP + SAMPLES)
-            .timed { (out, into) -> mvc.delete().uri("/api/transfers/$out/$into") }
+            .map { (out, into) ->
+                measureTime {
+                    val result = mvc.delete().uri("/api/transfers/$out/$into").with(localCaller()).exchange()
+                    assertThat(result).hasStatus(204)
+                }
+            }.drop(WARM_UP).sorted()
 
         // Then 95 in 100 take under 100 ms
         println("unpair, ${timings.size} calls: median ${timings[SAMPLES / 2]}, p95 ${timings[SAMPLES * 95 / 100 - 1]}")
