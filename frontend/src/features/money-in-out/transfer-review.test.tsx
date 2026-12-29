@@ -261,7 +261,7 @@ describe("the review of ambiguous Transfers", () => {
     await waitFor(() =>
       expect(within(sheet).queryByRole("status")).toHaveTextContent(
         "Paired: Saver, 6 Dec 2026 → Rabo, 8 Dec 2026" +
-          "That left only one match, so njord paired it: Everyday, 5 Dec 2026 → Rabo, 7 Dec 2026. Wrong? Unpair it from its row."
+          "That left only one match, so njord paired it: Everyday, 5 Dec 2026 → Rabo, 7 Dec 2026. Wrong? Unpair it from its row, if the Month list has its month."
       )
     )
 

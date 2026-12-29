@@ -57,7 +57,7 @@ export function OutcomeNote({
           <ArrowLeftRightIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>
             That left only one match, so njord paired it: {pairOf(pair)}. Wrong?
-            Unpair it from its row.
+            Unpair it from its row, if the Month list has its month.
           </span>
         </p>
       ))}
