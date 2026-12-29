@@ -12,13 +12,8 @@ import {
 import { server } from "../../../test/mocks/node"
 import { backendUnavailable } from "../../../test/mocks/responses"
 import { renderWithProviders } from "../../../test/render"
-import { cellIn } from "../../../test/table"
+import { cellIn, rowOf } from "../../../test/table"
 import { MoneyInOutScreen } from "./money-in-out-screen"
-
-/** The row of December's transaction [description] names. */
-function rowOf(description: RegExp) {
-  return screen.findByRole<HTMLTableRowElement>("row", { name: description })
-}
 
 /** Opens the screen, and the sheet of the match rejected for December's money out of Everyday. */
 async function openSheet() {

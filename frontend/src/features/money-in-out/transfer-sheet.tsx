@@ -6,26 +6,26 @@ import type {
 } from "@/api/generated"
 import { unpairTransferMutation } from "@/api/generated/@tanstack/react-query.gen"
 import { MutationError, refusedAgain } from "@/components/mutation-error"
+import { Button } from "@/components/ui/button"
 import { SheetFooter } from "@/components/ui/sheet"
 import { useDialogMutation } from "@/hooks/use-dialog-mutation"
 import { useRereadAll } from "@/hooks/use-reread-all"
 
-import { RowSheet, SheetAction, Side } from "./row-sheet"
-
-/** One of a month's transactions that is a side of a paired Transfer. */
-type TransferTransaction = MonthTransactionResponse & {
-  transfer: TransferResponse
-}
+import { RowSheet, Side } from "./row-sheet"
+import { outAndInto } from "./sides"
 
 /**
- * A paired Transfer's sheet, opened from the row of [transaction], one of its sides. It shows the
- * Transfer it was opened on until it is closed, whatever that row becomes meanwhile.
+ * A paired Transfer's sheet, opened from the row of [transaction], one of its sides, the other being
+ * [transfer]. It shows the Transfer it was opened on until it is closed, whatever that row becomes
+ * meanwhile.
  */
 export function TransferSheet({
   transaction,
+  transfer,
   onClosed,
 }: {
-  transaction: TransferTransaction
+  transaction: MonthTransactionResponse
+  transfer: TransferResponse
   onClosed: () => void
 }) {
   const [open, setOpen] = useState(true)
@@ -35,11 +35,7 @@ export function TransferSheet({
     // After a failure too: it may be unpaired all the same, elsewhere or with its answer lost.
     onSettled: useRereadAll(),
   })
-  const { transfer } = transaction
-  const [out, into] =
-    transaction.amountCents < 0
-      ? [transaction, transfer]
-      : [transfer, transaction]
+  const [out, into] = outAndInto(transaction, transfer)
   return (
     <RowSheet
       title="Transfer"
@@ -68,14 +64,15 @@ export function TransferSheet({
             Not a transfer? Both will count as money in or out again, and njord
             won't pair these two with each other again.
           </p>
-          <SheetAction
+          <Button
+            variant="outline"
             disabled={unpair.isPending || unpair.isSuccess}
-            onPress={() =>
+            onClick={() =>
               unpair.mutate({ path: { outId: out.id, intoId: into.id } })
             }
           >
             Unpair
-          </SheetAction>
+          </Button>
         </SheetFooter>
       )}
     </RowSheet>

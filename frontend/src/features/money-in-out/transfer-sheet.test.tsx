@@ -19,13 +19,8 @@ import {
 import { server } from "../../../test/mocks/node"
 import { backendUnavailable } from "../../../test/mocks/responses"
 import { renderWithProviders } from "../../../test/render"
-import { cellIn } from "../../../test/table"
+import { cellIn, rowOf } from "../../../test/table"
 import { MoneyInOutScreen } from "./money-in-out-screen"
-
-/** The row of December's transaction [description] names. */
-function rowOf(description: RegExp) {
-  return screen.findByRole<HTMLTableRowElement>("row", { name: description })
-}
 
 /** Opens the Money in & out screen, and the sheet of December's Transfer from Everyday to Saver. */
 async function openSheet() {

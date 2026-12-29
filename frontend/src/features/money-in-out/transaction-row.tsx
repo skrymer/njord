@@ -78,7 +78,7 @@ export function TransactionDescription({
           type="button"
           aria-haspopup="dialog"
           // A button's text can't be selected, to copy it, unless it says so.
-          className="max-w-full cursor-pointer truncate text-left select-text group-hover/transfer:underline"
+          className="max-w-full cursor-pointer truncate text-left select-text group-hover/row:underline"
           title={description}
         >
           {description}
@@ -154,7 +154,7 @@ export function TransactionRow({
       onMouseDown={({ clientX, clientY }) => {
         pressedAt.current = { clientX, clientY }
       }}
-      className={opensSheet ? "group/transfer cursor-pointer" : undefined}
+      className={opensSheet ? "group/row cursor-pointer" : undefined}
       onClick={
         opensSheet
           ? (click) => {

@@ -6,10 +6,10 @@ data class AmbiguousTransfers(val possible: List<Transfer>) {
     val amount: Cents get() = possible.first().into.transaction.amount
 
     /** The money out, newest first. */
-    val outs: List<AccountTransaction> get() = possible.map { it.out }.distinct().sortedWith(NEWEST_FIRST)
+    val outs: List<AccountTransaction> = possible.map { it.out }.distinct().sortedWith(NEWEST_FIRST)
 
     /** The money in, newest first. */
-    val intos: List<AccountTransaction> get() = possible.map { it.into }.distinct().sortedWith(NEWEST_FIRST)
+    val intos: List<AccountTransaction> = possible.map { it.into }.distinct().sortedWith(NEWEST_FIRST)
 
     /** The transactions [one] of these could be paired with. */
     fun candidatesOf(one: AccountTransaction): List<AccountTransaction> =

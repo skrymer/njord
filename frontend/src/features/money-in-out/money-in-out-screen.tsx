@@ -285,7 +285,8 @@ function OpenedRowSheet({
   const { transfer } = transaction
   return transfer ? (
     <TransferSheet
-      transaction={{ ...transaction, transfer }}
+      transaction={transaction}
+      transfer={transfer}
       onClosed={onClosed}
     />
   ) : (

@@ -31,9 +31,7 @@ data class PairedTransferResponse(val out: PairedSideResponse, val into: PairedS
 
 /** The Transfers njord paired itself once the user had paired or rejected a match, as that left them unambiguous. */
 data class MatchAnsweredResponse(val thenPaired: List<PairedTransferResponse>) {
-    companion object {
-        operator fun invoke(paired: Collection<Transfer>) = MatchAnsweredResponse(paired.map(::PairedTransferResponse))
-    }
+    constructor(paired: Collection<Transfer>) : this(paired.map(::PairedTransferResponse))
 }
 
 /** A transaction the user is to pair, with the ids of those on the group's other side it could be paired with. */

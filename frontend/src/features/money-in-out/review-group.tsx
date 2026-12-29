@@ -1,5 +1,4 @@
 import { useId, useState } from "react"
-import { format, parseISO } from "date-fns"
 
 import type {
   AmbiguousTransfersResponse,
@@ -8,6 +7,7 @@ import type {
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
+import { dayName } from "./months"
 import type { Verdict } from "./outcome-note"
 
 /** The user's [verdict] on two that fit each other. */
@@ -58,17 +58,14 @@ function ChoiceOf({
             type="button"
             aria-pressed={isChosen}
             disabled={other && !other.candidateIds.includes(id)}
-            onClick={({ detail: presses }) => {
-              // A double-click's second press would clear what its first chose.
-              if (presses <= 1) onChoose(isChosen ? undefined : transaction)
-            }}
+            onClick={() => onChoose(isChosen ? undefined : transaction)}
             className={cn(
               "flex cursor-pointer flex-col rounded-lg border p-3 text-left hover:bg-muted disabled:pointer-events-none disabled:opacity-50",
               isChosen && "border-primary bg-primary/5"
             )}
           >
             <span className="text-label wrap-anywhere">
-              {account.name} · {format(parseISO(date), "d MMM yyyy")}
+              {account.name} · {dayName(date)}
             </span>
             <span className="text-caption wrap-anywhere text-muted-foreground">
               {description}
@@ -93,7 +90,7 @@ export function ReviewGroup({
   const [into, setInto] = useState<UnpairedTransactionResponse>()
   const areChosen = out !== undefined && into !== undefined
   const answerAs = (verdict: Verdict) => {
-    if (out && into) onAnswer({ verdict, out, into })
+    if (areChosen) onAnswer({ verdict, out, into })
   }
   return (
     <section

@@ -3,6 +3,7 @@ package io.github.skrymer.njord.accounts.api
 import com.jayway.jsonpath.DocumentContext
 import com.jayway.jsonpath.JsonPath
 import io.github.skrymer.njord.accounts.domain.Account
+import io.github.skrymer.njord.accounts.domain.Match
 import io.github.skrymer.njord.accounts.importedTransaction
 import io.github.skrymer.njord.accounts.nextCents
 import io.github.skrymer.njord.accounts.service.AccountRepository
@@ -45,7 +46,7 @@ class AmbiguousTransfersApiTest {
 
         // When the ambiguous Transfers are read, and again once the user paired Everyday's with one of the two
         val group = groupsOf(everyday).single()
-        mvc.post().uri("/api/transfers/$out/${twins.first()}").with(localCaller()).exchange()
+        mvc.requestPair(Match(out, twins.first()))
         val after = groupsOf(everyday)
 
         // Then Everyday's is beside both, each naming its candidates, and then there is no group
@@ -68,7 +69,7 @@ class AmbiguousTransfersApiTest {
         val (out, into) = listOf(everyday, saver).map { mvc.transactionsOf(it, MONTH).single() }
 
         // When the user says Everyday's and Saver's are not a transfer
-        mvc.post().uri("/api/rejected-matches/$out/$into").with(localCaller()).exchange()
+        mvc.requestReject(Match(out, into))
 
         // Then Everyday's is still in a group, beside Rabo's and Joint's alone
         assertThat(groupsOf(everyday).single().ids("$.intos[*].account.id"))
@@ -85,7 +86,7 @@ class AmbiguousTransfersApiTest {
         imports.storeImport(saver, into, into)
         val out = mvc.transactionsOf(everyday, MONTH).single()
         val picked = mvc.transactionsOf(saver, MONTH).first()
-        mvc.post().uri("/api/transfers/$out/$picked").with(localCaller()).exchange()
+        mvc.requestPair(Match(out, picked))
 
         // When a later Import brings Rabo's, which fits Everyday's too
         mvc.importInto(rabo, importedTransaction(DAY.plusDays(2), cents))

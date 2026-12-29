@@ -27,8 +27,11 @@ interface TransferRepository {
     /** Removes the Transfer of this [match], leaving its two transactions unpaired. Returns whether there was one. */
     fun unpair(match: Match): Boolean
 
-    /** Remembers that the user rejected [match], for as long as both its transactions are held. */
-    fun reject(match: Match)
+    /**
+     * Remembers that the user rejected [match], for as long as both its transactions are held. Returns whether that is
+     * new.
+     */
+    fun reject(match: Match): Boolean
 
     /** Forgets that the user rejected [match], if they did. */
     fun takeBackRejection(match: Match)

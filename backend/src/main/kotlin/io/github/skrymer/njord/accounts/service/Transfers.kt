@@ -9,7 +9,7 @@ import io.github.skrymer.njord.accounts.domain.Transfer
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
-/** Pairs Transfers on their own, and unpairs the ones the user says are none. */
+/** Pairs the unambiguous Transfers, and pairs, rejects and unpairs the others as the user says. */
 @Service
 class Transfers(private val accounts: AccountRepository, private val transfers: TransferRepository) {
     /**
@@ -42,8 +42,7 @@ class Transfers(private val accounts: AccountRepository, private val transfers: 
     fun reject(match: Match): List<Transfer> {
         accounts.allLocked()
         Transfer.of(match, transfers.unpairedOf(match)) // or it is refused, being no match
-        if (match in transfers.rejected()) throw CannotPair("You already said these two are not a transfer")
-        transfers.reject(match)
+        if (!transfers.reject(match)) throw CannotPair("You already said these two are not a transfer")
         return pairUnambiguousAmong(transfers.unpairedLike(match))
     }
 

@@ -6,16 +6,7 @@ import kotlin.math.abs
 /** Two Imported transactions moving money between two of the user's own Accounts: [out] of one, [into] the other. */
 data class Transfer(val out: AccountTransaction, val into: AccountTransaction) {
     init {
-        val days = daysApart(out, into)
-        val misfit = when {
-            out.account.id == into.account.id -> "These two transactions are on the same Account"
-            out.cents >= 0 -> "The first of these two transactions isn't money out"
-            into.cents != -out.cents -> "These two transactions aren't of the same amount, one out and one in"
-            days > MAX_DAYS_APART ->
-                "These two transactions are $days days apart, and a Transfer's are at most $MAX_DAYS_APART"
-            else -> null
-        }
-        if (misfit != null) throw CannotPair(misfit)
+        misfit(out, into)?.let { throw CannotPair(it) }
     }
 
     val match: Match get() = Match(out.id, into.id)
@@ -49,15 +40,22 @@ data class Transfer(val out: AccountTransaction, val into: AccountTransaction) {
             val (outs, others) = unpaired.partition { it.cents < 0 }
             val byAmount = others.groupBy { it.cents }
             return outs.flatMap { out ->
-                byAmount[-out.cents].orEmpty().filter { canPair(out, it) }.map { Transfer(out, it) }
+                byAmount[-out.cents].orEmpty().filter { misfit(out, it) == null }.map { Transfer(out, it) }
             }.filterNot { it.match in rejected }
         }
 
-        private fun canPair(out: AccountTransaction, into: AccountTransaction) =
-            into.account.id != out.account.id && daysApart(out, into) <= MAX_DAYS_APART
-
-        private fun daysApart(out: AccountTransaction, into: AccountTransaction) =
-            abs(ChronoUnit.DAYS.between(out.transaction.date, into.transaction.date))
+        /** Why [out] and [into] can't be a Transfer's two sides, or null when they can. */
+        private fun misfit(out: AccountTransaction, into: AccountTransaction): String? {
+            val days = abs(ChronoUnit.DAYS.between(out.transaction.date, into.transaction.date))
+            return when {
+                out.account.id == into.account.id -> "These two transactions are on the same Account"
+                out.cents >= 0 -> "The first of these two transactions isn't money out"
+                into.cents != -out.cents -> "These two transactions aren't of the same amount, one out and one in"
+                days > MAX_DAYS_APART ->
+                    "These two transactions are $days days apart, and a Transfer's are at most $MAX_DAYS_APART"
+                else -> null
+            }
+        }
 
         private val AccountTransaction.cents get() = transaction.amount.value
     }

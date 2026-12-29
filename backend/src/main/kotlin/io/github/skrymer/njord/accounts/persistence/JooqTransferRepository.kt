@@ -68,12 +68,12 @@ class JooqTransferRepository(private val dsl: DSLContext) : TransferRepository {
             .where(TRANSFER.OUT_ID.eq(match.outId), TRANSFER.INTO_ID.eq(match.intoId))
             .execute() > 0
 
-    override fun reject(match: Match) {
+    override fun reject(match: Match): Boolean =
         dsl.insertInto(REJECTED_MATCH)
             .set(REJECTED_MATCH.OUT_ID, match.outId)
             .set(REJECTED_MATCH.INTO_ID, match.intoId)
-            .execute()
-    }
+            .onConflictDoNothing()
+            .execute() > 0
 
     override fun takeBackRejection(match: Match) {
         dsl.deleteFrom(REJECTED_MATCH)

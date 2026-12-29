@@ -3,6 +3,7 @@ package io.github.skrymer.njord.accounts.api
 import com.jayway.jsonpath.JsonPath
 import io.github.skrymer.njord.accounts.domain.Account
 import io.github.skrymer.njord.accounts.domain.ImportedTransaction
+import io.github.skrymer.njord.accounts.domain.Match
 import io.github.skrymer.njord.localapi.localCaller
 import org.assertj.core.api.Assertions.assertThat
 import org.springframework.test.web.servlet.assertj.MockMvcTester
@@ -18,6 +19,18 @@ fun MockMvcTester.importInto(account: Account, vararg rows: ImportedTransaction)
 /** Undoes the Import, as its details sheet does. */
 fun MockMvcTester.requestUndo(import: Long): MvcTestResult =
     post().uri("/api/imports/$import/undo").with(localCaller()).exchange()
+
+/** Pairs the two of [match], as the review sheet does. */
+fun MockMvcTester.requestPair(match: Match): MvcTestResult =
+    post().uri("/api/transfers/${match.outId}/${match.intoId}").with(localCaller()).exchange()
+
+/** Says the two of [match] are "Not a transfer", as the review sheet does. */
+fun MockMvcTester.requestReject(match: Match): MvcTestResult =
+    post().uri("/api/rejected-matches/${match.outId}/${match.intoId}").with(localCaller()).exchange()
+
+/** Unpairs the two of [match], as the Transfer's sheet does. */
+fun MockMvcTester.requestUnpair(match: Match): MvcTestResult =
+    delete().uri("/api/transfers/${match.outId}/${match.intoId}").with(localCaller()).exchange()
 
 /** The id of the Account on the other side of each Transfer among [account]'s transactions in [month]. */
 fun MockMvcTester.partnersOf(account: Account, month: String): List<Long> =

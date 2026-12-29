@@ -6,10 +6,12 @@ import type {
 } from "@/api/generated"
 import { pairTransferMutation } from "@/api/generated/@tanstack/react-query.gen"
 import { MutationError, refusedAgain } from "@/components/mutation-error"
+import { Button } from "@/components/ui/button"
 import { useDialogMutation } from "@/hooks/use-dialog-mutation"
 import { useRereadAll } from "@/hooks/use-reread-all"
 
-import { RowSheet, SheetAction, Side } from "./row-sheet"
+import { RowSheet, Side } from "./row-sheet"
+import { outAndInto } from "./sides"
 
 /**
  * The rejected matches of [transaction], opened from its row, to pair after all. It shows those it
@@ -29,8 +31,7 @@ export function RejectedMatchSheet({
     onSettled: useRereadAll(),
   })
   const pairWith = (match: TransferResponse) => {
-    const [out, into] =
-      transaction.amountCents < 0 ? [transaction, match] : [match, transaction]
+    const [out, into] = outAndInto(transaction, match)
     pair.mutate({ path: { outId: out.id, intoId: into.id } })
   }
   return (
@@ -53,13 +54,14 @@ export function RejectedMatchSheet({
           <Side key={match.id} side={match}>
             {/* Refused, one of them was paired elsewhere, so the two are no match to pair. */}
             {!refusedAgain(pair.error) && (
-              <SheetAction
+              <Button
+                variant="outline"
                 size="sm"
                 disabled={pair.isPending || pair.isSuccess}
-                onPress={() => pairWith(match)}
+                onClick={() => pairWith(match)}
               >
                 Pair
-              </SheetAction>
+              </Button>
             )}
           </Side>
         ))}

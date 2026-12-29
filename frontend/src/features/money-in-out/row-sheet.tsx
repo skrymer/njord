@@ -1,8 +1,6 @@
-import { type ComponentProps, type ReactNode, useRef } from "react"
-import { format, parseISO } from "date-fns"
+import { type ReactNode, useRef } from "react"
 
 import type { TransferResponse } from "@/api/generated"
-import { Button } from "@/components/ui/button"
 import {
   Sheet,
   SheetContent,
@@ -12,15 +10,16 @@ import {
 } from "@/components/ui/sheet"
 import { cn } from "@/lib/utils"
 
+import { dayName } from "./months"
 import { SignedAmount } from "./signed-amount"
 
 /** How far apart the two presses of a double-click can be, by the common desktop default. */
 const DOUBLE_CLICK_MS = 500
 
 /**
- * A sheet opened from a row by any click on it, so also by a double-click, whose second press
- * neither closes it nor presses a [SheetAction] in it. [onClosed] is called once it is off the
- * screen. While [isPending], it can't be closed, so a failure shows in it.
+ * A sheet that any click on what opens it can open, so also a double-click, whose second press
+ * neither closes it nor presses anything in it. [onClosed] is called once it is off the screen.
+ * While [isPending], it can't be closed, so a failure shows in it.
  */
 export function RowSheet({
   title,
@@ -69,6 +68,10 @@ export function RowSheet({
           if (event.timeStamp - openedAt.current < DOUBLE_CLICK_MS)
             event.preventDefault()
         }}
+        onClickCapture={(click) => {
+          // Nor is it one to press what is in the sheet, where a button would undo its first press.
+          if (click.detail > 1) click.stopPropagation()
+        }}
         onCloseAutoFocus={() => {
           // Leaving the screen with the sheet open calls it too.
           if (!open) onClosed()
@@ -82,22 +85,6 @@ export function RowSheet({
         {children}
       </SheetContent>
     </Sheet>
-  )
-}
-
-/** A [RowSheet]'s button, which a double-click, on the row or on itself, presses once at most. */
-export function SheetAction({
-  onPress,
-  ...props
-}: Omit<ComponentProps<typeof Button>, "onClick"> & { onPress: () => void }) {
-  return (
-    <Button
-      variant="outline"
-      onClick={({ detail: presses }) => {
-        if (presses <= 1) onPress()
-      }}
-      {...props}
-    />
   )
 }
 
@@ -115,7 +102,7 @@ export function Side({
         <span className="flex min-w-0 flex-col">
           <span className="wrap-anywhere">{side.description}</span>
           <span className="text-caption wrap-anywhere text-muted-foreground">
-            {side.account.name} · {format(parseISO(side.date), "d MMM yyyy")}
+            {side.account.name} · {dayName(side.date)}
           </span>
         </span>
         <SignedAmount cents={side.amountCents} />

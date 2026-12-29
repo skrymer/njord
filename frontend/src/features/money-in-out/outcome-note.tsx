@@ -1,5 +1,4 @@
 import type { Ref } from "react"
-import { format, parseISO } from "date-fns"
 import { ArrowLeftRightIcon, XIcon } from "lucide-react"
 
 import type {
@@ -8,6 +7,8 @@ import type {
 } from "@/api/generated"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+
+import { dayName } from "./months"
 
 /** What the user says of two that fit each other, as the note then starts. */
 export type Verdict = "Paired" | "Not a transfer"
@@ -19,7 +20,7 @@ export type Outcome = PairedTransferResponse & {
 }
 
 const named = ({ account, date }: PairedSideResponse) =>
-  `${account.name}, ${format(parseISO(date), "d MMM yyyy")}`
+  `${account.name}, ${dayName(date)}`
 
 const pairOf = ({ out, into }: PairedTransferResponse) =>
   `${named(out)} → ${named(into)}`

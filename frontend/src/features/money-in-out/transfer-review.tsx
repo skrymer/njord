@@ -2,12 +2,12 @@ import { type Ref, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowLeftRightIcon } from "lucide-react"
 
+import type { AmbiguousTransfersResponse } from "@/api/generated"
 import {
-  type AmbiguousTransfersResponse,
-  pairTransfer,
-  rejectMatch,
-} from "@/api/generated"
-import { ambiguousTransfersOptions } from "@/api/generated/@tanstack/react-query.gen"
+  ambiguousTransfersOptions,
+  pairTransferMutation,
+  rejectMatchMutation,
+} from "@/api/generated/@tanstack/react-query.gen"
 import {
   Alert,
   AlertAction,
@@ -18,7 +18,7 @@ import { MutationError } from "@/components/mutation-error"
 import { Button } from "@/components/ui/button"
 import { useDialogMutation } from "@/hooks/use-dialog-mutation"
 
-import { type Outcome, OutcomeNote } from "./outcome-note"
+import { type Outcome, OutcomeNote, type Verdict } from "./outcome-note"
 import { type Answer, ReviewGroup } from "./review-group"
 import { RowSheet } from "./row-sheet"
 
@@ -68,15 +68,16 @@ export function TransferReview({
   const review = useRef<HTMLButtonElement>(null)
   const queryClient = useQueryClient()
   const [isRereading, setIsRereading] = useState(false)
-  /** Until it is done, the fieldset is disabled: the amounts in it may be answered already. */
-  const reread = async () => {
+  /**
+   * Reads all again, the fieldset disabled until it is: the amounts in it may be answered already.
+   * An answer that was [saved] ends on the note with none left to pair, or when what is left can't
+   * be read.
+   */
+  const rereadAfter = async (saved: boolean) => {
     setIsRereading(true)
     await queryClient.invalidateQueries()
     setIsRereading(false)
-  }
-  /** Ends on the note with none left to pair, or when what is left can't be read. */
-  const closeWhenDone = async () => {
-    await reread()
+    if (!saved) return
     const left = queryClient.getQueryData(ambiguousTransfersOptions().queryKey)
     const failed = queryClient
       .getQueryCache()
@@ -84,20 +85,19 @@ export function TransferReview({
       .some(({ state }) => state.status === "error")
     if (left?.length === 0 || failed) setShowing("note")
   }
-  const answer = useDialogMutation({
-    mutationFn: async ({ verdict, out, into }: Answer) => {
-      const send = verdict === "Paired" ? pairTransfer : rejectMatch
-      const { data } = await send({
-        path: { outId: out.id, intoId: into.id },
-        throwOnError: true,
-      })
-      return { verdict, out, into, thenPaired: data.thenPaired }
-    },
-    // Not awaited: the answer stands whether or not the rest can be read again. A refused one is
-    // read again too, since the two are no longer as they were.
-    onSettled: (_, error) => void (error ? reread() : closeWhenDone()),
-  })
-  const outcome: Outcome | undefined = answer.data
+  // Not awaited: the answer stands whether or not the rest can be read again. A refused one is
+  // read again too, since the two are no longer as they were.
+  const onSettled = (_: unknown, error: Error | null) =>
+    void rereadAfter(!error)
+  const pair = useDialogMutation({ ...pairTransferMutation(), onSettled })
+  const reject = useDialogMutation({ ...rejectMatchMutation(), onSettled })
+  const mutationOf = (verdict?: Verdict) =>
+    verdict === "Not a transfer" ? reject : pair
+  const [answered, setAnswered] = useState<Answer>()
+  /** How the last answer went; the other mutation holds an earlier one's outcome. */
+  const answer = mutationOf(answered?.verdict)
+  const outcome: Outcome | undefined = answered &&
+    answer.data && { ...answered, ...answer.data }
   return (
     <>
       {showing === "note" && outcome ? (
@@ -111,7 +111,8 @@ export function TransferReview({
           ref={review}
           groups={groups}
           onReview={() => {
-            answer.reset()
+            pair.reset()
+            reject.reset()
             setShowing("sheet")
           }}
         />
@@ -146,7 +147,12 @@ export function TransferReview({
               <ReviewGroup
                 key={JSON.stringify(group)}
                 group={group}
-                onAnswer={(answered) => answer.mutate(answered)}
+                onAnswer={(next) => {
+                  setAnswered(next)
+                  mutationOf(next.verdict).mutate({
+                    path: { outId: next.out.id, intoId: next.into.id },
+                  })
+                }}
               />
             ))}
           </fieldset>

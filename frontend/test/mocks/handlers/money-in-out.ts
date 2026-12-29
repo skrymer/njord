@@ -23,14 +23,14 @@ import { everyday } from "./accounts"
 import { firstImport, importsThatGrow, importsThatUndo } from "./imports"
 
 /** A second Account, so a month's transactions span more than one. */
-export const saver = {
+const saver = {
   id: 2,
   name: "Saver",
   institution: "COMMBANK",
 } as const
 
 /** A third, whose money in can fit the same money out as [saver]'s. */
-export const rabo = { id: 3, name: "Rabo", institution: "COMMBANK" } as const
+const rabo = { id: 3, name: "Rabo", institution: "COMMBANK" } as const
 
 export function transaction(
   id: number,
@@ -327,17 +327,11 @@ type Pair = readonly [
   into: MonthTransactionResponse,
 ]
 
-/** Those of [possible] that share a transaction, directly or through others, as one group each. */
+/** Those of [possible] of one amount, as one group each: all such rows here fit each other somehow. */
 function groupsOf(possible: Pair[]): AmbiguousTransfersResponse[] {
-  const groups: Pair[][] = []
-  for (const pair of possible) {
-    const joined = groups.filter((group) =>
-      group.some((other) => other[0] === pair[0] || other[1] === pair[1])
-    )
-    for (const group of joined) groups.splice(groups.indexOf(group), 1)
-    groups.push([pair, ...joined.flat()])
-  }
-  return groups
+  const amounts = new Set(possible.map(([, into]) => into.amountCents))
+  return [...amounts]
+    .map((amount) => possible.filter(([, into]) => into.amountCents === amount))
     .filter((group) => group.length > 1)
     .map((group) => {
       const listed = (side: 0 | 1): UnpairedTransactionResponse[] =>
@@ -372,9 +366,7 @@ const newest = ({ outs, intos }: AmbiguousTransfersResponse) =>
  * rejects them as the backend does: after each it pairs any two left with only each other. A pair
  * or a rejection of two that aren't both unpaired is refused (409), in the backend's words.
  */
-export function moneyThatPairs(
-  rows: MonthTransactionResponse[] = oneOutTwoIn()
-) {
+export function moneyThatPairs(rows: MonthTransactionResponse[]) {
   let held = rows
   const possible = (): Pair[] => {
     const unpaired = held.filter((row) => !row.transfer)

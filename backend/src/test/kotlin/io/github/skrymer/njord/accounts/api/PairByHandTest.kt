@@ -11,7 +11,6 @@ import io.github.skrymer.njord.accounts.service.TransferRepository
 import io.github.skrymer.njord.accounts.storeAccount
 import io.github.skrymer.njord.accounts.storeImport
 import io.github.skrymer.njord.cancelledByWaiting
-import io.github.skrymer.njord.localapi.localCaller
 import io.github.skrymer.njord.whileUncommitted
 import org.assertj.core.api.Assertions.assertThat
 import org.jooq.DSLContext
@@ -182,7 +181,7 @@ class PairByHandTest {
             val match = Match(transactionOf(everyday), transactionOf(saver))
             if (unpairing) {
                 pair(match.outId, match.intoId)
-                mvc.delete().uri("/api/transfers/${match.outId}/${match.intoId}").with(localCaller()).exchange()
+                mvc.requestUnpair(match)
             } else {
                 reject(match.outId, match.intoId)
             }
@@ -319,9 +318,7 @@ class PairByHandTest {
         }
     }
 
-    /** Says the two are "Not a transfer", as the review sheet does. */
-    private fun reject(out: Long, into: Long) =
-        mvc.post().uri("/api/rejected-matches/$out/$into").with(localCaller()).exchange()
+    private fun reject(out: Long, into: Long) = mvc.requestReject(Match(out, into))
 
     private fun store(account: Account, cents: Long, date: LocalDate = DAY) =
         imports.storeImport(account, importedTransaction(date, cents))
@@ -329,8 +326,7 @@ class PairByHandTest {
     /** Pairs the one transaction [from] holds with the one [to] holds, as the review sheet does. */
     private fun pair(from: Account, to: Account) = pair(transactionOf(from), transactionOf(to))
 
-    private fun pair(out: Long, into: Long) =
-        mvc.post().uri("/api/transfers/$out/$into").with(localCaller()).exchange()
+    private fun pair(out: Long, into: Long) = mvc.requestPair(Match(out, into))
 
     private fun transactionOf(account: Account) = mvc.transactionsOf(account, MONTH).single()
 

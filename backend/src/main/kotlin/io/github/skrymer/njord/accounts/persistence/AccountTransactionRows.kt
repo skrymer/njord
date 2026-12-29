@@ -16,7 +16,7 @@ import org.jooq.impl.DSL.selectOne
 private val AS_OUT = TRANSFER.`as`("as_out")
 private val AS_INTO = TRANSFER.`as`("as_into")
 
-/** The Transfer's other side, and its Account; both are null for a transaction in no Transfer. */
+/** The other side of a Transfer or of a rejected match, and its Account; both are null where there is none. */
 internal val PARTNER = IMPORTED_TRANSACTION.`as`("partner")
 internal val PARTNER_ACCOUNT = ACCOUNT.`as`("partner_account")
 
