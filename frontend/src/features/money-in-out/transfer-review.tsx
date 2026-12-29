@@ -1,4 +1,4 @@
-import { type Ref, useRef, useState } from "react"
+import { type Ref, type RefObject, useRef, useState } from "react"
 import { type QueryKey, useQueryClient } from "@tanstack/react-query"
 import { ArrowLeftRightIcon } from "lucide-react"
 
@@ -60,16 +60,18 @@ function ReviewBanner({
 /**
  * The [groups] of transactions the user is to pair, each of one amount: a banner, and its sheet. They
  * are an earlier read's when [isStale]. The screen reads its [figures], the groups among them, by
- * these keys.
+ * these keys, and its [heading] takes the focus when nothing here can.
  */
 export function TransferReview({
   groups,
   isStale,
   figures,
+  heading,
 }: {
   groups: AmbiguousTransfersResponse[]
   isStale: boolean
   figures: QueryKey[]
+  heading: RefObject<HTMLHeadingElement | null>
 }) {
   const [showing, setShowing] = useState<"banner" | "sheet" | "note">("banner")
   const note = useRef<HTMLDivElement>(null)
@@ -133,7 +135,10 @@ export function TransferReview({
         open={showing === "sheet"}
         isPending={answer.isPending}
         onOpenChange={() => setShowing("banner")}
-        onClosed={() => (note.current ?? review.current)?.focus()}
+        // Neither is there when a refusal left nothing to pair.
+        onClosed={() =>
+          (note.current ?? review.current ?? heading.current)?.focus()
+        }
       >
         <div className="flex flex-col gap-6 px-4 pb-4">
           {/* Stays in view, as the amount answered can be far down the sheet. */}

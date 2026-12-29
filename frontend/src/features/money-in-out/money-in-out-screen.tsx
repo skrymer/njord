@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   keepPreviousData,
   useQuery,
@@ -316,6 +316,7 @@ function useToday() {
 /** The Money in & out screen: the last 12 months, ending with the user's current month. */
 export function MoneyInOutScreen() {
   const today = useToday()
+  const heading = useRef<HTMLHeadingElement>(null)
   const queryClient = useQueryClient()
   const { data, isPending, isError, error, refetch } = useQuery({
     ...moneyInOutOptions({ query: { today } }),
@@ -335,7 +336,9 @@ export function MoneyInOutScreen() {
   return (
     <div className="flex flex-col gap-6 p-6">
       <header className="flex items-center justify-between gap-4">
-        <h1 className="text-page-title">Money in & out</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-page-title">
+          Money in & out
+        </h1>
         <div className="flex items-center gap-2">
           {selected && (
             <MonthSelect
@@ -371,6 +374,7 @@ export function MoneyInOutScreen() {
             <TransferReview
               groups={toPair.data}
               isStale={toPair.isError}
+              heading={heading}
               figures={[
                 moneyInOutQueryKey({ query: { today } }),
                 monthTransactionsQueryKey({
