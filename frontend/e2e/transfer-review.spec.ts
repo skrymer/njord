@@ -1,6 +1,9 @@
 import type { Page } from "@playwright/test"
 
-import { handleRejectMatch } from "@/api/generated/msw.gen"
+import {
+  handleAmbiguousTransfers,
+  handleRejectMatch,
+} from "@/api/generated/msw.gen"
 
 import { everyday } from "../test/mocks/handlers/accounts"
 import {
@@ -197,6 +200,47 @@ test("what Not a transfer can lead to is said beside the buttons, and what was d
   const note = (await sheet.getByRole("status").boundingBox())!
   const left = (await sheet.getByRole("region").boundingBox())!
   expect(note.y + note.height).toBeLessThanOrEqual(left.y + 1)
+})
+
+test("the page stays where the user scrolled it when the note shows later", async ({
+  page,
+  network,
+}) => {
+  // Given a month longer than the window, its only amount paired, and the sheet closed before a slow
+  // backend says none is left
+  const groceries = Array.from({ length: 40 }, (_, i) =>
+    transaction(100 + i, "2026-12-05", `Groceries ${i}`, -(i + 1) * 100)
+  )
+  network.use(...moneyThatPairs([...oneOutTwoIn(), ...groceries]))
+  const sheet = await openReview(page)
+  let readAgain = () => {}
+  network.use(
+    handleAmbiguousTransfers(async () => {
+      await new Promise<void>((resolve) => (readAgain = resolve))
+      return undefined
+    })
+  )
+  await sheet.getByRole("button", { name: /Transfer to xx4021/ }).click()
+  await sheet.getByRole("button", { name: /Transfer from xx1187/ }).click()
+  await sheet.getByRole("button", { name: "Pair", exact: true }).click()
+  await expect(sheet.getByRole("status")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(sheet).toBeHidden()
+  await expectToScroll(page)
+
+  // When the user scrolls down with the mouse, and the note shows after that
+  const review = page.getByRole("button", { name: "Review" })
+  await expect(review).toBeFocused()
+  await page.mouse.move(600, 400)
+  await page.mouse.wheel(0, 5000)
+  await expect(review).not.toBeInViewport()
+  readAgain()
+  await expect(review).toHaveCount(0)
+
+  // Then it has the focus, and the page hasn't gone up to it
+  const note = page.getByRole("status")
+  await expect(note).toBeFocused()
+  await expect(note).not.toBeInViewport()
 })
 
 test("leaving the screen while the review slides away raises no error", async ({

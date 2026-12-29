@@ -134,7 +134,9 @@ export function TransferReview({
   const isOffered = groups.length > 0 && !(showing === "note" && isStale)
   useEffect(() => {
     // A Review that goes with the focus on it leaves it on nothing: the note in its place takes it.
-    if (document.activeElement === document.body) note.current?.focus()
+    // The user may have scrolled on since, so the page stays where it is.
+    if (document.activeElement === document.body)
+      note.current?.focus({ preventScroll: true })
   }, [showing, isOffered])
   return (
     <>
