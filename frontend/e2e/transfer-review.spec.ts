@@ -129,7 +129,12 @@ test("long descriptions and Account names wrap in the review and its note, uncut
 
   // Then the long one is whole, beside the short one and clear of it
   await expect(long).toBeInViewport({ ratio: 1 })
-  expect(await isCutShort(long)).toBe(false)
+  for (const text of [
+    long,
+    long.getByText(account.name),
+    long.getByText(description),
+  ])
+    expect(await isCutShort(text)).toBe(false)
   const [left, right] = [
     (await long.boundingBox())!,
     (await short.boundingBox())!,
@@ -144,6 +149,22 @@ test("long descriptions and Account names wrap in the review and its note, uncut
   const note = page.getByRole("status")
   await expect(note).toBeInViewport({ ratio: 1 })
   expect(await isCutShort(note)).toBe(false)
+})
+
+test("the review's sheet has room for its two sides, 672px", async ({
+  page,
+  network,
+}) => {
+  // Given an amount to pair
+  network.use(...moneyThatPairs(oneOutTwoIn()))
+
+  // When the user opens the review
+  const sheet = await openReview(page)
+
+  // Then it is as wide as the design doc's exception for it, once it has slid in
+  await expect(sheet).toBeInViewport({ ratio: 1 })
+  const { width } = (await sheet.boundingBox())!
+  expect(Math.abs(width - 672)).toBeLessThanOrEqual(1)
 })
 
 test("an answer given at the end of a review taller than the window shows its failure there", async ({
