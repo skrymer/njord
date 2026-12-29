@@ -93,7 +93,8 @@ export async function portHolder(port: number): Promise<PortHolder | null> {
 /**
  * What holds [port] once a connection on it has had [timeoutMs] to end, or null when the port is
  * free: [onWait] is told once if there is a wait. A listener is named at once, since it stays.
- * Rejects once [signal] aborts, the app quitting.
+ * [signal], the app quitting, is looked at after each pause of [everyMs], and rejects the wait there: an
+ * abort during a look that ends the wait goes unseen, so the caller checks it too.
  */
 export async function portWait(
   port: number,

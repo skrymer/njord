@@ -46,10 +46,10 @@ describe("what a failure says", () => {
     // When the failure is worked out
     const { reason, hint } = portHeldFailure(23123)
 
-    // Then it names the port and the connection, that it usually ends by itself, and Restart
+    // Then it names the port and the connection, that it usually ends by itself, and to wait before Restart
     expect(reason).toMatch(/connection .*holds port 23123 on 127\.0\.0\.1/i)
     expect(hint).toMatch(/usually ends by itself/)
-    expect(hint).toMatch(/Restart/)
+    expect(hint).toMatch(/wait, then choose Restart/)
     // And how to change the port, but no listening program to stop
     expect(hint).toMatch(/DESKTOP_BACKEND_PORT/)
     expect(hint).toMatch(/desktop\/src\/main\/port\.ts/)
