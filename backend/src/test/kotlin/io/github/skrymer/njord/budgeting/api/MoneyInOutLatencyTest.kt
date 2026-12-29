@@ -60,7 +60,10 @@ class MoneyInOutLatencyTest {
     @BeforeAll
     fun `ten years of made-up data`() {
         val before = transfers.unpaired().size
-        check(before == 0) { "The database already holds $before unpaired transactions, which each read would go over" }
+        check(before == 0) {
+            "The database already holds $before unpaired transactions, which each read would go over. After a run " +
+                "outside Gradle, delete build/test-data/default/money-in-out-latency"
+        }
         val (everyday, saver, other) = List(ACCOUNTS) { accounts.storeAccount() }
         for (year in LAST_YEAR - YEARS + 1..LAST_YEAR) {
             storeYear(everyday, year) { row -> transferCents(row)?.let { -it } }
