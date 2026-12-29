@@ -13,6 +13,7 @@ import {
   pairedTransfer,
   summaryOf,
   transaction,
+  unpairedTransfer,
 } from "../test/mocks/handlers/money-in-out"
 import { expectToScroll, isCutShort } from "./support/layout"
 import { expect, test } from "./support/network"
@@ -913,6 +914,28 @@ test("a Transfer's label is an arrows icon and its words, in the muted ink", asy
   const muted = await colourOf(page, "--muted-foreground")
   await expect(words).toHaveCSS("color", muted)
   await expect(icon).toHaveCSS("stroke", muted)
+})
+
+test("a rejected match's label is its words alone, muted, with no icon", async ({
+  page,
+  network,
+}) => {
+  // Given a month with two the user unpaired
+  network.use(handleMonthTransactions({ body: unpairedTransfer() }))
+
+  // When the screen opens
+  await page.goto("/")
+  const words = page
+    .getByRole("row", { name: /Transfer to xx4021/ })
+    .getByText("Not a transfer ·")
+
+  // Then nothing comes before the words, which are muted
+  await expect(words).toHaveCSS(
+    "color",
+    await colourOf(page, "--muted-foreground")
+  )
+  // eslint-disable-next-line playwright/no-raw-locators -- an icon is decoration, with no role or name
+  await expect(words.locator("xpath=preceding-sibling::*")).toHaveCount(0)
 })
 
 test("a Transfer's label is whole beside its description, or under one too long for it, in the smallest window", async ({
