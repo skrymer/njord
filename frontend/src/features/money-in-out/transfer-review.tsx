@@ -150,7 +150,7 @@ export function TransferReview({
           outcome={outcome}
           onDismiss={() => {
             setShowing("banner")
-            heading.current?.focus()
+            ;(review.current ?? heading.current)?.focus()
           }}
         />
       )}

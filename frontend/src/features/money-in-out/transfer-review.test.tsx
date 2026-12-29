@@ -430,6 +430,24 @@ describe("the review of ambiguous Transfers", () => {
     ])
   })
 
+  it("gives Review the focus when the note beside it is dismissed", async () => {
+    // Given the note of the last amount, and beside it an amount that came with a file since
+    server.use(...moneyThatPairs(oneOutTwoIn()))
+    const { user, sheet } = await openReview()
+    await choose(user, sheet, /Transfer to xx4021/, /Transfer from xx1187/)
+    await user.click(within(sheet).getByRole("button", { name: "Pair" }))
+    await waitFor(() => expect(sheet).not.toBeInTheDocument())
+    server.use(...importsThatGrow(), ...moneyThatPairs(twoOutTwoIn()))
+    await importIntoEveryday(user)
+    const review = await screen.findByRole("button", { name: "Review" })
+
+    // When the user dismisses the note
+    await user.click(screen.getByRole("button", { name: "Dismiss" }))
+
+    // Then Review has the focus
+    expect(review).toHaveFocus()
+  })
+
   it("says when an answer failed, keeps the two chosen, and sends it again on retry", async () => {
     // Given 500.00 that fits either of two, and a backend that fails the first rejection
     server.use(...moneyThatPairs(oneOutTwoIn()))
