@@ -1,7 +1,9 @@
 package io.github.skrymer.njord.accounts.persistence
 
 import io.github.skrymer.njord.accounts.domain.Account
+import io.github.skrymer.njord.accounts.domain.AccountTransaction
 import io.github.skrymer.njord.accounts.domain.Match
+import io.github.skrymer.njord.accounts.domain.Transfer
 import io.github.skrymer.njord.accounts.importedTransaction
 import io.github.skrymer.njord.accounts.nextCents
 import io.github.skrymer.njord.accounts.service.AccountRepository
@@ -17,6 +19,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import java.time.LocalDate
+import kotlin.random.Random
 
 /** Where the paired Transfers and the rejected matches are kept, on the real database. */
 @SpringBootTest
@@ -74,6 +77,35 @@ class JooqTransferRepositoryTest {
         // Then only the first three are
         assertThat(couldPair).containsExactlyInAnyOrderElementsOf(fitting)
     }
+
+    @Test
+    fun `whatever is unpaired, every transaction that fits another as a Transfer could pair`() {
+        val random = Random(18)
+        repeat(20) {
+            // Given 20 transactions over 12 days on three Accounts, of two amounts, in or out, and some of zero
+            val own = List(3) { accounts.storeAccount() }
+            val sizes = listOf(nextCents(), nextCents(), 0)
+            val rows = List(20) {
+                importedTransaction(DAY.plusDays(random.nextLong(0, 12)), sizes.random(random) * random.nextLong(-1, 2))
+            }
+            rows.groupBy { own.random(random) }.forEach { (account, its) ->
+                imports.storeImport(account, *its.toTypedArray())
+            }
+            val unpaired = transfers.unpaired().filter { it.account in own }
+            val fitting = unpaired.filter { one ->
+                unpaired.any { other -> isTransfer(one, other) || isTransfer(other, one) }
+            }
+
+            // When those that could pair are read
+            val couldPair = transfers.unpairedWithOpposite().map { it.id }
+
+            // Then each one the domain finds a Transfer for is among them
+            assertThat(couldPair).containsAll(fitting.map { it.id })
+        }
+    }
+
+    private fun isTransfer(out: AccountTransaction, into: AccountTransaction) =
+        runCatching { Transfer(out, into) }.isSuccess
 
     @Test
     fun `taking back a rejection leaves the other rejected matches of its two`() {

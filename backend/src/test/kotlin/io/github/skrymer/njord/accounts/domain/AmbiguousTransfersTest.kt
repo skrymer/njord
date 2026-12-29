@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import kotlin.random.Random
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 
 /** Which unpaired transactions are left for the user to pair, and how they are grouped. */
 class AmbiguousTransfersTest {
@@ -28,6 +29,20 @@ class AmbiguousTransfersTest {
     }
 
     @Test
+    fun `money in that fits two is one group with both, the newest money out first`() {
+        // Given 500.00 out of Everyday and, a day later, out of Rabo, each fitting 500.00 into Saver
+        val outOfEveryday = accountTransaction(everyday, DAY, -50_000)
+        val outOfRabo = accountTransaction(rabo, DAY.plusDays(1), -50_000)
+        val into = accountTransaction(saver, DAY.plusDays(2), 50_000)
+
+        // When the ambiguous Transfers among them are found
+        val groups = ambiguousAmong(listOf(outOfEveryday, into, outOfRabo))
+
+        // Then there is one group, Rabo's before Everyday's
+        assertEquals(listOf(listOf(outOfRabo, outOfEveryday)), groups.map { it.outs })
+    }
+
+    @Test
     fun `transactions are one group only when matches join them, and the group with the newest comes first`() {
         // Given 500.00 out of Everyday that fits two, a month later the same again, and in between a pair of its own
         val (first, second) = listOf(DAY, DAY.plusMonths(1)).map { day ->
@@ -46,6 +61,36 @@ class AmbiguousTransfersTest {
 
         // Then there are two groups, the later month's first, and the pair is in none
         assertEquals(listOf(second, first).map { it.toSet() }, groups.map { (it.outs + it.intos).toSet() })
+    }
+
+    @Test
+    fun `the group with the newest transaction comes first, though another's oldest is newer`() {
+        // Given 500.00 that fits two, its days on both sides of those of 80.00 that does
+        fun groupOf(cents: Long, outOn: LocalDate, inOn: LocalDate) = listOf(
+            accountTransaction(everyday, outOn, -cents),
+            accountTransaction(saver, inOn, cents),
+            accountTransaction(rabo, inOn, cents),
+        )
+        val wide = groupOf(50_000, outOn = DAY.plusDays(3), inOn = DAY)
+        val narrow = groupOf(8_000, outOn = DAY.plusDays(2), inOn = DAY.plusDays(1))
+
+        // When the ambiguous Transfers among them are found
+        val groups = ambiguousAmong(narrow + wide)
+
+        // Then 500.00 is first, as its money out is the newest of all
+        assertEquals(listOf(50_000L, 8_000L), groups.map { it.amount.value })
+    }
+
+    @Test
+    fun `a single possible Transfer is not ambiguous, or it is refused`() {
+        // Given 500.00 out of Everyday and into Saver, which fit each other alone
+        val only = Transfer(accountTransaction(everyday, DAY, -50_000), accountTransaction(saver, DAY, 50_000))
+
+        // When it is taken for ambiguous Transfers
+        val result = runCatching { AmbiguousTransfers(listOf(only)) }
+
+        // Then it is refused
+        assertIs<IllegalArgumentException>(result.exceptionOrNull())
     }
 
     @Test

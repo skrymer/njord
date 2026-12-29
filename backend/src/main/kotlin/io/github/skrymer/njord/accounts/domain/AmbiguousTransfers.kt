@@ -2,6 +2,10 @@ package io.github.skrymer.njord.accounts.domain
 
 /** Unpaired transactions of one amount that could be Transfers in more than one way: every one [possible]. */
 data class AmbiguousTransfers(val possible: List<Transfer>) {
+    init {
+        require(possible.size > 1) { "Ambiguous Transfers are more than one, not ${possible.size}" }
+    }
+
     /** What each of them is for, as a size: the money in. */
     val amount: Cents get() = possible.first().into.transaction.amount
 

@@ -60,6 +60,30 @@ class AmbiguousTransfersApiTest {
     }
 
     @Test
+    fun `pairing either of two identical rows changes the month's totals the same`() {
+        val changes = listOf(0, 1).map { twin ->
+            // Given an amount out of Everyday, and two identical rows of it into Saver the next day
+            val (everyday, saver) = List(2) { accounts.storeAccount() }
+            val cents = nextCents()
+            val into = importedTransaction(DAY.plusDays(1), cents)
+            imports.storeImport(everyday, importedTransaction(DAY, -cents))
+            imports.storeImport(saver, into, into)
+            val match = Match(mvc.transactionsOf(everyday, MONTH).single(), mvc.transactionsOf(saver, MONTH)[twin])
+            val before = totals()
+
+            // When the user pairs Everyday's with one of the two
+            assertThat(mvc.requestPair(match)).hasStatus(200)
+            totals().zip(before) { now, then -> (now - then) to cents }
+        }
+
+        // Then either way the amount left Money in, and left Money out, which is below zero
+        for ((moneyIn, moneyOut) in changes) {
+            assertThat(moneyIn.first).isEqualTo(-moneyIn.second)
+            assertThat(moneyOut.first).isEqualTo(moneyOut.second)
+        }
+    }
+
+    @Test
     fun `a rejected match leaves the group the two others that fit, and is offered no more`() {
         // Given money out of Everyday that fits three, on Saver, Rabo and Joint
         val (everyday, saver, rabo, joint) = List(4) { accounts.storeAccount() }
@@ -103,6 +127,13 @@ class AmbiguousTransfersApiTest {
         assertThat(result).hasStatus(200)
         return JsonPath.read<List<Any>>(result.response.contentAsString, "$").map(JsonPath::parse)
             .filter { account.id in it.ids("$.outs[*].account.id") + it.ids("$.intos[*].account.id") }
+    }
+
+    /** [MONTH]'s Money in and Money out in cents, across every Account. */
+    private fun totals(): List<Long> {
+        val result = mvc.get().uri("/api/money-in-out?today=$DAY").with(localCaller()).exchange()
+        val month = JsonPath.parse(result.response.contentAsString).read<List<Any>>("$.months").last()
+        return listOf("moneyInCents", "moneyOutCents").map { JsonPath.read<Number>(month, "$.$it").toLong() }
     }
 
     private fun DocumentContext.ids(path: String) = read<List<Number>>(path).map { it.toLong() }

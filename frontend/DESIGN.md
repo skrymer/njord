@@ -70,8 +70,9 @@ everywhere a number can sit above another.
   Account>" after its description, in the caption size and `muted-foreground`; its amount has no
   sign. The label moves under a description it doesn't fit beside. "Transfer" is never cut; a long
   Account name ends in "…", with the full name on hover. Settled on #15, 2026-12-27. A row whose
-  match the user rejected has "Not a transfer · <other Account>" in the same way, and its amount
-  keeps its sign. Settled on #18, 2026-12-29.
+  match the user rejected has "Not a transfer · <other Account>" in the same way, but with no icon,
+  since no money moved between the two; each Account is named once, and the amount keeps its sign.
+  Settled on #18, 2026-12-29.
 - **Table:** 36px rows, taller only where text wraps, hairline rules between rows, no zebra
   stripes, sticky header, amounts in the last column.
 - **Text that doesn't fit:** an Account name, file name or transaction description takes up to two
@@ -124,7 +125,8 @@ everywhere a number can sit above another.
   row; a flagged one's reason stays in its sheet, in `muted-foreground`. Ruled on #14, 2026-12-27.
 - **Transfer's sheet:** a click anywhere on a **Transfer**'s row opens a sheet titled "Transfer"; its
   description is the row's button, underlined while the row is hovered. A row with a rejected match
-  opens one titled "Not a transfer" in the same way, with a Pair beside each match. Other rows open
+  opens one titled "Not a transfer" in the same way, with a Pair beside each match; when njord then
+  paired others itself, it stays open, titled "Paired", on a Note that says so. Other rows open
   nothing. It
   lists both sides, money out first, each with its description, Account, date and signed amount;
   long text wraps and is never cut. At its foot a caption says what unpairing does, above an
@@ -140,13 +142,14 @@ everywhere a number can sit above another.
   neutral banner above the chart, which counts the amounts and has an outline Review. It is no
   error, so it isn't tinted. Review opens a sheet with a group per amount, money out beside money
   in, each transaction once, as a bordered button. A chosen one has an accent border and tint;
-  those that don't fit it are disabled. Pair (outline) and Not a transfer (ghost) are enabled with
+  those that don't fit it are disabled. Each is a `Toggle`. Pair (outline) and Not a transfer (ghost) are enabled with
   one chosen on each side. Chosen by UI prototype, 2026-12-29: a list of each transaction with its
   candidates showed the same ones many times.
 - **Note:** after each answer in the review, a `muted` box says what was done and what njord then
-  paired itself, since those transactions are gone from the sheet. It stays in view while the sheet
+  paired itself, since those it paired are gone from the sheet. It stays in view while the sheet
   scrolls, as does the error banner. After the last amount the sheet closes, and the note takes the
-  banner's place, with an X, until it is dismissed. Settled on #18, 2026-12-29.
+  banner's place, with an X, until it is dismissed. A new amount to pair brings the banner back
+  below it. Settled on #18, 2026-12-29.
 - **Refused outcome:** a file the backend refused is an outcome, not a failed request, so it is
   no error banner: it replaces the dialog's form, as Imported does, with the reason and that
   nothing was added, and offers "Choose another file" (back to the form, Account kept, file

@@ -249,6 +249,26 @@ class PairByHandTest {
     }
 
     @Test
+    fun `a rejected match is no longer on its money out once its money in is paired with another`() {
+        // Given money out of Everyday and into Saver whose match the user rejected
+        val (everyday, saver, rabo) = List(3) { accounts.storeAccount() }
+        val cents = nextCents()
+        store(everyday, -cents)
+        store(saver, cents)
+        val into = transactionOf(saver)
+        reject(transactionOf(everyday), into)
+        val rejected = mvc.rejectedMatchesOf(everyday, MONTH)
+
+        // When an Import brings money out of Rabo, which only Saver's fits, so njord pairs the two
+        mvc.importInto(rabo, importedTransaction(DAY, -cents))
+
+        // Then Everyday's has the match no more
+        assertThat(rejected).containsExactly(into)
+        assertThat(partnersOf(rabo)).containsExactly(saver.id)
+        assertThat(mvc.rejectedMatchesOf(everyday, MONTH)).isEmpty()
+    }
+
+    @Test
     fun `picking another candidate while a pick runs is a conflict, and the first pick stands`() {
         // Given money out of Everyday that fits both Saver's and Rabo's money in
         val (everyday, saver, rabo) = List(3) { accounts.storeAccount() }

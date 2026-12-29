@@ -44,28 +44,30 @@ class UnpairLatencyTest {
     lateinit var transfers: TransferRepository
 
     @Test
-    fun `unpairing, pairing and rejecting each answer at p95 under 100 ms over ten years of data`() {
+    fun `unpairing answers at p95 under 100 ms over ten years of data`() {
         // Given ten years of transactions, their Transfers paired
-        val everyday = accounts.storeAccount()
-        val saver = accounts.storeAccount()
-        for (year in 2017..2026) {
-            val rows = datesOver(year).mapIndexed { row, date -> date to transferCents(row) }
-            val out = rows.map { (date, cents) -> importedTransaction(date, -(cents ?: 450), balance = 62_045) }
-            val into = rows.mapNotNull { (date, cents) -> cents?.let { importedTransaction(date, it) } }
-            imports.storeImport(everyday, *out.toTypedArray())
-            imports.storeImport(saver, *into.toTypedArray())
-        }
-        val held = transfers.unpaired().filter { it.account == everyday || it.account == saver }
-        val paired = Transfer.unambiguousAmong(held, rejected = emptySet())
-        transfers.pair(paired)
+        val paired = tenYearsPaired()
         assertThat(paired).hasSize(ROWS_A_YEAR)
 
-        // When the user unpairs one after another, pairs each again, and says others are "Not a transfer"
-        val (edited, others) = paired.map { it.match }.chunked(WARM_UP + SAMPLES)
-        others.forEach { transfers.unpair(it) }
+        // When the user unpairs one after another, once the backend is warmed up
+        val timings = paired.take(WARM_UP + SAMPLES)
+            .timed { (out, into) -> mvc.delete().uri("/api/transfers/$out/$into") }
+
+        // Then 95 in 100 take under 100 ms
+        println("unpair, ${timings.size} calls: median ${timings[SAMPLES / 2]}, p95 ${timings[SAMPLES * 95 / 100 - 1]}")
+        assertThat(timings).hasSize(SAMPLES)
+        assertThat(timings[SAMPLES * 95 / 100 - 1]).isLessThan(100.milliseconds)
+    }
+
+    @Test
+    fun `pairing and rejecting each answer at p95 under 100 ms over ten years of data`() {
+        // Given ten years of transactions, some of their Transfers unpaired, of amounts no other test has
+        val (some, others) = tenYearsPaired(over = 10_000).chunked(WARM_UP + SAMPLES)
+        (some + others).forEach { transfers.unpair(it) }
+
+        // When the user pairs some one after another, and says others are "Not a transfer"
         val timings = mapOf(
-            "unpair" to edited.timed { (out, into) -> mvc.delete().uri("/api/transfers/$out/$into") },
-            "pair" to edited.timed { (out, into) -> mvc.post().uri("/api/transfers/$out/$into") },
+            "pair" to some.timed { (out, into) -> mvc.post().uri("/api/transfers/$out/$into") },
             "reject" to others.timed { (out, into) -> mvc.post().uri("/api/rejected-matches/$out/$into") },
         )
 
@@ -76,6 +78,23 @@ class UnpairLatencyTest {
             assertThat(times).describedAs(edit).hasSize(SAMPLES)
             assertThat(p95).describedAs(edit).isLessThan(100.milliseconds)
         }
+    }
+
+    /** Stores ten years of two new Accounts' transactions, their Transfers paired and each [over] cents larger. */
+    private fun tenYearsPaired(over: Long = 0): List<Match> {
+        val everyday = accounts.storeAccount()
+        val saver = accounts.storeAccount()
+        for (year in 2017..2026) {
+            val rows = datesOver(year).mapIndexed { row, date -> date to transferCents(row)?.plus(over) }
+            val out = rows.map { (date, cents) -> importedTransaction(date, -(cents ?: 450), balance = 62_045) }
+            val into = rows.mapNotNull { (date, cents) -> cents?.let { importedTransaction(date, it) } }
+            imports.storeImport(everyday, *out.toTypedArray())
+            imports.storeImport(saver, *into.toTypedArray())
+        }
+        val held = transfers.unpaired().filter { it.account == everyday || it.account == saver }
+        val paired = Transfer.unambiguousAmong(held, rejected = emptySet())
+        transfers.pair(paired)
+        return paired.map { it.match }
     }
 
     /** How long the [edit] of each of these took, shortest first, but for the first ones, which warm the backend up. */
