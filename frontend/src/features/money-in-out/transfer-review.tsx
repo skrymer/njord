@@ -58,6 +58,49 @@ function ReviewBanner({
 }
 
 /**
+ * The user's last answer, sent and then all read again. It is busy until both are done, as what is
+ * listed may be answered already. [onSaved] is called once all is read again after one that worked.
+ */
+function useAnswer(onSaved: () => void) {
+  const queryClient = useQueryClient()
+  const [isRereading, setIsRereading] = useState(false)
+  const rereadAfter = async (saved: boolean) => {
+    setIsRereading(true)
+    await queryClient.invalidateQueries()
+    setIsRereading(false)
+    if (saved) onSaved()
+  }
+  // Not awaited: the answer stands whether or not the rest can be read again. A refused one is
+  // read again too, since the two are no longer as they were.
+  const onSettled = (_: unknown, error: Error | null) =>
+    void rereadAfter(!error)
+  const pair = useDialogMutation({ ...pairTransferMutation(), onSettled })
+  const reject = useDialogMutation({ ...rejectMatchMutation(), onSettled })
+  const mutationOf = (verdict?: Verdict) =>
+    verdict === "Not a transfer" ? reject : pair
+  const [answered, setAnswered] = useState<Answer>()
+  /** How it went; the other mutation holds an earlier one's outcome. */
+  const answer = mutationOf(answered?.verdict)
+  const outcome: Outcome | undefined = answered &&
+    answer.data && { ...answered, ...answer.data }
+  return {
+    answer,
+    outcome,
+    isBusy: answer.isPending || isRereading,
+    send: (next: Answer) => {
+      setAnswered(next)
+      mutationOf(next.verdict).mutate({
+        path: { outId: next.out.id, intoId: next.into.id },
+      })
+    },
+    reset: () => {
+      pair.reset()
+      reject.reset()
+    },
+  }
+}
+
+/**
  * The [groups] of transactions the user is to pair, each of one amount: a banner, and its sheet. They
  * are an earlier read's when [isStale]. The screen reads its [figures], the groups among them, by
  * these keys, and its [heading] takes the focus when nothing here can.
@@ -77,36 +120,14 @@ export function TransferReview({
   const note = useRef<HTMLDivElement>(null)
   const review = useRef<HTMLButtonElement>(null)
   const queryClient = useQueryClient()
-  const [isRereading, setIsRereading] = useState(false)
-  /**
-   * Reads all again, the fieldset disabled until it is: the amounts in it may be answered already.
-   * An answer that was [saved] ends on the note with none left to pair, or when one of the [figures]
-   * can't be read, so the screen's error shows.
-   */
-  const rereadAfter = async (saved: boolean) => {
-    setIsRereading(true)
-    await queryClient.invalidateQueries()
-    setIsRereading(false)
-    if (!saved) return
+  const { answer, outcome, isBusy, send, reset } = useAnswer(() => {
+    // With one of the figures unread, the screen's error is under the sheet.
     const left = queryClient.getQueryData(ambiguousTransfersOptions().queryKey)
     const failed = figures.some(
       (queryKey) => queryClient.getQueryState(queryKey)?.status === "error"
     )
     if (left?.length === 0 || failed) setShowing("note")
-  }
-  // Not awaited: the answer stands whether or not the rest can be read again. A refused one is
-  // read again too, since the two are no longer as they were.
-  const onSettled = (_: unknown, error: Error | null) =>
-    void rereadAfter(!error)
-  const pair = useDialogMutation({ ...pairTransferMutation(), onSettled })
-  const reject = useDialogMutation({ ...rejectMatchMutation(), onSettled })
-  const mutationOf = (verdict?: Verdict) =>
-    verdict === "Not a transfer" ? reject : pair
-  const [answered, setAnswered] = useState<Answer>()
-  /** How the last answer went; the other mutation holds an earlier one's outcome. */
-  const answer = mutationOf(answered?.verdict)
-  const outcome: Outcome | undefined = answered &&
-    answer.data && { ...answered, ...answer.data }
+  })
   return (
     <>
       {showing === "note" && outcome && (
@@ -122,8 +143,7 @@ export function TransferReview({
           ref={review}
           groups={groups}
           onReview={() => {
-            pair.reset()
-            reject.reset()
+            reset()
             setShowing("sheet")
           }}
         />
@@ -152,10 +172,7 @@ export function TransferReview({
             {outcome && <OutcomeNote outcome={outcome} />}
           </div>
           {/* It disables every button in it. */}
-          <fieldset
-            disabled={answer.isPending || isRereading}
-            className="flex min-w-0 flex-col gap-6"
-          >
+          <fieldset disabled={isBusy} className="flex min-w-0 flex-col gap-6">
             {/* Keyed by all that is in it, so a changed one has nothing chosen. */}
             {groups.map((group) => (
               <ReviewGroup
@@ -165,12 +182,7 @@ export function TransferReview({
                   // Its Retry would send the two chosen before.
                   if (answer.isError) answer.reset()
                 }}
-                onAnswer={(next) => {
-                  setAnswered(next)
-                  mutationOf(next.verdict).mutate({
-                    path: { outId: next.out.id, intoId: next.into.id },
-                  })
-                }}
+                onAnswer={send}
               />
             ))}
           </fieldset>
