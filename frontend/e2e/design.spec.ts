@@ -22,6 +22,28 @@ test("a type-scale step on a card sets the card's text size", async ({
   )
 })
 
+test("the rule on tabular figures shows a column with them and one without", async ({
+  page,
+}) => {
+  // Given the design page
+  await page.goto("/design")
+
+  // When the rule's two columns show the same amounts, as Do and as Don't
+  const amounts = page
+    .getByRole("group", { name: "Line amounts up on tabular figures." })
+    .getByText("6,421.18")
+
+  // Then the first's digits are all as wide, and the second's are not
+  await expect(amounts.first()).toHaveCSS(
+    "font-variant-numeric",
+    "tabular-nums"
+  )
+  await expect(amounts.last()).toHaveCSS(
+    "font-variant-numeric",
+    "proportional-nums"
+  )
+})
+
 test("a Transfer's Amount is muted, since it is neither in nor out", async ({
   page,
 }) => {
