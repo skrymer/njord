@@ -34,7 +34,7 @@ import kotlin.math.ceil
  * under 200 ms and p99 under 500 ms over ten years of made-up data, 3 Accounts of 5,000 Imported transactions a year,
  * 500 of them a year paired Transfers between two of the Accounts, and each month one amount left to pair by hand and
  * one rejected match.
- * It runs in `performanceTest`, on a database of its own, never in the fast suite.
+ * It runs in `performanceTest`, on a database of its own, and in `test` only with `-PwithPerformance`.
  */
 @Tag("performance")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

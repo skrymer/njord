@@ -25,7 +25,7 @@ import kotlin.time.measureTime
 /**
  * Unpairing, pairing and rejecting a Transfer against ADR 0001's target for an edit: p95 under 100 ms over ten years
  * of made-up data, 5,000 Imported transactions a year of which 500 are Transfers to another Account.
- * It runs in `performanceTest`, on a database of its own, never in the fast suite.
+ * It runs in `performanceTest`, on a database of its own, and in `test` only with `-PwithPerformance`.
  */
 @Tag("performance")
 @SpringBootTest
