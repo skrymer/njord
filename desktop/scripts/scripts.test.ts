@@ -127,6 +127,20 @@ describe("the end-to-end run", () => {
       ])
     }
   )
+
+  it.runIf(process.platform === "linux")(
+    "says how to see it when it runs where no one can",
+    () => {
+      // Given a machine with xvfb-run and one without it
+      // When the end-to-end tests are run on each
+      const printed = [["xvfb-run", "pnpm"], ["pnpm"]].map(testE2e)
+
+      // Then only the first, on a virtual display, names the setting for the machine's own
+      expect(
+        printed.map((text) => text.includes("DESKTOP_E2E_DISPLAY=real"))
+      ).toEqual([true, false])
+    }
+  )
 })
 
 describe("the launch the verify engine starts the app through", () => {
