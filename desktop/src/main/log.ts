@@ -89,7 +89,19 @@ export class RotatingLog {
   }
 
   private rotate() {
-    closeSync(this.fd)
+    this.size = 0
+    const full = this.fd
+    try {
+      this.moveAside()
+      this.fd = openSync(this.path, "a")
+    } catch {
+      // A file that can't be moved, as in a read-only folder, takes [maxBytes] more before the next try.
+      return
+    }
+    closeSync(full)
+  }
+
+  private moveAside() {
     const { keep } = this.limits
     rmSync(`${this.path}.${keep - 1}`, { force: true })
     for (let n = keep - 2; n >= 1; n--)
@@ -97,8 +109,6 @@ export class RotatingLog {
         renameSync(`${this.path}.${n}`, `${this.path}.${n + 1}`)
     if (keep > 1) renameSync(this.path, `${this.path}.1`)
     else rmSync(this.path, { force: true })
-    this.fd = openSync(this.path, "a")
-    this.size = 0
   }
 }
 
