@@ -1,6 +1,9 @@
+import { once } from "node:events"
+import { createServer } from "node:net"
 import { resolve } from "node:path"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
+import type { ViteDevServer } from "vite"
 import { defineConfig } from "vitest/config"
 import { DEV_PORT } from "./dev-port.ts"
 
@@ -17,9 +20,32 @@ const sonnerWithoutInjection = {
   },
 }
 
+/**
+ * Fails the dev server when another program holds its port on ::1, where a browser may look for localhost first.
+ * `strictPort` alone misses it, as Vite listens on 127.0.0.1. A runner's server, Vitest's, listens on no port.
+ */
+const heldOnIpv6Fails = {
+  name: "held-on-ipv6-fails",
+  async configureServer({ httpServer, config }: ViteDevServer) {
+    if (!httpServer) return
+    const { port } = config.server
+    const probe = createServer().listen(port, "::1")
+    try {
+      await once(probe, "listening")
+    } catch (error) {
+      // Any other failure is a machine without IPv6, where nothing can hold the port there.
+      if ((error as NodeJS.ErrnoException).code === "EADDRINUSE")
+        throw new Error(`Port ${port} is already in use`, { cause: error })
+      return
+    }
+    probe.close()
+    await once(probe, "close")
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [sonnerWithoutInjection, react(), tailwindcss()],
+  plugins: [sonnerWithoutInjection, heldOnIpv6Fails, react(), tailwindcss()],
   // A held port fails the dev server rather than moving it, as Playwright would test what holds it.
   server: {
     port: DEV_PORT,
