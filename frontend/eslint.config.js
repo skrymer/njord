@@ -11,8 +11,18 @@ import vitest from "@vitest/eslint-plugin"
 import { defineConfig, globalIgnores } from "eslint/config"
 import { spaRules } from "./eslint/desktop-rules.mjs"
 import { testRules } from "./eslint/test-rules.mjs"
-import { SHADCN_UI, themeRules } from "./eslint/theme-rules.mjs"
+import { restrictedValues } from "./eslint/restricted-values.mjs"
+import { SHADCN_UI, restrictions, themeRules } from "./eslint/theme-rules.mjs"
 import { mswBans } from "./eslint/msw-bans.mjs"
+
+/** The radius steps src/index.css defines. */
+const RADII = ["sm", "md", "lg", "xl", "2xl"]
+/** An arbitrary value in Tailwind's shorthand, which theme-rules.mjs doesn't list. */
+const SHORTHAND = {
+  pattern: String.raw`[-/]\((?:[a-z-]+:)?--`,
+  message:
+    "An arbitrary value in Tailwind's shorthand: use a token of the theme by name.",
+}
 
 /** The strings a constant or an attribute holds, a map's values included. */
 const STRINGS = [{ type: "strings" }, { type: "objectValues" }]
@@ -72,14 +82,16 @@ export default defineConfig([
   },
   ...mswBans({ generatedHandlers: true }),
   ...spaRules(),
-  // The radius steps src/index.css defines.
-  ...themeRules({ tailwind, radii: ["sm", "md", "lg", "xl", "2xl"] }),
+  ...themeRules({ tailwind, radii: RADII }),
   {
     // What themeRules misses (skrymer-ai#645): a class held in a constant, a map or an attribute
-    // other than className, and an arbitrary value in Tailwind's shorthand.
+    // other than className, a default or a returned class, and an arbitrary value in the shorthand.
     files: ["src/**/*.{ts,tsx}"],
     ignores: [...SHADCN_UI, "**/*.{test,spec}.{ts,tsx}"],
-    plugins: { tailwind },
+    plugins: {
+      tailwind,
+      njord: { rules: { "no-restricted-classes": restrictedValues } },
+    },
     settings: {
       "better-tailwindcss": {
         selectors: [
@@ -90,17 +102,10 @@ export default defineConfig([
       },
     },
     rules: {
-      "tailwind/no-restricted-classes": [
+      "tailwind/no-restricted-classes": ["error", { restrict: [SHORTHAND] }],
+      "njord/no-restricted-classes": [
         "error",
-        {
-          restrict: [
-            {
-              pattern: String.raw`[-/]\((?:[a-z-]+:)?--`,
-              message:
-                "An arbitrary value in Tailwind's shorthand: use a token of the theme by name.",
-            },
-          ],
-        },
+        { restrict: [...restrictions(RADII), SHORTHAND] },
       ],
     },
   },

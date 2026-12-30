@@ -46,6 +46,21 @@ describe("the frontend's lint", () => {
     ],
     ["as Tailwind's shorthand", `const x = () => <div className="w-(--x)" />`],
     [
+      "as a parameter's default",
+      `const x = ({ className = "text-sm" }) => <X className={className} />`,
+    ],
+    [
+      "in what a function returns",
+      `function x(a: number) { return a > 0 ? "text-sm" : "" }`,
+    ],
+    [
+      "in what an arrow function returns",
+      `const x = (a: number) => (a > 0 ? "text-sm" : "")`,
+    ],
+    ["in a returned template", "const x = (a: string) => `text-sm ${a}`"],
+    ["in a returned fallback", `const x = (a?: string) => a || "text-sm"`],
+    ["in a returned map", `const x = () => ({ day: "text-sm" })`],
+    [
       "as the shorthand with its kind",
       `const x = () => <div className="fill-(color:--x)" />`,
     ],
