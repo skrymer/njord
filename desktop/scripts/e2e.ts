@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process"
 import { onDisplay } from "./display.ts"
 import { buildFor, UNPACKAGED_NOTE } from "./packaged.ts"
 import { run } from "./run.ts"
@@ -29,6 +30,10 @@ const [command, ...args] = onDisplay(
     "e2e.config.ts",
     ...process.argv.slice(2),
   ],
-  { platform: process.platform, env: process.env }
+  {
+    platform: process.platform,
+    env: process.env,
+    xvfb: !spawnSync("xvfb-run", ["--help"]).error,
+  }
 )
 run(command!, args)

@@ -31,21 +31,62 @@ describe("the sandbox", () => {
 })
 
 describe("the end-to-end run", () => {
-  it("runs under a virtual X server only on Linux with no display", () => {
+  it("runs under a virtual X server on Linux, whatever display the machine has, and never on a Mac", () => {
     // Given a command, and Linux with no display, with X, with Wayland, and a Mac with none
     const command = ["pnpm", "exec", "playwright", "test"]
+    const linux = { platform: "linux" as const, xvfb: true }
 
     // When it is put on a display on each
     const [bare, x, wayland, mac] = [
-      { platform: "linux" as const, env: {} },
-      { platform: "linux" as const, env: { DISPLAY: ":0" } },
-      { platform: "linux" as const, env: { WAYLAND_DISPLAY: "wayland-0" } },
-      { platform: "darwin" as const, env: {} },
+      { ...linux, env: {} },
+      { ...linux, env: { DISPLAY: ":0" } },
+      { ...linux, env: { WAYLAND_DISPLAY: "wayland-0" } },
+      { platform: "darwin" as const, xvfb: false, env: {} },
     ].map((machine) => onDisplay(command, machine))
 
-    // Then bare Linux gets xvfb-run, and the rest run it as it is
-    expect(bare).toEqual(["xvfb-run", "--auto-servernum", ...command])
-    expect([x, wayland, mac]).toEqual([command, command, command])
+    // Then Linux gets xvfb-run, in a session that isn't Wayland's, where Electron would leave it, and the Mac runs it as it is
+    const virtual = [
+      "env",
+      "XDG_SESSION_TYPE=x11",
+      "xvfb-run",
+      "--auto-servernum",
+      ...command,
+    ]
+    expect([bare, x, wayland]).toEqual([virtual, virtual, virtual])
+    expect(mac).toEqual(command)
+  })
+
+  it("runs on the machine's own display when DESKTOP_E2E_DISPLAY asks for the real one", () => {
+    // Given a command, and Linux with a display and xvfb-run, asked for the real display
+    const command = ["pnpm", "exec", "playwright", "test"]
+    const machine = {
+      platform: "linux" as const,
+      xvfb: true,
+      env: { DISPLAY: ":0", DESKTOP_E2E_DISPLAY: "real" },
+    }
+
+    // When it is put on a display
+    const put = onDisplay(command, machine)
+
+    // Then it runs as it is
+    expect(put).toEqual(command)
+  })
+
+  it("runs on the machine's own display where xvfb-run isn't installed", () => {
+    // Given a command, and Linux without xvfb-run, with X, with Wayland and with no display
+    const command = ["pnpm", "exec", "playwright", "test"]
+    const linux = { platform: "linux" as const, xvfb: false }
+
+    // When it is put on a display on each
+    const [x, wayland, bare] = [
+      { ...linux, env: { DISPLAY: ":0" } },
+      { ...linux, env: { WAYLAND_DISPLAY: "wayland-0" } },
+      { ...linux, env: {} },
+    ].map((machine) => onDisplay(command, machine))
+
+    // Then it runs as it is where there is a display, and asks for xvfb-run where there is none, which fails by its name
+    expect([x, wayland]).toEqual([command, command])
+    expect(bare).toContain("xvfb-run")
   })
 })
 

@@ -1,15 +1,26 @@
 /**
- * The command that runs [args] on a display: as they are where there is one, else under a virtual X
- * server on Linux, as on CI (https://www.electronjs.org/docs/latest/tutorial/testing-on-headless-ci).
+ * The command that runs [args] on a display: on Linux a virtual X server of their own, so the tests
+ * open no window on the developer's screen and leave their clipboard alone, as on CI
+ * (https://www.electronjs.org/docs/latest/tutorial/testing-on-headless-ci). In a Wayland session
+ * Electron would draw on that session all the same, so the command's isn't one. With
+ * DESKTOP_E2E_DISPLAY=real, or where [xvfb], whether xvfb-run is installed, is false, they run on the
+ * machine's own display, if it has one.
  */
 export function onDisplay(
   args: string[],
   {
     platform,
     env,
-  }: { platform: NodeJS.Platform; env: Record<string, string | undefined> }
+    xvfb,
+  }: {
+    platform: NodeJS.Platform
+    env: Record<string, string | undefined>
+    xvfb: boolean
+  }
 ): string[] {
-  return platform === "linux" && !env.DISPLAY && !env.WAYLAND_DISPLAY
-    ? ["xvfb-run", "--auto-servernum", ...args]
+  const real = env.DESKTOP_E2E_DISPLAY === "real"
+  const display = env.DISPLAY || env.WAYLAND_DISPLAY
+  return platform === "linux" && !real && (xvfb || !display)
+    ? ["env", "XDG_SESSION_TYPE=x11", "xvfb-run", "--auto-servernum", ...args]
     : args
 }
