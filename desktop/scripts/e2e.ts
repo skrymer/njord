@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process"
 import { onDisplay } from "./display.ts"
 import { buildFor, UNPACKAGED_NOTE } from "./packaged.ts"
 import { run } from "./run.ts"
@@ -19,16 +20,24 @@ else {
 // Driving an app already built builds nothing, the download included: the test then skips, saying why.
 if (build && process.platform === "linux" && process.arch === "x64")
   run("./gradlew", ["previousPostgresqlBinaries"], { cwd: "../backend" })
-const [command, ...args] = onDisplay(
-  [
-    "pnpm",
-    "exec",
-    "playwright",
-    "test",
-    "--config",
-    "e2e.config.ts",
-    ...process.argv.slice(2),
-  ],
-  { platform: process.platform, env: process.env }
-)
+const playwright = [
+  "pnpm",
+  "exec",
+  "playwright",
+  "test",
+  "--config",
+  "e2e.config.ts",
+  ...process.argv.slice(2),
+]
+const xvfb = !spawnSync("xvfb-run", ["--help"]).error
+const displayed = onDisplay(playwright, {
+  platform: process.platform,
+  env: process.env,
+  xvfb,
+})
+if (xvfb && displayed !== playwright)
+  console.log(
+    "On a virtual display, where no window shows: DESKTOP_E2E_DISPLAY=real runs the tests on your screen, as --debug and --ui need"
+  )
+const [command, ...args] = displayed
 run(command!, args)
