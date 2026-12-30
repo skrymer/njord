@@ -22,7 +22,7 @@ export const alive = (pid: number) => {
   }
 }
 
-/** Kills [pid], if it still runs. */
+/** Kills [pid], if it still runs. A negative number is a process group, as for `process.kill`. */
 export const kill = (pid: number) => {
   try {
     process.kill(pid, "SIGKILL")
