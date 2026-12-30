@@ -76,7 +76,7 @@ describe("the splash", () => {
     // Given an app's name and what it is doing, in markup
 
     // When the splash is made
-    const url = splashUrl("<shop>", "Upgrading your data…")
+    const url = splashUrl("<shop>", "Upgrading your data…", "data:,")
     const html = decodeURIComponent(url.slice(url.indexOf(",") + 1))
 
     // Then it is a data URL of a page titled with the escaped name, saying it, with no script
@@ -85,5 +85,22 @@ describe("the splash", () => {
     expect(html).toContain("<p>Upgrading your data…</p>")
     expect(html).toContain("default-src 'none'")
     expect(html).not.toMatch(/<script/i)
+  })
+
+  it("lays the image it is given behind the text, on a dark background, under a policy that lets an image built into the page through", () => {
+    // Given an image as a data URL
+    const image = "data:image/jpeg;base64,/9j/4A+="
+
+    // When the splash is made with it
+    const url = splashUrl("njord", "Starting njord…", image)
+    const html = decodeURIComponent(url.slice(url.indexOf(",") + 1))
+
+    // Then the image is a background, which no screen reader announces, over a dark colour that stays without it
+    expect(html).toContain(`background:#0c1e32 url(${image}) `)
+    expect(html).not.toMatch(/<img/i)
+    // And the page's policy adds images from data URLs alone
+    expect(html).toContain(
+      "default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+    )
   })
 })

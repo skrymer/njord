@@ -4,7 +4,8 @@
 
 directories:
   output: dist
-  # Icons and installer resources, none yet; never bundle/, which goes in the app's resources.
+  # The app's icons, which electron-builder finds in its icons/: njord's logo, a file for each size
+  # (https://www.electron.build/icons#linux); never bundle/, which goes in the app's resources.
   buildResources: build-resources
 
 # The main process and the preloads electron-vite built; the shell has no runtime dependency.

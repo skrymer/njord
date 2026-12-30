@@ -5,6 +5,7 @@ import {
   dialog,
   ipcMain,
   Menu,
+  nativeImage,
   net,
   protocol,
   screen,
@@ -64,7 +65,10 @@ import {
 import { lifecycle, type Running } from "./lifecycle.ts"
 import { LogTail, RotatingLog } from "./log.ts"
 import { menuTemplate } from "./menu.ts"
-import { PAGE_CSP, splashUrl } from "./page.ts"
+import { PAGE_CSP, SPLASH_COLOUR, splashUrl } from "./page.ts"
+// Built into the bundle as data URLs, so the packaged app has them with no file to find.
+import windowIcon from "../../build-resources/icons/256x256.png?inline"
+import splashImage from "./splash.jpeg?inline"
 import {
   APP_ORIGIN,
   SCHEME,
@@ -184,6 +188,13 @@ function harden(ses: Session) {
   })
 }
 
+// Every window has njord's icon, which X11 takes from the window itself. Wayland takes it from the
+// installed app's launcher entry, and macOS from the app, where a window has none to set.
+if (process.platform !== "darwin") {
+  const icon = nativeImage.createFromDataURL(windowIcon)
+  app.on("browser-window-created", (_event, window) => window.setIcon(icon))
+}
+
 // Every window, the splash included, is guarded with the settings resolved at launch.
 app.on("web-contents-created", (_event, contents) =>
   guardContents(contents, current?.devUrl ?? null)
@@ -264,7 +275,8 @@ function window(options: { show: boolean; preload?: string; large: boolean }) {
   return new BrowserWindow({
     ...(options.large
       ? mainWindowSize(screen.getPrimaryDisplay().workArea)
-      : { width: 420, height: 240 }),
+      : // The splash: its image's proportions, and its colour from the start, or it flashes white.
+        { width: 630, height: 360, backgroundColor: SPLASH_COLOUR }),
     show: options.show,
     frame: options.large,
     webPreferences: webPreferences({
@@ -278,12 +290,18 @@ function window(options: { show: boolean; preload?: string; large: boolean }) {
 const preload = (name: string) =>
   join(import.meta.dirname, `../preload/${name}.cjs`)
 
+/** Shows the splash in [splash], saying what the app is [doing]: starting, when null. */
+const showSplash = (splash: BrowserWindow | null, doing: string | null) => {
+  const shown = doing ?? `Starting ${app.getName()}…`
+  void splash?.loadURL(splashUrl(app.getName(), shown, splashImage))
+}
+
 // Each screen opens its own window before the last closes, so the app never has none; the API key
 // window goes with every screen change.
 const screens = {
   splash() {
     const next = window({ show: true, large: false })
-    void next.loadURL(splashUrl(app.getName(), `Starting ${app.getName()}…`))
+    showSplash(next, null)
     windows.closeAllBut(null)
     windows.set("splash", next)
   },
@@ -561,8 +579,7 @@ async function start(signal: AbortSignal): Promise<Running> {
       },
       onBusy: (doing) => {
         if (doing) say(doing)
-        const shown = doing ?? `Starting ${app.getName()}…`
-        void windows.get("splash")?.loadURL(splashUrl(app.getName(), shown))
+        showSplash(windows.get("splash"), doing)
       },
     })
   } catch (error) {

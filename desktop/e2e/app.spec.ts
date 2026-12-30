@@ -16,7 +16,9 @@ import {
 } from "node:fs"
 import { request } from "node:http"
 import { connect, createServer, type Socket } from "node:net"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
+import { UNPACKED } from "../scripts/installers.ts"
+import { packageName } from "../scripts/packaged.ts"
 import { BACKEND_PORT } from "../src/main/port.ts"
 import { bootJarIn } from "../src/main/settings.ts"
 import { mainWindowSize } from "../src/main/windows.ts"
@@ -188,6 +190,77 @@ const injectedStyles = (page: Page) =>
 /** The failure window, once it shows. */
 const failureWindow = (app: ElectronApplication) =>
   windowAt(app, "app://failure/")
+
+/** Where the rune and its ring end in njord's splash image, as a share of its height. */
+const RUNE_BOTTOM = 0.775
+
+/**
+ * What the splash in [page] shows: the window's size, its image's own, the lines its text takes, how
+ * far down it starts as a share of the height, and whether it lies wholly in the window.
+ */
+const splashLayout = (page: Page) =>
+  page.evaluate(async () => {
+    const image = new Image()
+    image.src = getComputedStyle(
+      document.documentElement
+    ).backgroundImage.replace(/^url\("(.*)"\)$/, "$1")
+    await image.decode().catch(() => undefined)
+    const range = document.createRange()
+    range.selectNodeContents(document.querySelector("p")!)
+    const text = range.getBoundingClientRect()
+    return {
+      window: [innerWidth, innerHeight],
+      image: [image.naturalWidth, image.naturalHeight] as [number, number],
+      lines: range.getClientRects().length,
+      textTop: text.top / innerHeight,
+      inside:
+        text.left >= 0 &&
+        text.right <= innerWidth &&
+        text.bottom <= innerHeight,
+    }
+  })
+
+/**
+ * The splash as [app] paints it: the window's own colour before its page, the red, green and blue at
+ * its centre, where the rune is, and the lightest colour beside its text, on the text's own rows.
+ */
+const splashPaint = (app: ElectronApplication) =>
+  app.evaluate(async ({ BrowserWindow }) => {
+    const splash = BrowserWindow.getAllWindows().find((window) =>
+      window.webContents.getURL().startsWith("data:")
+    )!
+    const shot = await splash.webContents.capturePage()
+    const { width, height } = shot.getSize()
+    const bitmap = shot.toBitmap()
+    const at = (x: number, y: number) => {
+      const i = (Math.round(y) * width + Math.round(x)) * 4
+      return [bitmap[i + 2]!, bitmap[i + 1]!, bitmap[i]!]
+    }
+    const beside = Array.from({ length: 100 }, (_, i) => i / 100)
+      .filter((x) => x < 0.2 || x > 0.8)
+      .flatMap((x) => [0.9, 0.94, 0.98].map((y) => at(x * width, y * height)))
+    const sum = (colour: number[]) => colour.reduce((a, b) => a + b, 0)
+    return {
+      before: splash.getBackgroundColor(),
+      centre: at(width / 2, height / 2),
+      beside: beside.reduce((a, b) => (sum(b) > sum(a) ? b : a)),
+    }
+  })
+
+/** The contrast between two colours, as WCAG 2 measures it. */
+function contrast(one: number[], other: number[]): number {
+  const luminance = (colour: number[]) => {
+    const [r, g, b] = colour.map((value) => {
+      const c = value / 255
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    }) as [number, number, number]
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const [light, dark] = [luminance(one), luminance(other)].sort(
+    (a, b) => b - a
+  ) as [number, number]
+  return (light + 0.05) / (dark + 0.05)
+}
 
 /** The backend's health, as the renderer of [page] gets it through /api. */
 const health = (page: Page) =>
@@ -394,6 +467,114 @@ withConnection(
     expect(backendPid(dirs.dataDir)).toBeUndefined()
   }
 )
+
+withConnection(
+  "the splash shows njord's image over its whole window with the text below the rune, and again on Restart",
+  async ({ dirs, launch, connection: { port } }) => {
+    // Given a connection holding a loopback port for good, and the app waiting for that port behind its splash
+    const app = await launch({ env: { DESKTOP_BACKEND_PORT: String(port) } })
+    const violations = cspViolations(app)
+    await waitingForPort(dirs, port)
+    const splash = await windowAt(app, "data:")
+
+    // When the splash is read, as laid out and as painted
+    const layout = await splashLayout(splash)
+    const paint = await splashPaint(app)
+    const colour = await splash
+      .locator("p")
+      .evaluate((text) => getComputedStyle(text).color)
+
+    // Then its image has the window's own proportions, so nothing of it is cut off or stretched
+    const [width, height] = layout.image
+    expect(layout.window).toEqual([630, 360])
+    expect(width / height).toBeCloseTo(630 / 360, 2)
+    // And the gold rune is painted at its centre
+    const [red, , blue] = paint.centre as [number, number, number]
+    expect(red - blue).toBeGreaterThan(60)
+    // And the text is on one line, below the rune, and light enough to read on what is behind it
+    expect(layout).toMatchObject({ lines: 1, inside: true })
+    expect(layout.textTop).toBeGreaterThan(RUNE_BOTTOM)
+    const text = colour.match(/\d+/g)!.map(Number)
+    expect(contrast(text, paint.beside)).toBeGreaterThan(4.5)
+    // And the window is dark before its page shows
+    const before = paint.before.match(/\w\w/g)!.map((hex) => parseInt(hex, 16))
+    expect(Math.max(...before)).toBeLessThan(80)
+
+    // When the wait is over, and Restart is clicked on the failure window
+    const failed = await failureWindow(app)
+    await failed.getByRole("button", { name: "Restart" }).click()
+
+    // Then the same splash shows, and no window violated the shell's Content Security Policy
+    const again = await windowAt(app, "data:")
+    expect(await splashLayout(again)).toEqual(layout)
+    expect(violations).toEqual([])
+  }
+)
+
+test("each window carries njord's icon", async ({ app }) => {
+  test.skip(
+    process.env.XDG_SESSION_TYPE !== "x11" ||
+      Boolean(spawnSync("xprop", ["-version"]).error),
+    "a window's icon is read from an X server, with xprop"
+  )
+  // Given the main window, and the API key window opened from the menu
+  await mainWindow(app)
+  await choose(app, "api-key")
+  await windowAt(app, "app://api-key/")
+
+  // When the icon the X server holds for each is read
+  const ids = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows().map((window) =>
+      window.getNativeWindowHandle().readUInt32LE()
+    )
+  )
+  const icons = ids.map((id) =>
+    execFileSync(
+      "xprop",
+      ["-id", `${id}`, "-len", "8000000", "-notype", "32c", "_NET_WM_ICON"],
+      { encoding: "utf8", maxBuffer: 64 * 1024 ** 2 }
+    )
+  )
+
+  // Then both windows have one, the gold rune at its centre
+  expect(icons).toHaveLength(2)
+  for (const icon of icons) {
+    expect(icon.slice(0, 40)).toMatch(/^_NET_WM_ICON = \d+, \d+, /)
+    const [width, height, ...pixels] = icon.match(/\d+/g)!.map(Number) as [
+      number,
+      number,
+      ...number[],
+    ]
+    const centre = pixels[Math.floor(height / 2) * width + width / 2]!
+    expect(((centre >> 16) & 255) - (centre & 255)).toBeGreaterThan(60)
+  }
+})
+
+test("the installed app has njord's icon for the launcher and the dock, at every size they ask for", () => {
+  const folder = subject.packaged ? dirname(subject.executable) : ""
+  test.skip(
+    ["", join(root, UNPACKED)].includes(folder),
+    "an app unpacked from no installer has no launcher icon"
+  )
+  // Given the icons the installer lays down, in the folder it was unpacked to, or in the system's
+  const above = (path: string): string[] =>
+    dirname(path) === path ? [path] : [path, ...above(dirname(path))]
+  const icons = above(folder)
+    .map((at) => join(at, "usr", "share", "icons", "hicolor"))
+    .find((at) => existsSync(at))!
+
+  // When the sizes that hold njord's own picture are listed
+  const sizes = [16, 32, 48, 64, 128, 256, 512]
+  const installed = sizes.filter((size) => {
+    const name = `${size}x${size}`
+    const file = join(icons, name, "apps", `${packageName(root)}.png`)
+    const own = join(root, "build-resources", "icons", `${name}.png`)
+    return existsSync(file) && readFileSync(file).equals(readFileSync(own))
+  })
+
+  // Then they are all there, from a list's to a launcher's
+  expect(installed).toEqual(sizes)
+})
 
 test("the main window opens at 1280 × 800, or what the screen has of it, and can't be made narrower than the layout supports", async ({
   app,
@@ -1091,9 +1272,21 @@ test("an update that brings a new major version of PostgreSQL upgrades the data 
 
   // When the updated app, on its own PostgreSQL, starts on it
   const updated = await launch()
+  const splash = await windowAt(updated, "data:")
+
+  // Then the splash says it is upgrading the data, on one line below its image's rune
+  await expect(splash.locator("p")).toHaveText(
+    `Upgrading your data to PostgreSQL ${bundled}…`,
+    { timeout: 60_000 }
+  )
+  const layout = await splashLayout(splash)
+  expect(layout).toMatchObject({ lines: 1, inside: true, image: [1344, 768] })
+  expect(layout.textTop).toBeGreaterThan(RUNE_BOTTOM)
+
+  // When the upgrade is over
   await mainWindow(updated)
 
-  // Then the splash said it was upgrading the data, the cluster is the new major's, and the key still works
+  // Then the log has what the splash said, the cluster is the new major's, and the key still works
   expect(readFileSync(join(dirs.logDir, "desktop.log"), "utf8")).toContain(
     `Upgrading your data to PostgreSQL ${bundled}…`
   )
