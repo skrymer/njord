@@ -58,6 +58,11 @@ describe("the frontend's lint", () => {
       `const x = (a: number) => (a > 0 ? "text-sm" : "")`,
     ],
     ["in a returned template", "const x = (a: string) => `text-sm ${a}`"],
+    ["after a returned template's \\n", "const x = () => `flex\\ntext-sm`"],
+    [
+      "in a tagged template with a broken escape",
+      "const x = () => String.raw`\\u text-sm`",
+    ],
     ["in a returned fallback", `const x = (a?: string) => a || "text-sm"`],
     ["in a returned map", `const x = () => ({ day: "text-sm" })`],
     ["as a returned corner's variant", `const x = () => "md:rounded"`],
@@ -111,7 +116,7 @@ describe("the frontend's lint", () => {
       ...["bg-red-500", "border-t-black", "fill-white/50", "text-9xl"],
       ...["text-sm/6", "text-base!", "font-bold", "rounded-t-3xl", "w-[13px]"],
       ...["grid-cols-[1fr_auto]", "mt-[3px]", "[mask:none]", "bg-(--x)"],
-      ...["[--chart-1:red]", "[--Size:1px]"],
+      ...["[--chart-1:red]", "[--Size:1px]", "[--größe:1px]"],
       ...["fill-(color:--x)", "bg-primary/(--x)", "bg-card", "text-title"],
       ...["font-heading", "rounded-lg", "tabular-nums", "p-2"],
     ]
@@ -146,6 +151,8 @@ describe("the frontend's lint", () => {
       document.querySelector("[data-slot=alert] a[href]"),
       <X label="Pick a month [optional]" />,
       "/api/x?ids[]=1",
+      "Imported at [10:30]",
+      "yyyy-MM-dd [HH:mm]",
     ]\n`
 
     // When they are linted

@@ -1,5 +1,6 @@
-/** A word only a class is written as, such as `text-sm`, `w-[13px]` or `[mask:none]`, and never "rounded" or "[optional]". */
-const CLASS = /[a-z]-[[(]|[:!]rounded|\[[\w-]+:|(?:^|:)[-!]*[a-z]+-[a-z0-9]/
+/** A word only a class is written as, such as `text-sm`, `w-[13px]` or `[mask:none]`, and never "rounded" or "[10:30]". */
+const CLASS =
+  /[a-z]-[[(]|[:!]rounded|\[(?:--[^\s:\]]+|[a-z-]+):|(?:^|:)[-!]*[a-z]+-[a-z0-9]/
 
 /** What a string can sit in and still be the value itself: a choice, a template, a list, a map or a cast. */
 const WITHIN = new Set([
@@ -62,7 +63,9 @@ export const restrictedValues = {
       Literal: (node) => {
         if (typeof node.value === "string") check(node, node.value)
       },
-      TemplateElement: (node) => check(node, node.value.raw),
+      // A tagged template's broken escape leaves it no cooked text
+      TemplateElement: (node) =>
+        check(node, node.value.cooked ?? node.value.raw),
     }
   },
 }
