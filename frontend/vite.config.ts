@@ -20,6 +20,11 @@ const sonnerWithoutInjection = {
   },
 }
 
+/** The ports this process's dev servers listen on, kept on the process, as a restart loads this file anew. */
+const listening: Set<number> = ((
+  process as { devServerPorts?: Set<number> }
+).devServerPorts ??= new Set())
+
 /**
  * Fails the dev server when another program holds its port on ::1, where a browser may look for localhost first.
  * `strictPort` alone misses it, as Vite listens on 127.0.0.1. A runner's server, Vitest's, listens on no port.
@@ -29,6 +34,10 @@ const heldOnIpv6Fails = {
   async configureServer({ httpServer, config }: ViteDevServer) {
     if (!httpServer) return
     const { port } = config.server
+    httpServer.once("listening", () => listening.add(port))
+    httpServer.once("close", () => listening.delete(port))
+    // A restart sets the new server up while the old one still listens.
+    if (listening.has(port)) return
     const probe = createServer().listen(port, "::1")
     try {
       await once(probe, "listening")

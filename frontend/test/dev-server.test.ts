@@ -1,7 +1,7 @@
 import { once } from "node:events"
 import { createServer as createHolder, type AddressInfo } from "node:net"
 
-import { createServer } from "vite"
+import { createLogger, createServer } from "vite"
 
 describe("the dev server", () => {
   it.each(["127.0.0.1", "::1"])(
@@ -34,4 +34,29 @@ describe("the dev server", () => {
       expect(started).toBe(`Port ${port} is already in use`)
     }
   )
+
+  it("restarts on the port it holds itself, on every address", async () => {
+    // Given the dev server listening on every address, as `pnpm dev --host` starts it
+    const holder = createHolder().listen(0)
+    await once(holder, "listening")
+    const { port } = holder.address() as AddressInfo
+    holder.close()
+    await once(holder, "close")
+    const errors: string[] = []
+    const customLogger = createLogger("silent")
+    customLogger.error = (message) => errors.push(message)
+    const vite = await createServer({
+      server: { port, host: true },
+      customLogger,
+    })
+    await vite.listen()
+
+    // When it restarts twice, as it does each time vite.config.ts is saved
+    await vite.restart()
+    await vite.restart()
+    await vite.close()
+
+    // Then nothing went wrong
+    expect(errors).toEqual([])
+  })
 })
