@@ -13,6 +13,7 @@ import { launchSpec } from "../../scripts/launch.ts"
 import { appUnderTest, packageName } from "../../scripts/packaged.ts"
 import { thisMachine } from "../../scripts/sandbox.ts"
 import { SHUTDOWN_GRACE_MS } from "../../src/main/backend.ts"
+import { kill } from "./alive.ts"
 
 /**
  * The app under test: the packaged app `pnpm test:e2e` packs into dist/, or DESKTOP_E2E_EXECUTABLE's,
@@ -147,12 +148,9 @@ const ownGroup = () =>
  */
 export async function release(root: string): Promise<void> {
   const own = ownGroup()
+  // A group's other members are gone once its leader's group is killed.
   for (const { pid, group } of processesIn(root))
-    try {
-      process.kill(group === own ? pid : -group, "SIGKILL")
-    } catch {
-      // Gone already, as a group's other members are once its leader's group is killed.
-    }
+    kill(group === own ? pid : -group)
   await expect
     .poll(() => processesIn(root), {
       message: `processes still running on ${root}`,
@@ -189,11 +187,7 @@ async function quit(app: ElectronApplication): Promise<void> {
 
 /** Kills the process group [pid] leads, if it still runs. */
 function killGroup(pid: number | undefined): void {
-  try {
-    if (pid) process.kill(-pid, "SIGKILL")
-  } catch {
-    // Gone already.
-  }
+  if (pid) kill(-pid)
 }
 
 /**

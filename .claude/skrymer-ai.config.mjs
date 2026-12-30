@@ -2,7 +2,16 @@ import { defineConfig } from 'skrymer-ai'
 
 export default defineConfig({
   stacks: {
-    'desktop': { roots: ['desktop'] },
+    'desktop': {
+      roots: ['desktop'],
+      testRunners: {
+        // The stack's own command, named here for the tests of scripts/dev-backend.sh, which no stack's root holds.
+        'repo-scripts': {
+          test: ['pnpm', 'exec', 'vitest', 'run', '-t', '{testPattern}', '--reporter=default', '--reporter=junit', '--outputFile.junit={report}'],
+          files: ['scripts/dev-backend.test.ts'],
+        },
+      },
+    },
     'kotlin-spring': { roots: ['backend'] },
     'react': { roots: ['frontend'] },
     'web-e2e': { roots: ['frontend'] },

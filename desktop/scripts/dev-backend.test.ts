@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { alive } from "../e2e/support/alive.ts"
+import { alive, kill } from "../e2e/support/alive.ts"
 
 const SCRIPT = join(import.meta.dirname, "../../scripts/dev-backend.sh")
 
@@ -83,7 +83,7 @@ describe("the backend run from source", () => {
   }
   afterEach(() => {
     for (const { root, pids } of projects.splice(0)) {
-      for (const pid of pids().filter(alive)) process.kill(pid, "SIGKILL")
+      for (const pid of pids()) kill(pid)
       rmSync(root, { recursive: true, force: true })
     }
   })
@@ -227,6 +227,47 @@ while :; do /bin/sleep 0.01; done`
 
     // Then that process is gone too
     expect(alive(Number(readFileSync(late, "utf8")))).toBe(false)
+  })
+
+  it("is stopped with a process whose parent ends while the script reads which ones run", async () => {
+    // Given a run whose backend, asked to stop, waits until /proc is listed, starts one more process and ends
+    const backend = given()
+    const file = (name: string) => join(backend.root, name)
+    backend.program(
+      "backend/app",
+      `trap 'echo >"${file("asked")}"
+until [ -e "${file("listed")}" ]; do /bin/sleep 0.005; done
+tail -f /dev/null & echo $! >"${file("late.pid")}"; exit' TERM
+echo $$ >>"${file("app.pid")}"
+while :; do /bin/sleep 0.01; done`
+    )
+    // The shell has listed /proc before it runs grep. Once only that backend is left to find, this one reads
+    // when it has ended, and notes what it found. By KILL, as what the script starts while it stops ignores TERM.
+    backend.program(
+      "bin/grep",
+      `if [ ! -e "${file("asked")}" ] || kill -0 "$(cat "${file("gradle.pid")}")"; then
+  exec /usr/bin/grep "$@"
+fi
+echo >"${file("listed")}"
+timeout -s KILL 2 tail --pid="$(cat "${file("app.pid")}")" -s 0.005 -f /dev/null
+found=$(/usr/bin/grep "$@")
+echo "\${found:-none}" >>"${file("found")}"
+echo "$found"`
+    )
+    const run = backend.script("run")
+    await backend.started()
+
+    // When the run is stopped
+    process.kill(-run.pid!, "SIGTERM")
+    await once(run, "exit")
+
+    // Then a first look finds nothing, a second finds that process, and it is gone too
+    const late = Number(readFileSync(file("late.pid"), "utf8"))
+    const found = readFileSync(file("found"), "utf8").split("\n").slice(0, 2)
+    expect({ found, running: alive(late) }).toEqual({
+      found: ["none", `/proc/${late}/environ`],
+      running: false,
+    })
   })
 
   it("is killed before its database is deleted when it doesn't stop within the wait", async () => {
