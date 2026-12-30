@@ -35,3 +35,62 @@ test("the design page is still reachable on its own route", async ({
     page.getByRole("heading", { level: 1, name: "njord design system" })
   ).toBeVisible()
 })
+
+test("the workspace is headed by njord's rune beside its name, in the name's own colour in light and dark mode", async ({
+  page,
+}) => {
+  // Given the workspace in light mode
+  await page.goto("/")
+  await expect(page.locator("html")).toHaveClass(/light/)
+  const name = page.getByText("njord", { exact: true })
+  // eslint-disable-next-line playwright/no-restricted-locators -- The rune is hidden from the accessibility tree, so no role, label or text finds it.
+  const rune = name.getByTestId("rune")
+  const colours = async () => ({
+    rune: await rune.evaluate((shape) => getComputedStyle(shape).fill),
+    name: await name.evaluate((text) => getComputedStyle(text).color),
+  })
+
+  // When the rune is looked for
+  await expect(rune).toBeVisible()
+  const light = await colours()
+
+  // Then it has the name's colour
+  expect(light.rune).toBe(light.name)
+
+  // When the user turns dark mode on
+  await page.keyboard.press("d")
+  await expect(page.locator("html")).toHaveClass(/dark/)
+
+  // Then the rune has followed the name to its other colour
+  const dark = await colours()
+  expect(dark.rune).toBe(dark.name)
+  expect(dark.rune).not.toBe(light.rune)
+})
+
+test("the page is titled njord, with njord's logo as its icon", async ({
+  page,
+}) => {
+  // Given the app, When the user opens it
+  await page.goto("/")
+
+  // Then its tab says njord
+  await expect(page).toHaveTitle("njord")
+  // And the icon it names is a picture that loads, with the gold rune on the logo's dark blue
+  const { middle, side } = await page.evaluate(async () => {
+    const icon = new Image()
+    icon.src = document.querySelector<HTMLLinkElement>("link[rel=icon]")!.href
+    await icon.decode()
+    const canvas = document.createElement("canvas")
+    canvas.width = canvas.height = 64
+    const context = canvas.getContext("2d")!
+    context.drawImage(icon, 0, 0, 64, 64)
+    const at = (x: number, y: number) => {
+      const [red, , blue, alpha] = context.getImageData(x, y, 1, 1).data
+      return { goldness: red - blue, alpha }
+    }
+    return { middle: at(32, 32), side: at(4, 16) }
+  })
+  expect(middle.goldness).toBeGreaterThan(40)
+  expect(side.goldness).toBeLessThan(-10)
+  expect(side.alpha).toBe(255)
+})

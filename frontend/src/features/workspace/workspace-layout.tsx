@@ -22,6 +22,7 @@ import {
   SidebarMenuItem,
   SidebarProvider,
 } from "@/components/ui/sidebar"
+import { Wordmark } from "@/components/wordmark"
 
 function Accounts() {
   const {
@@ -73,8 +74,8 @@ export function WorkspaceLayout() {
   return (
     <SidebarProvider>
       <Sidebar collapsible="none" className="h-svh border-r">
-        <SidebarHeader>
-          <span className="px-2 text-section-title">njord</span>
+        <SidebarHeader className="px-4">
+          <Wordmark />
         </SidebarHeader>
         <SidebarContent>
           <nav aria-label="Workspace">
