@@ -73,9 +73,7 @@ function Column({ tabular }: { tabular: boolean }) {
           key={figure.id}
           cents={figure.cents}
           direction={figure.direction}
-          className={
-            tabular ? undefined : "[font-variant-numeric:proportional-nums]"
-          }
+          className={tabular ? undefined : "proportional-nums"}
         />
       ))}
     </div>

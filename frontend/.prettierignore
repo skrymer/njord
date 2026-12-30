@@ -9,3 +9,4 @@ src/api/generated/
 eslint/msw-bans.mjs
 eslint/test-rules.mjs
 eslint/desktop-rules.mjs
+eslint/theme-rules.mjs

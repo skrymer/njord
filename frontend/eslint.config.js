@@ -3,16 +3,18 @@ import globals from "globals"
 import reactHooks from "eslint-plugin-react-hooks"
 import reactRefresh from "eslint-plugin-react-refresh"
 import playwright from "eslint-plugin-playwright"
+import tailwind from "eslint-plugin-better-tailwindcss"
 import testingLibrary from "eslint-plugin-testing-library"
 import tseslint from "typescript-eslint"
 import vitest from "@vitest/eslint-plugin"
 import { defineConfig, globalIgnores } from "eslint/config"
 import { spaRules } from "./eslint/desktop-rules.mjs"
 import { testRules } from "./eslint/test-rules.mjs"
+import { themeRules } from "./eslint/theme-rules.mjs"
 import { mswBans } from "./eslint/msw-bans.mjs"
 
 export default defineConfig([
-  globalIgnores(["dist", "src/api/generated"]),
+  globalIgnores(["dist", "src/api/generated", ".stryker-tmp"]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [
@@ -64,5 +66,6 @@ export default defineConfig([
   },
   ...mswBans({ generatedHandlers: true }),
   ...spaRules(),
+  ...themeRules({ tailwind }),
   ...testRules({ testingLibrary, vitest, playwright, providers: true }),
 ])
