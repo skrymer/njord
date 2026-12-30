@@ -1,5 +1,5 @@
 /** A word only a class is written as, such as `text-sm`, `w-[13px]` or `[mask:none]`, and never "rounded" or "[optional]". */
-const CLASS = /[a-z]-[[(]|\[[a-z-]+:|(?:^|:)[-!]*[a-z]+-[a-z0-9]/
+const CLASS = /[a-z]-[[(]|[:!]rounded|\[[\w-]+:|(?:^|:)[-!]*[a-z]+-[a-z0-9]/
 
 /** What a string can sit in and still be the value itself: a choice, a template, a list, a map or a cast. */
 const WITHIN = new Set([
@@ -22,7 +22,7 @@ function readByPlugin(node) {
   while (WITHIN.has(parent.type)) parent = parent.parent
   switch (parent.type) {
     case "VariableDeclarator":
-      return true
+      return parent.id.type === "Identifier"
     case "JSXAttribute":
       return /classNames?$/i.test(parent.name.name)
     case "CallExpression":

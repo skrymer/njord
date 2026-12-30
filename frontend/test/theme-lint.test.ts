@@ -60,12 +60,14 @@ describe("the frontend's lint", () => {
     ["in a returned template", "const x = (a: string) => `text-sm ${a}`"],
     ["in a returned fallback", `const x = (a?: string) => a || "text-sm"`],
     ["in a returned map", `const x = () => ({ day: "text-sm" })`],
+    ["as a returned corner's variant", `const x = () => "md:rounded"`],
     ["passed to a function", `const x = () => <X tone={tone("text-sm")} />`],
     ["in an attribute of any name", `const x = () => <X tone="text-sm" />`],
     [
       "in a spread attribute",
       `const x = () => <X {...{ className: "text-sm" }} />`,
     ],
+    ["in a map taken apart", `const { x } = { x: "text-sm" }`],
     [
       "assigned later",
       `let x = ""\nexport const set = () => { x = "text-sm" }`,
@@ -109,6 +111,7 @@ describe("the frontend's lint", () => {
       ...["bg-red-500", "border-t-black", "fill-white/50", "text-9xl"],
       ...["text-sm/6", "text-base!", "font-bold", "rounded-t-3xl", "w-[13px]"],
       ...["grid-cols-[1fr_auto]", "mt-[3px]", "[mask:none]", "bg-(--x)"],
+      ...["[--chart-1:red]", "[--Size:1px]"],
       ...["fill-(color:--x)", "bg-primary/(--x)", "bg-card", "text-title"],
       ...["font-heading", "rounded-lg", "tabular-nums", "p-2"],
     ]
