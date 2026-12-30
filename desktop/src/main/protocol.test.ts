@@ -192,6 +192,21 @@ describe("an API call's answer", () => {
     })
     expect(said).toEqual(["net::ERR_CONNECTION_REFUSED"])
   })
+
+  it("is that 502 also when the reason can't be logged, as on a full disk", async () => {
+    // Given a call whose backend has gone, and a log that can't be written
+
+    // When the shell forwards it
+    const answer = await forwarded(
+      () => Promise.reject(new Error("net::ERR_CONNECTION_REFUSED")),
+      () => {
+        throw new Error("ENOSPC: no space left on device, write")
+      }
+    ).catch(() => undefined)
+
+    // Then the renderer still gets the answer
+    expect(answer?.status).toBe(502)
+  })
 })
 
 describe("the SPA's page", () => {

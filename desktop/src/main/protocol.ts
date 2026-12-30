@@ -101,7 +101,11 @@ export async function forwarded(
     return await send()
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
-    say(reason)
+    try {
+      say(reason)
+    } catch {
+      // The renderer gets its answer also when the log can't be written, as on a full disk.
+    }
     return new Response(
       JSON.stringify({
         title: "Bad Gateway",
