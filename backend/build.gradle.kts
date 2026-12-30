@@ -97,7 +97,8 @@ tasks.test {
 		if (!withPerformance) excludeTags("performance")
 	}
 	// Most of the suite's time is four classes that each start servers of their own, so more forks than that gain little.
-	maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+	// A latency test is timed with nothing beside it.
+	maxParallelForks = if (withPerformance) 1 else (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
 	systemProperty("openapi.document", "openapi.json")
 	outputs.file("openapi.json")
 	// The backend's modules' C4 diagrams, so a run redraws them once they are deleted.
