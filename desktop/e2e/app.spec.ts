@@ -1120,8 +1120,9 @@ test("an update that brings a new major version of PostgreSQL upgrades the data 
   expect(await scriptStatus(key)).toBe(200)
 })
 
-/** What Electron needs of the environment to show a window, and nothing else. */
-const DISPLAY_ENV = [
+/** What Electron needs of the environment to show a window, the port the tests were given, and nothing else. */
+const BARE_ENV = [
+  "DESKTOP_BACKEND_PORT",
   "DISPLAY",
   "XAUTHORITY",
   "WAYLAND_DISPLAY",
@@ -1141,7 +1142,7 @@ test("the packaged app runs its backend on the runtime it bundles, with the AOT 
   writeFileSync(join(bin, "java"), `#!/bin/sh\ntouch '${mark}'\nexit 1\n`)
   chmodSync(join(bin, "java"), 0o755)
   const bare = Object.fromEntries(
-    DISPLAY_ENV.flatMap((key) =>
+    BARE_ENV.flatMap((key) =>
       process.env[key] ? [[key, process.env[key]!]] : []
     )
   )
