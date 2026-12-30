@@ -11,7 +11,7 @@ import { handlers } from "../../test/mocks/handlers"
 export async function mockNetwork(context: BrowserContext) {
   // The app's own files, which MSW leaves to this route. Playwright fetches them: Chromium drops
   // what it has open, on localhost too, whenever a Docker container starts or stops.
-  await context.route("http://localhost:5173/**", async (route) =>
+  await context.route("http://localhost:24508/**", async (route) =>
     route.fulfill({ response: await route.fetch() })
   )
   const network = defineNetworkFixture({ context, handlers })

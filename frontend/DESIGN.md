@@ -15,7 +15,7 @@ that line up.
   the narrowest the app's window goes. A list's scrollbar takes some of that. Nothing is designed
   for phones.
 - **Live reference:** the design page renders every token and component below. `just up` opens
-  it in the shell, and `just frontend` serves it at `http://localhost:5173/design`.
+  it in the shell, and `just frontend` serves it at `http://localhost:24508/design`.
 
 ## Colors
 

@@ -2,6 +2,7 @@ import { resolve } from "node:path"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vitest/config"
+import { DEV_PORT } from "./dev-port.ts"
 
 // One zone for every test run, the user's, so a time the screen shows in local time reads the same on any machine.
 // Set on the process that loads this config, so every runner's workers inherit it, Stryker's included.
@@ -19,8 +20,11 @@ const sonnerWithoutInjection = {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [sonnerWithoutInjection, react(), tailwindcss()],
-  // API calls go to the backend run locally (./gradlew bootRun).
+  // A held port fails the dev server rather than moving it, as Playwright would test what holds it.
   server: {
+    port: DEV_PORT,
+    strictPort: true,
+    // API calls go to the backend run locally (./gradlew bootRun).
     proxy: {
       "/api/": {
         target: "http://127.0.0.1:47508",

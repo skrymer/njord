@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test"
+import { DEV_PORT } from "./dev-port"
 
 // Playwright hides a headless Chromium's scrollbars, which would make a page that scrolls wider here
 // than in a user's browser.
@@ -15,7 +16,7 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? [["html", { open: "never" }], ["list"]] : "list",
   use: {
-    baseURL: "http://localhost:5173",
+    baseURL: `http://localhost:${DEV_PORT}`,
     trace: "on-first-retry",
     // The components name their own parts in it, so none carries an attribute for the tests alone.
     testIdAttribute: "data-slot",
@@ -23,7 +24,7 @@ export default defineConfig({
   projects: [{ name: "chromium", use: CHROMIUM }],
   webServer: {
     command: "pnpm dev",
-    url: "http://localhost:5173",
+    url: `http://localhost:${DEV_PORT}`,
     reuseExistingServer: !process.env.CI,
   },
 })
