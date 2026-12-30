@@ -240,14 +240,11 @@ while :; do /bin/sleep 0.01; done`
 echo $$ >>"${app}"
 while :; do /bin/sleep 0.1; done`
     )
-    // The shell has listed /proc for grep by the time this runs; it reads on once that backend has ended
+    // The shell has listed /proc before it runs grep, which here waits up to 0.2 s for that backend to end.
+    // By KILL, as what the script starts while it stops ignores TERM.
     backend.program(
       "bin/grep",
-      `i=0
-while [ -s "${app}" ] && kill -0 "$(cat "${app}")" && [ $i -lt 40 ]; do
-  /bin/sleep 0.005
-  i=$((i + 1))
-done
+      `timeout -s KILL 0.2 tail --pid="$(cat "${app}")" -s 0.005 -f /dev/null
 exec /usr/bin/grep "$@"`
     )
     const run = backend.script("run")

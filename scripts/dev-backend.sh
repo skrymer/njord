@@ -20,8 +20,8 @@ listed() {
   grep -lzxF -e "DEV_BACKEND=$data_dir" /proc/[0-9]*/environ 2>/dev/null | cut -d/ -f3
 }
 
-# None only when a second list has none either: a process started after the first was made isn't on it,
-# and the one that started it may have ended before it was read.
+# Lists again when the first list is empty: a process may start after /proc was listed, and its parent
+# end before grep reads it, so neither is found.
 running() {
   found=$(listed)
   [ -n "$found" ] || found=$(listed)
