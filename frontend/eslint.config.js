@@ -85,7 +85,6 @@ export default defineConfig([
         selectors: [
           ...getDefaultSelectors(),
           { kind: "variable", name: ".*", match: STRINGS },
-          { kind: "attribute", name: CLASS_NAMES },
           { kind: "attribute", name: CLASS_NAMES, match: STRINGS },
         ],
       },
