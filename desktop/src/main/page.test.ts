@@ -10,9 +10,9 @@ describe("the shell's own pages", () => {
     // When it is read
 
     // Then it denies everything by default, scripts included, and allows only inline styles
-    expect(PAGE_CSP).toMatch(/^default-src 'none';/)
-    expect(PAGE_CSP).not.toMatch(/script-src/)
-    expect(PAGE_CSP).toContain("style-src 'unsafe-inline'")
+    expect(PAGE_CSP).toBe(
+      "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    )
   })
 
   it("share one shell: the document, its escaped title, the common styles, and the page's own", () => {

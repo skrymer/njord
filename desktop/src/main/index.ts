@@ -275,7 +275,7 @@ function window(options: { show: boolean; preload?: string; large: boolean }) {
   return new BrowserWindow({
     ...(options.large
       ? mainWindowSize(screen.getPrimaryDisplay().workArea)
-      : // The splash: its image's proportions, and its colour from the start, or it flashes white.
+      : // The splash: its image's proportions, and its colour behind its page.
         { width: 630, height: 360, backgroundColor: SPLASH_COLOUR }),
     show: options.show,
     frame: options.large,
@@ -300,7 +300,9 @@ const showSplash = (splash: BrowserWindow | null, doing: string | null) => {
 // window goes with every screen change.
 const screens = {
   splash() {
-    const next = window({ show: true, large: false })
+    // Hidden until its page is painted: X11 shows a window near-white before its own colour.
+    const next = window({ show: false, large: false })
+    next.once("ready-to-show", () => next.show())
     showSplash(next, null)
     windows.closeAllBut(null)
     windows.set("splash", next)

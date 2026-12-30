@@ -195,15 +195,16 @@ const failureWindow = (app: ElectronApplication) =>
 const RUNE_BOTTOM = 0.775
 
 /**
- * What the splash in [page] shows: the window's size, its image's own, the lines its text takes, how
- * far down it starts as a share of the height, and whether it lies wholly in the window.
+ * What the splash in [page] shows, once its text is there: the window's size, its image's own and how
+ * it is fitted to the window, the text, the lines it takes, how far down it starts as a share of the
+ * height, and whether it lies wholly in the window.
  */
-const splashLayout = (page: Page) =>
-  page.evaluate(async () => {
+const splashLayout = async (page: Page) => {
+  await page.locator("p").waitFor()
+  return page.evaluate(async () => {
+    const page = getComputedStyle(document.documentElement)
     const image = new Image()
-    image.src = getComputedStyle(
-      document.documentElement
-    ).backgroundImage.replace(/^url\("(.*)"\)$/, "$1")
+    image.src = page.backgroundImage.replace(/^url\("(.*)"\)$/, "$1")
     await image.decode().catch(() => undefined)
     const range = document.createRange()
     range.selectNodeContents(document.querySelector("p")!)
@@ -211,6 +212,12 @@ const splashLayout = (page: Page) =>
     return {
       window: [innerWidth, innerHeight],
       image: [image.naturalWidth, image.naturalHeight] as [number, number],
+      fit: [
+        page.backgroundSize,
+        page.backgroundPosition,
+        page.backgroundRepeat,
+      ],
+      words: range.toString(),
       lines: range.getClientRects().length,
       textTop: text.top / innerHeight,
       inside:
@@ -219,6 +226,7 @@ const splashLayout = (page: Page) =>
         text.bottom <= innerHeight,
     }
   })
+}
 
 /**
  * The splash as [app] paints it: the window's own colour before its page, the red, green and blue at
@@ -484,15 +492,20 @@ withConnection(
       .locator("p")
       .evaluate((text) => getComputedStyle(text).color)
 
-    // Then its image has the window's own proportions, so nothing of it is cut off or stretched
+    // Then its image has the window's own proportions and fills it, so nothing is cut off or stretched
     const [width, height] = layout.image
     expect(layout.window).toEqual([630, 360])
+    expect(layout.fit).toEqual(["contain", "50% 50%", "no-repeat"])
     expect(width / height).toBeCloseTo(630 / 360, 2)
     // And the gold rune is painted at its centre
     const [red, , blue] = paint.centre as [number, number, number]
     expect(red - blue).toBeGreaterThan(60)
-    // And the text is on one line, below the rune, and light enough to read on what is behind it
-    expect(layout).toMatchObject({ lines: 1, inside: true })
+    // And it says the app is starting, on one line below the rune, light enough to read on what is behind it
+    expect(layout).toMatchObject({
+      words: "Starting njord…",
+      lines: 1,
+      inside: true,
+    })
     expect(layout.textTop).toBeGreaterThan(RUNE_BOTTOM)
     const text = colour.match(/\d+/g)!.map(Number)
     expect(contrast(text, paint.beside)).toBeGreaterThan(4.5)
@@ -511,11 +524,45 @@ withConnection(
   }
 )
 
+withConnection(
+  "the splash's window shows only once its page is painted, so it never flashes white",
+  async ({ launch, connection: { port } }) => {
+    // Given the failure window, the port still held, and the next window's first painted page watched for
+    const app = await launch({ env: { DESKTOP_BACKEND_PORT: String(port) } })
+    const failed = await failureWindow(app)
+    await app.evaluate(({ app }) => {
+      app.once("browser-window-created", (_event, splash) => {
+        splash.once("ready-to-show", () => {
+          const shownBefore = splash.isVisible()
+          setImmediate(() =>
+            app.emit("splash-painted", {
+              shownBefore,
+              shownAfter: splash.isVisible(),
+            })
+          )
+        })
+      })
+    })
+    const painted = app.evaluate(
+      ({ app }) =>
+        new Promise((resolve) =>
+          app.once("splash-painted" as "ready", resolve as () => void)
+        )
+    )
+
+    // When Restart opens the splash
+    await failed.getByRole("button", { name: "Restart" }).click()
+
+    // Then its window was hidden until its page was painted, and shows from then on
+    expect(await painted).toEqual({ shownBefore: false, shownAfter: true })
+  }
+)
+
 test("each window carries njord's icon", async ({ app }) => {
   test.skip(
     process.env.XDG_SESSION_TYPE !== "x11" ||
-      Boolean(spawnSync("xprop", ["-version"]).error),
-    "a window's icon is read from an X server, with xprop"
+      (!process.env.CI && Boolean(spawnSync("xprop", ["-version"]).error)),
+    "a window's icon is read from an X server, with xprop, which CI must have"
   )
   // Given the main window, and the API key window opened from the menu
   await mainWindow(app)
@@ -556,12 +603,14 @@ test("the installed app has njord's icon for the launcher and the dock, at every
     ["", join(root, UNPACKED)].includes(folder),
     "an app unpacked from no installer has no launcher icon"
   )
-  // Given the icons the installer lays down, in the folder it was unpacked to, or in the system's
+  // Given the icons its installer lays down: in the system's folder for an app installed in /opt, else
+  // in the folder it was unpacked to, never another install's
   const above = (path: string): string[] =>
-    dirname(path) === path ? [path] : [path, ...above(dirname(path))]
-  const icons = above(folder)
-    .map((at) => join(at, "usr", "share", "icons", "hicolor"))
-    .find((at) => existsSync(at))!
+    dirname(path) === path ? [] : [path, ...above(dirname(path))]
+  const icons =
+    (folder.startsWith("/opt/") ? ["/"] : above(folder))
+      .map((at) => join(at, "usr", "share", "icons", "hicolor"))
+      .find((at) => existsSync(at)) ?? ""
 
   // When the sizes that hold njord's own picture are listed
   const sizes = [16, 32, 48, 64, 128, 256, 512]
@@ -1275,13 +1324,16 @@ test("an update that brings a new major version of PostgreSQL upgrades the data 
   const splash = await windowAt(updated, "data:")
 
   // Then the splash says it is upgrading the data, on one line below its image's rune
-  await expect(splash.locator("p")).toHaveText(
-    `Upgrading your data to PostgreSQL ${bundled}…`,
-    { timeout: 60_000 }
-  )
-  const layout = await splashLayout(splash)
-  expect(layout).toMatchObject({ lines: 1, inside: true, image: [1344, 768] })
-  expect(layout.textTop).toBeGreaterThan(RUNE_BOTTOM)
+  await expect(async () => {
+    const layout = await splashLayout(splash)
+    expect(layout).toMatchObject({
+      words: `Upgrading your data to PostgreSQL ${bundled}…`,
+      lines: 1,
+      inside: true,
+      image: [1344, 768],
+    })
+    expect(layout.textTop).toBeGreaterThan(RUNE_BOTTOM)
+  }).toPass({ timeout: 60_000 })
 
   // When the upgrade is over
   await mainWindow(updated)
