@@ -100,8 +100,10 @@ describe("the end-to-end run", () => {
    */
   const testE2e = (programs: string[], script?: string, display = ":0") => {
     const bin = mkdtempSync(join(tmpdir(), "e2e-run-"))
-    for (const tool of ["env", "bash"])
-      symlinkSync(`/usr/bin/${tool}`, join(bin, tool))
+    for (const tool of ["env", "bash", "sleep"]) {
+      const found = spawnSync("sh", ["-c", `command -v ${tool}`])
+      symlinkSync(found.stdout.toString().trim(), join(bin, tool))
+    }
     for (const name of programs)
       writeFileSync(
         join(bin, name),
@@ -156,8 +158,8 @@ describe("the end-to-end run", () => {
   it.runIf(process.platform === "linux")(
     "lets xvfb-run stop its display when the run is stopped",
     () => {
-      // Given an xvfb-run that stops its display as it exits, as the real one does, and is stopped midway
-      const stopped = `trap 'echo "display stopped"' EXIT\nkill -TERM $$`
+      // Given an xvfb-run that stops its display as it exits, as the real one does, and is stopped while its command runs
+      const stopped = `trap 'echo "display stopped"' EXIT\n(sleep 0.2; kill -TERM $$) &\nsleep 1`
 
       // When the end-to-end tests are run
       const printed = testE2e(["xvfb-run"], stopped)
