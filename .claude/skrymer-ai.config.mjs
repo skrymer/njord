@@ -10,6 +10,13 @@ export default defineConfig({
           test: ['pnpm', 'exec', 'vitest', 'run', '-t', '{testPattern}', '--reporter=default', '--reporter=junit', '--outputFile.junit={report}'],
           files: ['scripts/dev-backend.test.ts'],
         },
+        // The end-to-end tests, which build and package the app first. On a port of their own, so an open njord keeps its.
+        'desktop-e2e': {
+          test: ['pnpm', 'test:e2e', '-g', '{testTitle}', '--retries=0', '--reporter=list,junit'],
+          testName: { form: "the test's own name, on one line, with no file or project name: each window carries njord's icon", unknown: 'No tests found' },
+          files: ['e2e/**/*.spec.ts'],
+          env: { DESKTOP_BACKEND_PORT: '47608', PLAYWRIGHT_JUNIT_OUTPUT_FILE: '{report}' },
+        },
       },
     },
     'kotlin-spring': { roots: ['backend'] },
