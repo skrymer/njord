@@ -11,12 +11,14 @@ import { Button } from "@/components/ui/button"
 
 /**
  * The reason a backend's refusal gives, its problem detail's `detail`. The generated client throws
- * the response's body, which it types as an Error, so the shape is checked here.
+ * the response's body, which it types as an Error, so the shape is checked here. A 502 is the desktop
+ * shell's, for a call it couldn't pass on: its detail is the network's error, and no backend's reason.
  */
 function reasonOf(error: unknown): string | undefined {
   if (typeof error !== "object" || error === null || !("detail" in error)) {
     return undefined
   }
+  if ("status" in error && error.status === 502) return undefined
   return typeof error.detail === "string" ? error.detail : undefined
 }
 
