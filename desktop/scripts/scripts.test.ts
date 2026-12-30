@@ -51,7 +51,7 @@ describe("the end-to-end run", () => {
       "XDG_SESSION_TYPE=x11",
       "bash",
       "-c",
-      '. xvfb-run "$@"',
+      expect.stringContaining('. xvfb-run "$@"'),
       "xvfb-run",
       "--auto-servernum",
       ...command,
@@ -95,19 +95,23 @@ describe("the end-to-end run", () => {
 
   /**
    * What `pnpm test:e2e` prints on a machine with the X [display] and [programs], stand-ins that run
-   * [script], or print the command they were started by. It drives an app already built, so it
-   * builds nothing.
+   * their script in [scripts], or print the command they were started by. It drives an app already
+   * built, so it builds nothing.
    */
-  const testE2e = (programs: string[], script?: string, display = ":0") => {
+  const testE2e = (
+    programs: string[],
+    scripts: Record<string, string> = {},
+    display = ":0"
+  ) => {
     const bin = mkdtempSync(join(tmpdir(), "e2e-run-"))
-    for (const tool of ["env", "bash", "sleep"]) {
+    for (const tool of ["env", "bash", "setsid", "sleep", "ps"]) {
       const found = spawnSync("sh", ["-c", `command -v ${tool}`])
       symlinkSync(found.stdout.toString().trim(), join(bin, tool))
     }
     for (const name of programs)
       writeFileSync(
         join(bin, name),
-        `#!/bin/sh\n${script ?? `echo "${name} $*"`}\n`,
+        `#!/bin/sh\n${scripts[name] ?? `echo "${name} $*"`}\n`,
         { mode: 0o755 }
       )
     const ran = spawnSync(
@@ -158,14 +162,40 @@ describe("the end-to-end run", () => {
   it.runIf(process.platform === "linux")(
     "lets xvfb-run stop its display when the run is stopped",
     () => {
-      // Given an xvfb-run that stops its display as it exits, as the real one does, and is stopped while its command runs
-      const stopped = `trap 'echo "display stopped"' EXIT\n(sleep 0.2; kill -TERM $$) &\nsleep 1`
+      // Given an xvfb-run that stops its display as it exits, as the real one does, and is stopped once the display is up
+      const scripts = {
+        "xvfb-run": `[ "$1" = --help ] && exit\ntrap 'kill $!' EXIT\n(exec Xvfb $$) &\nsleep 1`,
+        Xvfb: `echo "display up"\nkill -TERM $1\nsleep 1\necho "display still up"`,
+      }
 
       // When the end-to-end tests are run
-      const printed = testE2e(["xvfb-run"], stopped)
+      const printed = testE2e(["xvfb-run", "Xvfb"], scripts)
 
-      // Then its display is stopped
-      expect(printed).toContain("display stopped")
+      // Then its display is gone
+      expect(printed).toContain("display up")
+      expect(printed).not.toContain("display still up")
+    }
+  )
+
+  it.runIf(process.platform === "linux")(
+    "keeps the display up on Ctrl-C, while the app quits",
+    () => {
+      // Given an xvfb-run and a display that each name their process group, which a Ctrl-C reaches whole
+      const group = "$(ps -o pgid= -p $$)"
+      const scripts = {
+        "xvfb-run": `[ "$1" = --help ] && exit\necho "run in ${group}"\n(exec Xvfb) &\nwait`,
+        Xvfb: `echo "display in ${group}"`,
+      }
+
+      // When the end-to-end tests are run
+      const printed = testE2e(["xvfb-run", "Xvfb"], scripts)
+
+      // Then the display is in another group than the run
+      const run = /^run in +(\d+)$/m.exec(printed)?.[1]
+      const display = /^display in +(\d+)$/m.exec(printed)?.[1]
+      expect(run).toBeDefined()
+      expect(display).toBeDefined()
+      expect(display).not.toBe(run)
     }
   )
 
@@ -174,7 +204,7 @@ describe("the end-to-end run", () => {
     () => {
       // Given a machine with neither a display nor xvfb-run
       // When the end-to-end tests are run
-      const printed = testE2e(["pnpm"], undefined, "")
+      const printed = testE2e(["pnpm"], {}, "")
 
       // Then nothing says they are on a virtual display
       expect(printed).toContain("Driving /app")
