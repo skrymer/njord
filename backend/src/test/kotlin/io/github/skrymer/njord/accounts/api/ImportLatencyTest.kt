@@ -24,7 +24,8 @@ import kotlin.time.measureTimedValue
 
 /**
  * An Import against ADR 0001's target: a year's file, 5,000 rows, in under 5 s, into an Account that already holds
- * ten years of them. It runs in `performanceTest`, on a database of its own, never in the fast suite.
+ * ten years of them. It runs in `performanceTest`, on a database of its own, and in `test` only with
+ * `-PwithPerformance`.
  */
 @Tag("performance")
 @SpringBootTest

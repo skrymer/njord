@@ -86,12 +86,19 @@ tasks.withType<Test> {
 	useJUnitPlatform()
 }
 
+// Whether `test` keeps the latency tests, with -PwithPerformance: set by the sign-off's commands that run a single test,
+// which would find none in a latency test's class.
+val withPerformance = providers.gradleProperty("withPerformance").map { it != "false" }.getOrElse(false)
+
 // The API's OpenAPI description, which each test run writes to openapi.json from what the tests' backend serves at
 // /api/openapi: committed with the change, and the check and CI fail on a difference (skrymer-ai ADR 0040).
 tasks.test {
-	useJUnitPlatform { excludeTags("performance") }
+	useJUnitPlatform {
+		if (!withPerformance) excludeTags("performance")
+	}
 	// Most of the suite's time is four classes that each start servers of their own, so more forks than that gain little.
-	maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+	// A latency test is timed with nothing beside it.
+	maxParallelForks = if (withPerformance) 1 else (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
 	systemProperty("openapi.document", "openapi.json")
 	outputs.file("openapi.json")
 	// The backend's modules' C4 diagrams, so a run redraws them once they are deleted.
@@ -491,7 +498,7 @@ tasks.withType<Test>().configureEach {
 		deleteAbandonedTestData()
 		// The fast suite's forks would wait on one another's flushes to the disk, and take as long together as one after
 		// another. The latency targets are measured on the disk, where the app's data is.
-		val inMemory = name == "test" && canUseMemory()
+		val inMemory = name == "test" && !withPerformance && canUseMemory()
 		val run = (if (inMemory) testDataInMemory else testDataOnDisk).resolve("$testRun-$name").also { it.mkdirs() }
 		logger.info("The tests' data is in $run")
 		systemProperty("app.data-dir", run.absolutePath)

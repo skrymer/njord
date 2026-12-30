@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test"
+import { DEV_PORT } from "./dev-port"
 import { CHROMIUM } from "./playwright.config"
 
 // Keys each run's rows, so they are its own on any database. The workers inherit it.
@@ -10,7 +11,10 @@ export default defineConfig({
   testDir: "./e2e/smoke",
   forbidOnly: !!process.env.CI,
   reporter: "list",
-  use: { baseURL: "http://localhost:5173", trace: "retain-on-failure" },
+  use: {
+    baseURL: `http://localhost:${DEV_PORT}`,
+    trace: "retain-on-failure",
+  },
   projects: [{ name: "chromium", use: CHROMIUM }],
   webServer: [
     {
@@ -25,7 +29,7 @@ export default defineConfig({
     },
     {
       command: "pnpm dev",
-      url: "http://localhost:5173",
+      url: `http://localhost:${DEV_PORT}`,
       reuseExistingServer: !process.env.CI,
     },
   ],

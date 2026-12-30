@@ -16,8 +16,9 @@ import org.springframework.core.io.support.PropertiesLoaderUtils
 /**
  * Where the local API's tokens come from (skrymer-ai ADR 0034): the environment variables the
  * desktop shell sets outrank every properties file, so no profile, the dev one included, can put
- * its fixed tokens in place of the shell's random ones. And where its port comes from in the tests: the
- * test classpath's test-data.properties asks for a free one, so the tests pass while the app runs.
+ * its fixed tokens in place of the shell's random ones. Which origins the dev profile lets in. And
+ * where its port comes from in the tests: the test classpath's test-data.properties asks for a free
+ * one, so the tests pass while the app runs.
  */
 class LocalApiEnvironmentTest {
     @Test
@@ -49,6 +50,18 @@ class LocalApiEnvironmentTest {
         assertThat(environment.activeProfiles).contains("dev")
         assertThat(properties.uiToken).isEqualTo("random-ui-token")
         assertThat(properties.shellToken).isEqualTo("random-shell-token")
+    }
+
+    @Test
+    fun `the dev profile takes calls from the app and from its dev server's port, and no other origin`() {
+        // Given the app run from source, under the dev profile
+        val app = SpringApplicationBuilder(Application::class.java).profiles("dev")
+
+        // When it starts
+        val properties = app.run().use { it.getBean(LocalApiProperties::class.java) }
+
+        // Then the origins it allows are the packaged app's and the dev server's
+        assertThat(properties.allowedOrigins).containsExactly("app://app", "http://localhost:24508")
     }
 
     @Test

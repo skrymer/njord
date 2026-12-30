@@ -11,6 +11,7 @@ import {
   readlinkSync,
   realpathSync,
   renameSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs"
 import { request } from "node:http"
@@ -477,6 +478,53 @@ test("seed answers what the API answers from the newest app the test launched, w
   await expect(seed("/api/auth/api-key")).rejects.toThrow(
     /POST \/api\/auth\/api-key answered 403/
   )
+})
+
+test("a picked file reaches the backend, an empty one too, and one the shell can't read is answered 502 with why", async ({
+  dirs,
+  app,
+}) => {
+  // Given files a person picks, one empty and one deleted once picked, in an input beside the app's own page
+  const page = await mainWindow(app)
+  const input = await page.evaluateHandle(() => {
+    const input = document.createElement("input")
+    input.type = "file"
+    document.body.append(input)
+    return input
+  })
+  const post = async (name: string, content: string, gone = false) => {
+    const file = join(dirs.root, name)
+    writeFileSync(file, content)
+    await input.asElement()!.setInputFiles(file)
+    if (gone) unlinkSync(file)
+    return input.evaluate(async (input) => {
+      const form = new FormData()
+      form.append("file", input.files![0]!)
+      try {
+        const response = await fetch("/api/actuator/health", {
+          method: "POST",
+          body: form,
+        })
+        return { status: response.status, text: await response.text() }
+      } catch (error) {
+        // A fetch that fails has no status, which 0 stands for.
+        return { status: 0, text: String(error) }
+      }
+    })
+  }
+
+  // When each is posted as a form to an endpoint every app keeps, which takes no POST
+  const empty = await post("empty.csv", "")
+  const unreadable = await post("gone.csv", "a,b", true)
+
+  // Then the empty one gets the backend's own refusal
+  expect(empty.status).toBe(405)
+  // And the unreadable one gets the shell's 502 with the reason, never a failed fetch
+  expect(unreadable.status).toBe(502)
+  expect(JSON.parse(unreadable.text)).toMatchObject({
+    status: 502,
+    detail: expect.stringMatching(/couldn't pass the request.*: \S/),
+  })
 })
 
 test("an app that crashes leaves no backend running once its folders are released, and they go", async ({
@@ -1072,8 +1120,9 @@ test("an update that brings a new major version of PostgreSQL upgrades the data 
   expect(await scriptStatus(key)).toBe(200)
 })
 
-/** What Electron needs of the environment to show a window, and nothing else. */
-const DISPLAY_ENV = [
+/** What Electron needs of the environment to show a window, the port the tests were given, and nothing else. */
+const BARE_ENV = [
+  "DESKTOP_BACKEND_PORT",
   "DISPLAY",
   "XAUTHORITY",
   "WAYLAND_DISPLAY",
@@ -1093,7 +1142,7 @@ test("the packaged app runs its backend on the runtime it bundles, with the AOT 
   writeFileSync(join(bin, "java"), `#!/bin/sh\ntouch '${mark}'\nexit 1\n`)
   chmodSync(join(bin, "java"), 0o755)
   const bare = Object.fromEntries(
-    DISPLAY_ENV.flatMap((key) =>
+    BARE_ENV.flatMap((key) =>
       process.env[key] ? [[key, process.env[key]!]] : []
     )
   )

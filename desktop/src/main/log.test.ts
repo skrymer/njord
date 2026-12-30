@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -77,6 +83,36 @@ describe("a rotating log", () => {
     // Then it isn't on disk at once, and is shortly after
     expect(readFileSync(path, "utf8")).toBe("")
     await vi.waitFor(() => expect(readFileSync(path, "utf8")).toBe("chunk\n"))
+    log.close()
+  })
+
+  it("goes on in the same file while it can't be moved aside", () => {
+    // Given a log of 10 bytes a file, whose older file's name is taken by a folder
+    const path = join(scratch(), "desktop.log")
+    mkdirSync(`${path}.1`)
+    const log = new RotatingLog(path, { maxBytes: 10, keep: 2 })
+
+    // When it is written past its size
+    const write = () => {
+      for (const line of ["aaaaa\n", "bbbbb\n", "ccccc\n"]) log.write(line)
+      log.close()
+    }
+
+    // Then nothing is thrown, and it lost no line
+    expect(write).not.toThrow()
+    expect(readFileSync(path, "utf8")).toBe("aaaaa\nbbbbb\nccccc\n")
+  })
+
+  it("loses what a full disk can't take, rather than failing the app", () => {
+    // Given a log on a disk with no room, as Linux's /dev/full is
+    const log = new RotatingLog("/dev/full")
+    log.write("lost\n")
+
+    // When it goes to disk
+    const flush = () => log.flush()
+
+    // Then nothing is thrown, which from the timer that flushes would stop the app
+    expect(flush).not.toThrow()
     log.close()
   })
 
