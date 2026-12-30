@@ -29,12 +29,13 @@ const playwright = [
   "e2e.config.ts",
   ...process.argv.slice(2),
 ]
+const xvfb = !spawnSync("xvfb-run", ["--help"]).error
 const displayed = onDisplay(playwright, {
   platform: process.platform,
   env: process.env,
-  xvfb: !spawnSync("xvfb-run", ["--help"]).error,
+  xvfb,
 })
-if (displayed !== playwright)
+if (xvfb && displayed !== playwright)
   console.log(
     "On a virtual display, where no window shows: DESKTOP_E2E_DISPLAY=real runs the tests on your screen, as --debug and --ui need"
   )

@@ -49,6 +49,9 @@ describe("the end-to-end run", () => {
     const virtual = [
       "env",
       "XDG_SESSION_TYPE=x11",
+      "bash",
+      "-c",
+      '. xvfb-run "$@"',
       "xvfb-run",
       "--auto-servernum",
       ...command,
@@ -91,22 +94,26 @@ describe("the end-to-end run", () => {
   })
 
   /**
-   * What `pnpm test:e2e` prints on a machine with a display and [programs], stand-ins that print the
-   * command they were started by. It drives an app already built, so it builds nothing.
+   * What `pnpm test:e2e` prints on a machine with the X [display] and [programs], stand-ins that run
+   * [script], or print the command they were started by. It drives an app already built, so it
+   * builds nothing.
    */
-  const testE2e = (programs: string[]) => {
+  const testE2e = (programs: string[], script?: string, display = ":0") => {
     const bin = mkdtempSync(join(tmpdir(), "e2e-run-"))
-    symlinkSync("/usr/bin/env", join(bin, "env"))
+    for (const tool of ["env", "bash"])
+      symlinkSync(`/usr/bin/${tool}`, join(bin, tool))
     for (const name of programs)
-      writeFileSync(join(bin, name), `#!/bin/sh\necho "${name} $*"\n`, {
-        mode: 0o755,
-      })
+      writeFileSync(
+        join(bin, name),
+        `#!/bin/sh\n${script ?? `echo "${name} $*"`}\n`,
+        { mode: 0o755 }
+      )
     const ran = spawnSync(
       process.execPath,
       [join(import.meta.dirname, "e2e.ts")],
       {
         encoding: "utf8",
-        env: { PATH: bin, DISPLAY: ":0", DESKTOP_E2E_EXECUTABLE: "/app" },
+        env: { PATH: bin, DISPLAY: display, DESKTOP_E2E_EXECUTABLE: "/app" },
       }
     )
     rmSync(bin, { recursive: true })
@@ -118,7 +125,9 @@ describe("the end-to-end run", () => {
     () => {
       // Given a machine with xvfb-run and one without it
       // When the end-to-end tests are run on each
-      const printed = [["xvfb-run", "pnpm"], ["pnpm"]].map(testE2e)
+      const printed = [["xvfb-run", "pnpm"], ["pnpm"]].map((programs) =>
+        testE2e(programs)
+      )
 
       // Then the first starts them through xvfb-run, and the second as they are
       expect(printed).toEqual([
@@ -133,12 +142,41 @@ describe("the end-to-end run", () => {
     () => {
       // Given a machine with xvfb-run and one without it
       // When the end-to-end tests are run on each
-      const printed = [["xvfb-run", "pnpm"], ["pnpm"]].map(testE2e)
+      const printed = [["xvfb-run", "pnpm"], ["pnpm"]].map((programs) =>
+        testE2e(programs)
+      )
 
       // Then only the first, on a virtual display, names the setting for the machine's own
       expect(
         printed.map((text) => text.includes("DESKTOP_E2E_DISPLAY=real"))
       ).toEqual([true, false])
+    }
+  )
+
+  it.runIf(process.platform === "linux")(
+    "lets xvfb-run stop its display when the run is stopped",
+    () => {
+      // Given an xvfb-run that stops its display as it exits, as the real one does, and is stopped midway
+      const stopped = `trap 'echo "display stopped"' EXIT\nkill -TERM $$`
+
+      // When the end-to-end tests are run
+      const printed = testE2e(["xvfb-run"], stopped)
+
+      // Then its display is stopped
+      expect(printed).toContain("display stopped")
+    }
+  )
+
+  it.runIf(process.platform === "linux")(
+    "names no virtual display where there is no xvfb-run to make one",
+    () => {
+      // Given a machine with neither a display nor xvfb-run
+      // When the end-to-end tests are run
+      const printed = testE2e(["pnpm"], undefined, "")
+
+      // Then nothing says they are on a virtual display
+      expect(printed).toContain("Driving /app")
+      expect(printed).not.toContain("virtual display")
     }
   )
 })
