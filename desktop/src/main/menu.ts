@@ -1,22 +1,25 @@
 import type { MenuItemConstructorOptions } from "electron"
 import { BACK_UP_ITEM, RESTORE_ITEM } from "./backup.ts"
 
-/** The id of the Settings ▸ API key… item, by which the e2e tests click it. */
+/** The ids of the Settings ▸ API key… and Design page items, by which the e2e tests click them. */
 export const API_KEY_ITEM = "api-key"
+export const DESIGN_PAGE_ITEM = "design-page"
 
 /**
  * The app's menu: File ▸ Back up… and Restore…, which run [backUp] and [restore], then
  * Electron's own Quit, or Close on macOS, where Quit is the app menu's; Electron's own Edit, View and Window
  * menus, the app menu first on macOS (https://www.electronjs.org/docs/latest/api/menu#examples);
- * and Settings ▸ API key…, which runs [openApiKey].
+ * and Settings ▸ API key… and Design page, which run [openApiKey] and [openDesignPage].
  */
 export function menuTemplate({
   openApiKey,
+  openDesignPage,
   backUp,
   restore,
   mac,
 }: {
   openApiKey: () => void
+  openDesignPage: () => void
   backUp: () => void
   restore: () => void
   mac: boolean
@@ -37,6 +40,11 @@ export function menuTemplate({
       label: "Settings",
       submenu: [
         { id: API_KEY_ITEM, label: "API key…", click: () => openApiKey() },
+        {
+          id: DESIGN_PAGE_ITEM,
+          label: "Design page",
+          click: () => openDesignPage(),
+        },
       ],
     },
     { role: "viewMenu" },

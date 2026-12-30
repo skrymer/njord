@@ -99,7 +99,7 @@ import {
   type Settings,
 } from "./settings.ts"
 import { bearer, tokensFor, type Tokens } from "./token.ts"
-import { mainWindowSize, Windows } from "./windows.ts"
+import { mainWindowSize, Windows, type Beside } from "./windows.ts"
 
 // app:// is a standard, secure scheme, so the SPA gets an origin of its own, fetch, and relative
 // /api calls (https://www.electronjs.org/docs/latest/api/protocol#protocolregisterschemesasprivilegedcustomschemes).
@@ -117,7 +117,7 @@ const TAIL_LINES = 60
 /** The machine's glibc version, read once, however often the backend starts. */
 const runtimeGlibc = glibcReader(process.report)
 
-/** The splash, main and failure windows, and the API key window, which closes with the main one. */
+/** The splash, main and failure windows, and those beside the main one, which close with it. */
 const windows = new Windows<BrowserWindow>()
 /** The key the API key window showed, which Copy copies and closing the window forgets. */
 let shownKey: string | null = null
@@ -310,7 +310,7 @@ const screens = {
   async main() {
     const next = window({ show: false, preload: preload("index"), large: true })
     windows.set("main", next)
-    // Closing the main window closes the API key window too, so window-all-closed quits the app.
+    // Closing the main window closes those beside it too, so window-all-closed quits the app.
     next.once("closed", () => {
       if (windows.get("main") === null) windows.closed("main")
     })
@@ -344,26 +344,42 @@ const screens = {
   },
 }
 
-/** Opens the API key window, or brings it forward when it is open already. */
-function openApiKey() {
-  const open = windows.get("keys")
+/** Brings the window in [role] forward when it is open already, else opens the one [create] makes. */
+function openBeside(role: Beside, create: () => BrowserWindow) {
+  const open = windows.get(role)
   if (open) return open.focus()
-  const next = new BrowserWindow({
-    width: 560,
-    height: 380,
-    title: `${app.getName()}: API key`,
-    webPreferences: webPreferences({
-      preload: preload("api-key"),
-      dev: current?.devUrl != null,
-    }),
-  })
-  windows.set("keys", next)
+  const next = create()
+  windows.set(role, next)
   next.once("closed", () => {
-    if (windows.get("keys") === null) windows.closed("keys")
-    shownKey = null
+    if (windows.get(role) === null) windows.closed(role)
   })
-  void next.loadURL(API_KEY_URL)
 }
+
+const openApiKey = () =>
+  openBeside("keys", () => {
+    const next = new BrowserWindow({
+      width: 560,
+      height: 380,
+      title: `${app.getName()}: API key`,
+      webPreferences: webPreferences({
+        preload: preload("api-key"),
+        dev: current?.devUrl != null,
+      }),
+    })
+    next.once("closed", () => (shownKey = null))
+    void next.loadURL(API_KEY_URL)
+    return next
+  })
+
+const openDesignPage = () =>
+  openBeside("design", () => {
+    const next = window({ show: false, preload: preload("index"), large: true })
+    next.once("ready-to-show", () => next.show())
+    void next.loadURL(
+      new URL("/design", current?.devUrl ?? APP_ORIGIN).toString()
+    )
+    return next
+  })
 
 /** The main window, which the backup and restore dialogs belong to, when it is open. */
 const mainWindow = () => windows.get("main")
@@ -689,6 +705,7 @@ if (!app.requestSingleInstanceLock()) {
       Menu.buildFromTemplate(
         menuTemplate({
           openApiKey,
+          openDesignPage,
           backUp: () => void backups.backUp(),
           restore: () => void backups.restore(),
           mac: process.platform === "darwin",
