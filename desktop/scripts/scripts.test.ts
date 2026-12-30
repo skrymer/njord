@@ -1,4 +1,5 @@
-import { mkdtempSync, writeFileSync } from "node:fs"
+import { spawnSync } from "node:child_process"
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
@@ -88,6 +89,44 @@ describe("the end-to-end run", () => {
     expect([x, wayland]).toEqual([command, command])
     expect(bare).toContain("xvfb-run")
   })
+
+  /**
+   * What `pnpm test:e2e` prints on a machine with a display and [programs], stand-ins that print the
+   * command they were started by. It drives an app already built, so it builds nothing.
+   */
+  const testE2e = (programs: string[]) => {
+    const bin = mkdtempSync(join(tmpdir(), "e2e-run-"))
+    symlinkSync("/usr/bin/env", join(bin, "env"))
+    for (const name of programs)
+      writeFileSync(join(bin, name), `#!/bin/sh\necho "${name} $*"\n`, {
+        mode: 0o755,
+      })
+    const ran = spawnSync(
+      process.execPath,
+      [join(import.meta.dirname, "e2e.ts")],
+      {
+        encoding: "utf8",
+        env: { PATH: bin, DISPLAY: ":0", DESKTOP_E2E_EXECUTABLE: "/app" },
+      }
+    )
+    rmSync(bin, { recursive: true })
+    return ran.stdout
+  }
+
+  it.runIf(process.platform === "linux")(
+    "looks for xvfb-run on the machine it runs on",
+    () => {
+      // Given a machine with xvfb-run and one without it
+      // When the end-to-end tests are run on each
+      const printed = [["xvfb-run", "pnpm"], ["pnpm"]].map(testE2e)
+
+      // Then the first starts them through xvfb-run, and the second as they are
+      expect(printed).toEqual([
+        expect.stringMatching(/^xvfb-run --auto-servernum pnpm exec /m),
+        expect.stringMatching(/^pnpm exec /m),
+      ])
+    }
+  )
 })
 
 describe("the launch the verify engine starts the app through", () => {
