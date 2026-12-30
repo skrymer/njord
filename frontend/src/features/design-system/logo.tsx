@@ -9,7 +9,7 @@ const sizes = [
   [16, "size-4"],
 ] as const
 
-/** njord's logo in each place the app has it. The splash is the Electron shell's, so it is a picture. */
+/** njord's logo in each place the app has it. The splash is the Electron shell's, so it is a picture of the running app's. */
 export function Logo() {
   return (
     <Block
@@ -38,15 +38,12 @@ export function Logo() {
           className="p-0"
           caption="Splash: 630 × 360, the rune centred with no name, and one line of text below it. The same in light and dark mode."
         >
-          <div className="dark relative w-full">
+          <div className="w-full">
             <img
               src={splash}
-              alt="The splash, without its text"
+              alt="The splash, saying Starting njord…"
               className="w-full"
             />
-            <span className="absolute inset-x-0 bottom-2 text-center text-caption text-foreground">
-              Starting njord…
-            </span>
           </div>
         </Example>
       </div>

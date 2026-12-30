@@ -14,8 +14,9 @@ that line up.
 - **Platform:** desktop only, in the Electron shell. Layouts target windows 1024px wide and up,
   the narrowest the app's window goes. A list's scrollbar takes some of that. Nothing is designed
   for phones.
-- **Live reference:** the design page renders every token and component below. `just up` opens
-  it in the shell, and `just frontend` serves it at `http://localhost:24508/design`.
+- **Live reference:** the design page renders every token and component below. In the app,
+  Settings ▸ Design page opens it in a window of its own, and `just frontend` serves it at
+  `http://localhost:24508/design`.
 
 ## Logo
 
@@ -32,8 +33,8 @@ mock-ups on #112, 2026-12-31.
 - **Splash:** the gold rune centred on dark blue, over the whole 630 × 360 window, with one line of
   text near the bottom that says what njord is doing: "Starting njord…", or "Upgrading your data
   to PostgreSQL N…". No name on the image, since the text has it, and no strip behind the text.
-  The text is `#d9e2ec`, over 10:1 on the image. The window is `#0c1e32` before the image shows,
-  so it never flashes white. It looks the same in light and dark mode. These two colours are the
+  The text is `#d9e2ec`, over 10:1 on the image. The window is `#0c1e32` behind the image, and
+  stays hidden until both are painted. It looks the same in light and dark mode. These two colours are the
   splash's own, outside the tokens below, since the Electron shell draws it before the app loads.
 - **The other windows of the shell**, for a failure and for the API key, stay plain.
 

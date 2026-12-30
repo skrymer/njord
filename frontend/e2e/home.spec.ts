@@ -53,9 +53,21 @@ test("the workspace is headed by njord's rune beside its name, in the name's own
   // When the rune is looked for
   await expect(rune).toBeVisible()
   const light = await colours()
+  const [shape, wordmark] = await Promise.all([
+    rune.boundingBox(),
+    name.boundingBox(),
+  ])
 
   // Then it has the name's colour
   expect(light.rune).toBe(light.name)
+  // And it is in the window's top-left corner, at the start of the name's own line
+  const middle = (box: { y: number; height: number }) => box.y + box.height / 2
+  expect(shape!.x + shape!.width).toBeLessThan(100)
+  expect(shape!.y + shape!.height).toBeLessThan(100)
+  expect(Math.abs(shape!.x - wordmark!.x)).toBeLessThanOrEqual(1)
+  expect(wordmark!.width).toBeGreaterThan(shape!.width + 20)
+  expect(Math.abs(middle(shape!) - middle(wordmark!))).toBeLessThanOrEqual(1)
+  expect(wordmark!.height).toBeLessThan(shape!.height * 1.5)
 
   // When the user turns dark mode on
   await page.keyboard.press("d")

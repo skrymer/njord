@@ -205,19 +205,27 @@ test("the design page shows the app's own chart, and a click on a month selects 
   ).toHaveAccessibleName("March 2026")
 })
 
-test("the design page shows njord's logo where the app has it: its icon at each size, and the splash", async ({
+test("the design page shows njord's logo where the app has it: the wordmark, its icon at each size, and the splash", async ({
   page,
 }) => {
   // Given the design page
   await page.goto("/design")
 
   // When its pictures of the logo show
+  const wordmark = page
+    .getByRole("figure", { name: /^Wordmark/ })
+    .getByText("njord", { exact: true })
   const icons = page.getByRole("img", {
     name: /^The app's icon at \d+ pixels$/,
   })
-  const splash = page.getByRole("img", { name: "The splash, without its text" })
+  const splash = page.getByRole("img", {
+    name: "The splash, saying Starting njord…",
+  })
 
-  // Then the icon is there at each size, beside the splash, and every picture has loaded
+  // Then the wordmark is there with its rune
+  // eslint-disable-next-line playwright/no-restricted-locators -- The rune is hidden from the accessibility tree, so no role, label or text finds it.
+  await expect(wordmark.getByTestId("rune")).toBeVisible()
+  // And the icon is there at each size, beside the splash, and every picture has loaded
   await expect(icons).toHaveCount(3)
   await expect(splash).toHaveCount(1)
   for (const picture of [...(await icons.all()), splash])
