@@ -1,0 +1,51 @@
+import { readFileSync } from "node:fs"
+
+import { ESLint } from "eslint"
+
+const eslint = new ESLint()
+
+/** What the frontend's lint says of a component in src/ whose class is [className]. */
+async function lint(className: string) {
+  const [result] = await eslint.lintText(
+    `export function X() {\n  return <div className="${className}" />\n}\n`,
+    { filePath: "src/x.tsx" }
+  )
+  return result.messages.map(({ message }) => message.split(":")[0])
+}
+
+describe("the frontend's lint", () => {
+  it.each([
+    ["a stock colour", "bg-red-500", "A stock Tailwind colour"],
+    ["a stock text size", "text-sm", "A stock Tailwind text size"],
+    ["a stock weight", "font-bold", "A stock Tailwind font weight"],
+    [
+      "an arbitrary value",
+      "w-[13px]",
+      "An arbitrary value restates what the theme should name",
+    ],
+  ])("refuses %s", async (_, className, message) => {
+    // Given a component styled with it
+
+    // When it is linted
+    const messages = await lint(className)
+
+    // Then the lint refuses it, saying which rule it breaks
+    expect(messages).toEqual([message])
+  })
+
+  it("takes the radius steps the theme defines, and refuses the others", async () => {
+    // Given the steps src/index.css defines, of all Tailwind has
+    const theme = readFileSync("src/index.css", "utf8")
+    const steps = ["xs", "sm", "md", "lg", "xl", "2xl", "3xl", "4xl"]
+    const defined = steps.filter((step) => theme.includes(`--radius-${step}:`))
+
+    // When a component with each step is linted
+    const messages = await Promise.all(
+      steps.map((step) => lint(`rounded-${step}`))
+    )
+
+    // Then only the theme's own pass
+    const taken = steps.filter((_, i) => messages[i].length === 0)
+    expect(taken).toEqual(defined)
+  })
+})

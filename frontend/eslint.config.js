@@ -66,6 +66,7 @@ export default defineConfig([
   },
   ...mswBans({ generatedHandlers: true }),
   ...spaRules(),
-  ...themeRules({ tailwind }),
+  // The radius steps src/index.css defines.
+  ...themeRules({ tailwind, radii: ["sm", "md", "lg", "xl", "2xl"] }),
   ...testRules({ testingLibrary, vitest, playwright, providers: true }),
 ])
