@@ -33,6 +33,31 @@ describe("the frontend's lint", () => {
     expect(messages).toEqual([message])
   })
 
+  it.each([
+    ["in a constant", `const x = "text-sm"`],
+    ["in a map", `const x: Record<string, string> = { in: "text-sm" }`],
+    [
+      "in another attribute",
+      `const x = () => <X headingClassName="text-sm" />`,
+    ],
+    [
+      "in an attribute's map",
+      `const x = () => <X classNames={{ day: "text-sm" }} />`,
+    ],
+    ["as Tailwind's shorthand", `const x = () => <div className="w-(--x)" />`],
+  ])("refuses a value not the theme's %s", async (_, code) => {
+    // Given a component that styles through it
+
+    // When it is linted
+    const [result] = await eslint.lintText(`${code}\nexport default x\n`, {
+      filePath: "src/x.tsx",
+    })
+
+    // Then the lint refuses that one class
+    const rules = result.messages.map(({ ruleId }) => ruleId?.split("/")[1])
+    expect(rules).toEqual(["no-restricted-classes"])
+  })
+
   it("takes the radius steps the theme defines, and refuses the others", async () => {
     // Given the steps src/index.css defines, of all Tailwind has
     const theme = readFileSync("src/index.css", "utf8")

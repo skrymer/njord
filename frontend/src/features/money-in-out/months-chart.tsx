@@ -356,7 +356,8 @@ export function MonthsChart({
                     cx={cx}
                     cy={cy}
                     r={5}
-                    className="fill-card stroke-(--color-net) stroke-2"
+                    stroke="var(--color-net)"
+                    className="fill-card stroke-2"
                     aria-label={`${monthName(month)}, net`}
                   />
                 )
