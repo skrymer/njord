@@ -72,7 +72,11 @@ export class RotatingLog {
     const text = this.held.join("")
     this.held = []
     this.heldBytes = 0
-    writeSync(this.fd, text)
+    try {
+      writeSync(this.fd, text)
+    } catch {
+      // A line the disk can't take, as a full one, is lost: the app matters more than its log.
+    }
   }
 
   /** Flushes, and closes the file; a log closed is written to no more. */

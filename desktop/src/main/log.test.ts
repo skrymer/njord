@@ -80,6 +80,19 @@ describe("a rotating log", () => {
     log.close()
   })
 
+  it("loses what a full disk can't take, rather than failing the app", () => {
+    // Given a log on a disk with no room, as Linux's /dev/full is
+    const log = new RotatingLog("/dev/full")
+    log.write("lost\n")
+
+    // When it goes to disk
+    const flush = () => log.flush()
+
+    // Then nothing is thrown, which from the timer that flushes would stop the app
+    expect(flush).not.toThrow()
+    log.close()
+  })
+
   it("flushes what it holds when the process dies of an uncaught error", () => {
     // Given a process that writes to a log which wouldn't flush for a minute
     const path = join(scratch(), "backend.log")
