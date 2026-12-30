@@ -492,7 +492,7 @@ test("a picked file reaches the backend, an empty one too, and one the shell can
     document.body.append(input)
     return input
   })
-  const upload = async (name: string, content: string, gone = false) => {
+  const post = async (name: string, content: string, gone = false) => {
     const file = join(dirs.root, name)
     writeFileSync(file, content)
     await input.asElement()!.setInputFiles(file)
@@ -514,8 +514,8 @@ test("a picked file reaches the backend, an empty one too, and one the shell can
   }
 
   // When each is posted as a form to an endpoint every app keeps, which takes no POST
-  const empty = await upload("empty.csv", "")
-  const unreadable = await upload("gone.csv", "a,b", true)
+  const empty = await post("empty.csv", "")
+  const unreadable = await post("gone.csv", "a,b", true)
 
   // Then the empty one gets the backend's own refusal
   expect(empty.status).toBe(405)
