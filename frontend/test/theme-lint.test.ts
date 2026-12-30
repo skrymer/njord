@@ -60,6 +60,27 @@ describe("the frontend's lint", () => {
     ["in a returned template", "const x = (a: string) => `text-sm ${a}`"],
     ["in a returned fallback", `const x = (a?: string) => a || "text-sm"`],
     ["in a returned map", `const x = () => ({ day: "text-sm" })`],
+    ["passed to a function", `const x = () => <X tone={tone("text-sm")} />`],
+    ["in an attribute of any name", `const x = () => <X tone="text-sm" />`],
+    [
+      "in a spread attribute",
+      `const x = () => <X {...{ className: "text-sm" }} />`,
+    ],
+    [
+      "assigned later",
+      `let x = ""\nexport const set = () => { x = "text-sm" }`,
+    ],
+    ["in a class's field", `class x { size = "text-sm" }`],
+    ["in a returned list", `const x = () => ["text-sm"]`],
+    ["in a returned sum", `const x = (a: string) => "text-sm " + a`],
+    [
+      "in a returned map marked as const",
+      `const x = () => ({ day: "text-sm" }) as const`,
+    ],
+    [
+      "in a returned template's choice",
+      'const x = (a: number) => `p-2 ${a > 0 ? "text-sm" : ""}`',
+    ],
     [
       "as the shorthand with its kind",
       `const x = () => <div className="fill-(color:--x)" />`,
@@ -79,6 +100,57 @@ describe("the frontend's lint", () => {
     // Then the lint refuses that one class
     const rules = result.messages.map(({ ruleId }) => ruleId?.split("/")[1])
     expect(rules).toEqual(["no-restricted-classes"])
+  })
+
+  it("refuses the same classes returned as in a className, whatever comes before and after", async () => {
+    // Given every utility below, behind each variant, important, negative and neither
+    const variants = ["", "md:", "dark:hover:", "data-[state=open]:", "[&_a]:"]
+    const utilities = [
+      ...["bg-red-500", "border-t-black", "fill-white/50", "text-9xl"],
+      ...["text-sm/6", "text-base!", "font-bold", "rounded-t-3xl", "w-[13px]"],
+      ...["grid-cols-[1fr_auto]", "mt-[3px]", "[mask:none]", "bg-(--x)"],
+      ...["fill-(color:--x)", "bg-primary/(--x)", "bg-card", "text-title"],
+      ...["font-heading", "rounded-lg", "tabular-nums", "p-2"],
+    ]
+    const classes = variants.flatMap((variant) =>
+      ["", "!", "-"].flatMap((sign) =>
+        utilities.map((utility) => variant + sign + utility)
+      )
+    )
+
+    // When each is linted, a line of its own, as a className and in what a function returns
+    const refused = async (line: (name: string) => string) => {
+      const code = `export const x = () => [\n${classes.map(line).join("\n")}\n]\n`
+      const [result] = await eslint.lintText(code, { filePath: "src/x.tsx" })
+      const lines = result.messages
+        .filter(({ ruleId }) => ruleId?.endsWith("/no-restricted-classes"))
+        .map(({ line }) => classes[line - 2])
+      return [...new Set(lines)]
+    }
+    const asClassName = await refused((name) => `<X className="${name}" />,`)
+    const returned = await refused((name) => `"${name}",`)
+
+    // Then the same ones are refused, and they are some of them, not all
+    expect(returned).toEqual(asClassName)
+    expect(asClassName).toContain("md:text-9xl")
+    expect(asClassName).not.toContain("md:bg-card")
+  })
+
+  it("takes text that is no class", async () => {
+    // Given words that read like a class only in part, returned, passed on and in an attribute
+    const code = `export const x = () => [
+      say("Amounts are rounded to whole dollars", "Amount [AUD]"),
+      document.querySelector("[data-slot=alert] a[href]"),
+      <X label="Pick a month [optional]" />,
+      "/api/x?ids[]=1",
+    ]\n`
+
+    // When they are linted
+    const [result] = await eslint.lintText(code, { filePath: "src/x.tsx" })
+
+    // Then the styling rules refuse none of them
+    const rules = result.messages.map(({ ruleId }) => ruleId?.split("/")[1])
+    expect(rules).not.toContain("no-restricted-classes")
   })
 
   it("takes the radius steps the theme defines, and refuses the others", async () => {
