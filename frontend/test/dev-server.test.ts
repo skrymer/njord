@@ -1,12 +1,26 @@
 import { once } from "node:events"
 import { createServer as createHolder, type AddressInfo } from "node:net"
+import { networkInterfaces } from "node:os"
 
 import { createLogger, createServer } from "vite"
 
+/** Whether this machine has ::1, which nothing can hold where IPv6 is off. */
+const hasIpv6 = Object.values(networkInterfaces())
+  .flat()
+  .some((own) => own?.address === "::1")
+
 describe("the dev server", () => {
-  it.each(["127.0.0.1", "::1"])(
+  it.each([
+    ["127.0.0.1", "127.0.0.1", undefined],
+    ...(hasIpv6
+      ? [
+          ["::1", "::1", undefined],
+          ["127.0.0.1, where localhost is ::1", "127.0.0.1", "::1"],
+        ]
+      : []),
+  ])(
     "stops with an error when another program holds its port on %s",
-    async (host) => {
+    async (_, host, own) => {
       // Given a program listening on the port
       const holder = createHolder().listen(0, host)
       await once(holder, "listening")
@@ -15,7 +29,7 @@ describe("the dev server", () => {
       // When the dev server starts there, as vite.config.ts sets it up
       const start = async () => {
         const vite = await createServer({
-          server: { port },
+          server: { port, host: own },
           logLevel: "silent",
         })
         try {

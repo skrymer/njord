@@ -26,11 +26,11 @@ const listening: Set<number> = ((
 ).devServerPorts ??= new Set())
 
 /**
- * Fails the dev server when another program holds its port on ::1, where a browser may look for localhost first.
- * `strictPort` alone misses it, as Vite listens on 127.0.0.1. A runner's server, Vitest's, listens on no port.
+ * Fails the dev server when another program holds its port on either of localhost's addresses, as a browser may look
+ * at the one Vite doesn't listen on, which `strictPort` misses. A runner's server, Vitest's, listens on no port.
  */
-const heldOnIpv6Fails = {
-  name: "held-on-ipv6-fails",
+const heldPortFails = {
+  name: "held-port-fails",
   async configureServer({ httpServer, config }: ViteDevServer) {
     if (!httpServer) return
     const { port } = config.server
@@ -38,23 +38,28 @@ const heldOnIpv6Fails = {
     httpServer.once("close", () => listening.delete(port))
     // A restart sets the new server up while the old one still listens.
     if (listening.has(port)) return
-    const probe = createServer().listen(port, "::1")
-    try {
-      await once(probe, "listening")
-    } catch (error) {
-      // Any other failure is a machine without IPv6, where nothing can hold the port there.
-      if ((error as NodeJS.ErrnoException).code === "EADDRINUSE")
-        throw new Error(`Port ${port} is already in use`, { cause: error })
-      return
-    }
-    probe.close()
-    await once(probe, "close")
+    for (const address of ["127.0.0.1", "::1"]) await probe(port, address)
   },
+}
+
+/** Fails when another program holds [port] on [address]. */
+async function probe(port: number, address: string) {
+  const server = createServer().listen(port, address)
+  try {
+    await once(server, "listening")
+  } catch (error) {
+    // Any other failure is a machine without IPv6, where nothing can hold the port there.
+    if ((error as NodeJS.ErrnoException).code === "EADDRINUSE")
+      throw new Error(`Port ${port} is already in use`, { cause: error })
+    return
+  }
+  server.close()
+  await once(server, "close")
 }
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [sonnerWithoutInjection, heldOnIpv6Fails, react(), tailwindcss()],
+  plugins: [sonnerWithoutInjection, heldPortFails, react(), tailwindcss()],
   // A held port fails the dev server rather than moving it, as Playwright would test what holds it.
   server: {
     port: DEV_PORT,
