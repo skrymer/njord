@@ -16,8 +16,16 @@ port=47508
 # Every process of this project's run, Gradle, the app and its PostgreSQL included: each inherits
 # DEV_BACKEND, which only `start` sets, and keeps it when the process that started it has gone. Read
 # from /proc, so on Linux only.
-running() {
+listed() {
   grep -lzxF -e "DEV_BACKEND=$data_dir" /proc/[0-9]*/environ 2>/dev/null | cut -d/ -f3
+}
+
+# None only when a second list has none either: a process started after the first was made isn't on it,
+# and the one that started it may have ended before it was read.
+running() {
+  found=$(listed)
+  [ -n "$found" ] || found=$(listed)
+  echo "$found"
 }
 
 refuse_if_running() {

@@ -229,6 +229,38 @@ while :; do /bin/sleep 0.01; done`
     expect(alive(Number(readFileSync(late, "utf8")))).toBe(false)
   })
 
+  it("is stopped with a process whose parent ends while the script reads which ones run", async () => {
+    // Given a run whose backend, asked to stop, starts one more process and ends after /proc is listed
+    const backend = given()
+    const app = join(backend.root, "app.pid")
+    const late = join(backend.root, "late.pid")
+    backend.program(
+      "backend/app",
+      `trap 'tail -f /dev/null & echo $! >"${late}"; exit' TERM
+echo $$ >>"${app}"
+while :; do /bin/sleep 0.1; done`
+    )
+    // The shell has listed /proc for grep by the time this runs; it reads on once that backend has ended
+    backend.program(
+      "bin/grep",
+      `i=0
+while [ -s "${app}" ] && kill -0 "$(cat "${app}")" && [ $i -lt 40 ]; do
+  /bin/sleep 0.005
+  i=$((i + 1))
+done
+exec /usr/bin/grep "$@"`
+    )
+    const run = backend.script("run")
+    await backend.started()
+
+    // When the run is stopped
+    process.kill(-run.pid!, "SIGTERM")
+    await once(run, "exit")
+
+    // Then that process is gone too
+    expect(alive(Number(readFileSync(late, "utf8")))).toBe(false)
+  })
+
   it("is killed before its database is deleted when it doesn't stop within the wait", async () => {
     // Given a run whose backend ignores being asked to stop
     const backend = given()
