@@ -90,6 +90,7 @@ tasks.withType<Test> {
 // /api/openapi: committed with the change, and the check and CI fail on a difference (skrymer-ai ADR 0040).
 tasks.test {
 	useJUnitPlatform {
+		// Set by the sign-off's commands that run a single test, which would find none in a latency test's class.
 		if (!providers.gradleProperty("withPerformance").isPresent) excludeTags("performance")
 	}
 	// Most of the suite's time is four classes that each start servers of their own, so more forks than that gain little.
