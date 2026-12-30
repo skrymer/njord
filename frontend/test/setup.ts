@@ -31,7 +31,12 @@ client.setConfig({ baseUrl: window.location.origin })
 
 // Every render runs under StrictMode, whose second effect run shows an effect that doesn't clean up after itself.
 // A wait gets 3 s, not 1: a file's first render takes over a second on a busy machine. It stays under Vitest's 5 s a test.
-configure({ reactStrictMode: true, asyncUtilTimeout: 3_000 })
+// A test id is the element's data-slot, as shadcn's components carry it and Playwright's config reads it.
+configure({
+  reactStrictMode: true,
+  asyncUtilTimeout: 3_000,
+  testIdAttribute: "data-slot",
+})
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }))
 afterEach(() => {

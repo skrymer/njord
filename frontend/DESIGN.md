@@ -17,6 +17,26 @@ that line up.
 - **Live reference:** the design page renders every token and component below. `just up` opens
   it in the shell, and `just frontend` serves it at `http://localhost:24508/design`.
 
+## Logo
+
+A rune in gold on dark blue, inside a ring. In the app it is quiet: the rune alone, in the text's
+colour. Outside the app, where njord stands among other programs, it has its colours. Settled from
+mock-ups on #112, 2026-12-31.
+
+- **Wordmark:** the rune at 24px beside "njord" in `text-section-title`, heading the sidebar. It
+  takes the name's own colour, so it follows light and dark mode. The name is what a screen reader
+  reads; the rune is decoration. It is a drawing in the code (`Wordmark`), never a picture file.
+- **App icon:** the colour logo cropped to its ring, with rounded corners. The launcher, the dock,
+  njord's windows and the browser tab have it. The crop keeps the rune larger than the whole logo
+  does at 32px and below. A drawing without the ring was turned down: it lost the logo's own look.
+- **Splash:** the gold rune centred on dark blue, over the whole 630 × 360 window, with one line of
+  text near the bottom that says what njord is doing: "Starting njord…", or "Upgrading your data
+  to PostgreSQL N…". No name on the image, since the text has it, and no strip behind the text.
+  The text is `#d9e2ec`, over 10:1 on the image. The window is `#0c1e32` before the image shows,
+  so it never flashes white. It looks the same in light and dark mode. These two colours are the
+  splash's own, outside the tokens below, since the Electron shell draws it before the app loads.
+- **The other windows of the shell**, for a failure and for the API key, stay plain.
+
 ## Colors
 
 Neutral surfaces on a cool grey, one accent for actions and focus, and semantic money colours.

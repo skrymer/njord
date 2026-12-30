@@ -40,6 +40,7 @@ import {
   SidebarProvider,
 } from "@/components/ui/sidebar"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Wordmark } from "@/components/wordmark"
 
 import { Block, BlockGrid, Example, Frame, Section } from "./showcase"
 
@@ -56,8 +57,8 @@ export function AppSidebar({ active }: { active: string }) {
   return (
     // h-auto: the frame sets no height for h-full to resolve, so the row stretches the rail instead.
     <Sidebar collapsible="none" className="h-auto border-r">
-      <SidebarHeader>
-        <span className="px-2 text-section-title">njord</span>
+      <SidebarHeader className="px-4">
+        <Wordmark />
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
