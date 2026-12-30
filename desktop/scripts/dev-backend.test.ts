@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { alive } from "../e2e/support/alive.ts"
+import { alive, kill } from "../e2e/support/alive.ts"
 
 const SCRIPT = join(import.meta.dirname, "../../scripts/dev-backend.sh")
 
@@ -83,7 +83,7 @@ describe("the backend run from source", () => {
   }
   afterEach(() => {
     for (const { root, pids } of projects.splice(0)) {
-      for (const pid of pids().filter(alive)) process.kill(pid, "SIGKILL")
+      for (const pid of pids()) kill(pid)
       rmSync(root, { recursive: true, force: true })
     }
   })
@@ -230,21 +230,27 @@ while :; do /bin/sleep 0.01; done`
   })
 
   it("is stopped with a process whose parent ends while the script reads which ones run", async () => {
-    // Given a run whose backend, asked to stop, starts one more process and ends after /proc is listed
+    // Given a run whose backend, asked to stop, waits until /proc is listed, starts one more process and ends
     const backend = given()
     const app = join(backend.root, "app.pid")
     const late = join(backend.root, "late.pid")
+    const listed = join(backend.root, "listed")
     backend.program(
       "backend/app",
-      `trap 'tail -f /dev/null & echo $! >"${late}"; exit' TERM
+      `trap 'trap "" TERM
+rm -f "${listed}"
+until [ -e "${listed}" ]; do /bin/sleep 0.005; done
+trap - TERM
+tail -f /dev/null & echo $! >"${late}"; exit' TERM
 echo $$ >>"${app}"
-while :; do /bin/sleep 0.1; done`
+while :; do /bin/sleep 0.01; done`
     )
     // The shell has listed /proc before it runs grep, which here waits up to 0.2 s for that backend to end.
     // By KILL, as what the script starts while it stops ignores TERM.
     backend.program(
       "bin/grep",
-      `timeout -s KILL 0.2 tail --pid="$(cat "${app}")" -s 0.005 -f /dev/null
+      `echo >"${listed}"
+timeout -s KILL 0.2 tail --pid="$(cat "${app}")" -s 0.005 -f /dev/null
 exec /usr/bin/grep "$@"`
     )
     const run = backend.script("run")

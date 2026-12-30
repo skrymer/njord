@@ -21,3 +21,12 @@ export const alive = (pid: number) => {
     return false
   }
 }
+
+/** Kills [pid], if it still runs. */
+export const kill = (pid: number) => {
+  try {
+    process.kill(pid, "SIGKILL")
+  } catch {
+    // Gone already.
+  }
+}
