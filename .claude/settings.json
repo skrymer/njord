@@ -6,7 +6,7 @@
     "react@skrymer-ai": true,
     "web-e2e@skrymer-ai": true,
     "typescript-lsp@claude-plugins-official": true,
-    "kotlin-lsp@claude-plugins-official": true,
+    "kotlin-lsp@claude-plugins-official": false,
     "spring-tools@spring-tools-marketplace": true
   },
   "extraKnownMarketplaces": {

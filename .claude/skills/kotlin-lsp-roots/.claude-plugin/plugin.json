@@ -1,0 +1,25 @@
+{
+  "name": "kotlin-lsp-roots",
+  "description": "kotlin-lsp, importing the Gradle build of each kotlin-spring root. /core:setup writes this file from the project config's roots.",
+  "lspServers": {
+    "kotlin-lsp": {
+      "command": "kotlin-lsp",
+      "args": [
+        "--stdio"
+      ],
+      "extensionToLanguage": {
+        ".kt": "kotlin",
+        ".kts": "kotlin"
+      },
+      "startupTimeout": 120000,
+      "initializationOptions": {
+        "projects": [
+          {
+            "type": "gradle",
+            "path": "file:///$PROJECT_DIR$/backend/settings.gradle.kts"
+          }
+        ]
+      }
+    }
+  }
+}
