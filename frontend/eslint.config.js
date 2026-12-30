@@ -78,7 +78,7 @@ export default defineConfig([
     // What themeRules misses (skrymer-ai#645): a class held in a constant, a map or an attribute
     // other than className, and an arbitrary value in Tailwind's shorthand.
     files: ["src/**/*.{ts,tsx}"],
-    ignores: [...SHADCN_UI, "**/*.test.{ts,tsx}"],
+    ignores: [...SHADCN_UI, "**/*.{test,spec}.{ts,tsx}"],
     plugins: { tailwind },
     settings: {
       "better-tailwindcss": {
@@ -95,7 +95,7 @@ export default defineConfig([
         {
           restrict: [
             {
-              pattern: String.raw`-\(--`,
+              pattern: String.raw`[-/]\((?:[a-z-]+:)?--`,
               message:
                 "An arbitrary value in Tailwind's shorthand: use a token of the theme by name.",
             },

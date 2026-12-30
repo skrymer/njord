@@ -45,6 +45,14 @@ describe("the frontend's lint", () => {
       `const x = () => <X classNames={{ day: "text-sm" }} />`,
     ],
     ["as Tailwind's shorthand", `const x = () => <div className="w-(--x)" />`],
+    [
+      "as the shorthand with its kind",
+      `const x = () => <div className="fill-(color:--x)" />`,
+    ],
+    [
+      "as the shorthand of an opacity",
+      `const x = () => <div className="bg-primary/(--x)" />`,
+    ],
   ])("refuses a value not the theme's %s", async (_, code) => {
     // Given a component that styles through it
 
