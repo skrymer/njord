@@ -89,7 +89,9 @@ tasks.withType<Test> {
 // The API's OpenAPI description, which each test run writes to openapi.json from what the tests' backend serves at
 // /api/openapi: committed with the change, and the check and CI fail on a difference (skrymer-ai ADR 0040).
 tasks.test {
-	useJUnitPlatform { excludeTags("performance") }
+	useJUnitPlatform {
+		if (!providers.gradleProperty("withPerformance").isPresent) excludeTags("performance")
+	}
 	// Most of the suite's time is four classes that each start servers of their own, so more forks than that gain little.
 	maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
 	systemProperty("openapi.document", "openapi.json")
