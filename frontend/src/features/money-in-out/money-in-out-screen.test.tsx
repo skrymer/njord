@@ -1,5 +1,3 @@
-import "../../../test/node-uploads"
-
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { format } from "date-fns"
@@ -9,6 +7,7 @@ import {
   handleMonthTransactions,
 } from "@/api/generated/msw.gen"
 
+import { importIntoEveryday } from "../../../test/import-csv"
 import {
   moneyThatGrowsOnImport,
   pairedTransfer,
@@ -601,17 +600,7 @@ describe("the Money in & out screen", () => {
     server.use(handleMonthTransactions(() => backendUnavailable()))
 
     // When an Import reads every screen's data again
-    await user.click(screen.getByRole("button", { name: "Import CSV" }))
-    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
-    await user.upload(
-      within(dialog).getByLabelText("CommBank CSV file"),
-      new File(["x"], "statement.csv", { type: "text/csv" })
-    )
-    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
-    await user.click(await screen.findByRole("option", { name: "Everyday" }))
-    await user.click(within(dialog).getByRole("button", { name: "Import" }))
-    await within(dialog).findByRole("status", { name: "Imported" })
-    await user.keyboard("{Escape}")
+    await importIntoEveryday(user)
 
     // Then the error says so, and the rows behind December's figures stay listed below it
     expect(
@@ -636,17 +625,7 @@ describe("the Money in & out screen", () => {
     )
 
     // When an Import reads every screen's data again
-    await user.click(screen.getByRole("button", { name: "Import CSV" }))
-    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
-    await user.upload(
-      within(dialog).getByLabelText("CommBank CSV file"),
-      new File(["x"], "statement.csv", { type: "text/csv" })
-    )
-    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
-    await user.click(await screen.findByRole("option", { name: "Everyday" }))
-    await user.click(within(dialog).getByRole("button", { name: "Import" }))
-    await within(dialog).findByRole("status", { name: "Imported" })
-    await user.keyboard("{Escape}")
+    await importIntoEveryday(user)
 
     // Then the screen's error is the only one
     const alert = await screen.findByRole("alert", {
@@ -688,17 +667,7 @@ describe("the Money in & out screen", () => {
     )
 
     // When an Import fails the months and December, and the user retries from the screen's error
-    await user.click(screen.getByRole("button", { name: "Import CSV" }))
-    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
-    await user.upload(
-      within(dialog).getByLabelText("CommBank CSV file"),
-      new File(["x"], "statement.csv", { type: "text/csv" })
-    )
-    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
-    await user.click(await screen.findByRole("option", { name: "Everyday" }))
-    await user.click(within(dialog).getByRole("button", { name: "Import" }))
-    await within(dialog).findByRole("status", { name: "Imported" })
-    await user.keyboard("{Escape}")
+    await importIntoEveryday(user)
     const alert = await screen.findByRole("alert", {
       name: "Money in & out couldn't load",
     })
@@ -726,17 +695,7 @@ describe("the Money in & out screen", () => {
     await within(table).findByRole("cell", { name: "Rent" })
 
     // When the user imports a file into Everyday from the screen and closes the dialog
-    await user.click(screen.getByRole("button", { name: "Import CSV" }))
-    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
-    await user.upload(
-      within(dialog).getByLabelText("CommBank CSV file"),
-      new File(["x"], "statement.csv", { type: "text/csv" })
-    )
-    await user.click(within(dialog).getByRole("combobox", { name: "Account" }))
-    await user.click(await screen.findByRole("option", { name: "Everyday" }))
-    await user.click(within(dialog).getByRole("button", { name: "Import" }))
-    await within(dialog).findByRole("status", { name: "Imported" })
-    await user.keyboard("{Escape}")
+    await importIntoEveryday(user)
 
     // Then December's Money out and the table include the new rows
     const figures = screen.getByRole("region", { name: "December 2026" })

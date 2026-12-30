@@ -202,6 +202,62 @@
         "tags" : [ "money-in-out-controller" ]
       }
     },
+    "/api/rejected-matches/{outId}/{intoId}" : {
+      "post" : {
+        "operationId" : "rejectMatch",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "outId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "intoId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MatchAnsweredResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "transfer-controller" ]
+      }
+    },
+    "/api/transfers/ambiguous" : {
+      "get" : {
+        "operationId" : "ambiguousTransfers",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AmbiguousTransfersResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "transfer-controller" ]
+      }
+    },
     "/api/transfers/{outId}/{intoId}" : {
       "delete" : {
         "operationId" : "unpairTransfer",
@@ -228,6 +284,39 @@
           }
         },
         "tags" : [ "transfer-controller" ]
+      },
+      "post" : {
+        "operationId" : "pairTransfer",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "outId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "intoId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MatchAnsweredResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "transfer-controller" ]
       }
     }
   },
@@ -249,6 +338,28 @@
           }
         },
         "required" : [ "id", "institution", "name" ]
+      },
+      "AmbiguousTransfersResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amountCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "intos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UnpairedTransactionResponse"
+            }
+          },
+          "outs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UnpairedTransactionResponse"
+            }
+          }
+        },
+        "required" : [ "amountCents", "intos", "outs" ]
       },
       "Import" : {
         "type" : "object",
@@ -287,6 +398,18 @@
           }
         },
         "required" : [ "account", "added", "fileName", "id", "importedAt", "skipped", "status", "undoable" ]
+      },
+      "MatchAnsweredResponse" : {
+        "type" : "object",
+        "properties" : {
+          "thenPaired" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PairedTransferResponse"
+            }
+          }
+        },
+        "required" : [ "thenPaired" ]
       },
       "MoneyInOutResponse" : {
         "type" : "object",
@@ -348,6 +471,12 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "rejectedMatches" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TransferResponse"
+            }
+          },
           "transfer" : {
             "oneOf" : [ {
               "$ref" : "#/components/schemas/TransferResponse"
@@ -356,7 +485,7 @@
             } ]
           }
         },
-        "required" : [ "account", "amountCents", "category", "date", "description", "id" ]
+        "required" : [ "account", "amountCents", "category", "date", "description", "id", "rejectedMatches" ]
       },
       "NewAccount" : {
         "type" : "object",
@@ -370,6 +499,31 @@
           }
         },
         "required" : [ "institution", "name" ]
+      },
+      "PairedSideResponse" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "$ref" : "#/components/schemas/Account"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "account", "date" ]
+      },
+      "PairedTransferResponse" : {
+        "type" : "object",
+        "properties" : {
+          "into" : {
+            "$ref" : "#/components/schemas/PairedSideResponse"
+          },
+          "out" : {
+            "$ref" : "#/components/schemas/PairedSideResponse"
+          }
+        },
+        "required" : [ "into", "out" ]
       },
       "TotalInOutResponse" : {
         "type" : "object",
@@ -412,6 +566,33 @@
           }
         },
         "required" : [ "account", "amountCents", "date", "description", "id" ]
+      },
+      "UnpairedTransactionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "$ref" : "#/components/schemas/Account"
+          },
+          "candidateIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "account", "candidateIds", "date", "description", "id" ]
       }
     }
   }

@@ -6,16 +6,23 @@ import kotlin.math.abs
 /** Two Imported transactions moving money between two of the user's own Accounts: [out] of one, [into] the other. */
 data class Transfer(val out: AccountTransaction, val into: AccountTransaction) {
     init {
-        require(out.account.id != into.account.id) { "a Transfer is between two Accounts" }
-        require(out.cents < 0) { "a Transfer's out is money out" }
-        require(into.cents == -out.cents) { "a Transfer's two sides are of the same amount" }
+        misfit(out, into)?.let { throw CannotPair(it) }
     }
 
     val match: Match get() = Match(out.id, into.id)
 
     companion object {
         /** How many days apart a Transfer's two sides can be, as banks take a few days to pass money on. */
-        private const val MAX_DAYS_APART = 5
+        const val MAX_DAYS_APART = 5
+
+        /** The Transfer of [match]'s two, which must both be among the [unpaired] transactions still. */
+        fun of(match: Match, unpaired: List<AccountTransaction>): Transfer {
+            val (out, into) = listOf(match.outId, match.intoId).map { id ->
+                unpaired.find { it.id == id }
+                    ?: throw CannotPair("One of these two transactions is already paired, or its Import was undone")
+            }
+            return Transfer(out, into)
+        }
 
         /**
          * The Transfers among the [unpaired] transactions whose two sides are each the other's only candidate.
@@ -23,18 +30,32 @@ data class Transfer(val out: AccountTransaction, val into: AccountTransaction) {
          * the user [rejected] aren't each other's candidates.
          */
         fun unambiguousAmong(unpaired: List<AccountTransaction>, rejected: Set<Match>): List<Transfer> {
-            val (outs, others) = unpaired.partition { it.cents < 0 }
-            val byAmount = others.groupBy { it.cents }
-            val possible = outs.flatMap { out ->
-                byAmount[-out.cents].orEmpty().filter { canPair(out, it) }.map { Transfer(out, it) }
-            }.filterNot { it.match in rejected }
+            val possible = possibleAmong(unpaired, rejected)
             val candidatesOf = possible.flatMap { listOf(it.out.id, it.into.id) }.groupingBy { it }.eachCount()
             return possible.filter { candidatesOf[it.out.id] == 1 && candidatesOf[it.into.id] == 1 }
         }
 
-        private fun canPair(out: AccountTransaction, into: AccountTransaction) =
-            into.account.id != out.account.id &&
-                abs(ChronoUnit.DAYS.between(out.transaction.date, into.transaction.date)) <= MAX_DAYS_APART
+        /** Every Transfer two of the [unpaired] transactions could be, but for the matches the user [rejected]. */
+        internal fun possibleAmong(unpaired: List<AccountTransaction>, rejected: Set<Match>): List<Transfer> {
+            val (outs, others) = unpaired.partition { it.cents < 0 }
+            val byAmount = others.groupBy { it.cents }
+            return outs.flatMap { out ->
+                byAmount[-out.cents].orEmpty().filter { misfit(out, it) == null }.map { Transfer(out, it) }
+            }.filterNot { it.match in rejected }
+        }
+
+        /** Why [out] and [into] can't be a Transfer's two sides, or null when they can. */
+        private fun misfit(out: AccountTransaction, into: AccountTransaction): String? {
+            val days = abs(ChronoUnit.DAYS.between(out.transaction.date, into.transaction.date))
+            return when {
+                out.account.id == into.account.id -> "These two transactions are on the same Account"
+                out.cents >= 0 -> "The first of these two transactions isn't money out"
+                into.cents != -out.cents -> "These two transactions aren't of the same amount, one out and one in"
+                days > MAX_DAYS_APART ->
+                    "These two transactions are $days days apart, and a Transfer's are at most $MAX_DAYS_APART"
+                else -> null
+            }
+        }
 
         private val AccountTransaction.cents get() = transaction.amount.value
     }

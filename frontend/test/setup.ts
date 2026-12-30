@@ -30,7 +30,8 @@ Element.prototype.releasePointerCapture ??= () => {}
 client.setConfig({ baseUrl: window.location.origin })
 
 // Every render runs under StrictMode, whose second effect run shows an effect that doesn't clean up after itself.
-configure({ reactStrictMode: true })
+// A wait gets 3 s, not 1: a file's first render takes over a second on a busy machine. It stays under Vitest's 5 s a test.
+configure({ reactStrictMode: true, asyncUtilTimeout: 3_000 })
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }))
 afterEach(() => {

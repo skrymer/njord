@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateAccountData, CreateAccountResponses, ImportFileData, ImportFileResponses, ListAccountsData, ListAccountsResponses, ListImportsData, ListImportsResponses, MoneyInOutData, MoneyInOutResponses, MonthTransactionsData, MonthTransactionsResponses, UndoImportData, UndoImportResponses, UnpairTransferData, UnpairTransferResponses } from './types.gen';
+import type { AmbiguousTransfersData, AmbiguousTransfersResponses, CreateAccountData, CreateAccountResponses, ImportFileData, ImportFileResponses, ListAccountsData, ListAccountsResponses, ListImportsData, ListImportsResponses, MoneyInOutData, MoneyInOutResponses, MonthTransactionsData, MonthTransactionsResponses, PairTransferData, PairTransferResponses, RejectMatchData, RejectMatchResponses, UndoImportData, UndoImportResponses, UnpairTransferData, UnpairTransferResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -47,4 +47,10 @@ export const moneyInOut = <ThrowOnError extends boolean = false>(options: Option
 
 export const monthTransactions = <ThrowOnError extends boolean = false>(options: Options<MonthTransactionsData, ThrowOnError>): RequestResult<MonthTransactionsResponses, unknown, ThrowOnError> => (options.client ?? client).get<MonthTransactionsResponses, unknown, ThrowOnError>({ url: '/api/money-in-out/transactions', ...options });
 
+export const rejectMatch = <ThrowOnError extends boolean = false>(options: Options<RejectMatchData, ThrowOnError>): RequestResult<RejectMatchResponses, unknown, ThrowOnError> => (options.client ?? client).post<RejectMatchResponses, unknown, ThrowOnError>({ url: '/api/rejected-matches/{outId}/{intoId}', ...options });
+
+export const ambiguousTransfers = <ThrowOnError extends boolean = false>(options?: Options<AmbiguousTransfersData, ThrowOnError>): RequestResult<AmbiguousTransfersResponses, unknown, ThrowOnError> => (options?.client ?? client).get<AmbiguousTransfersResponses, unknown, ThrowOnError>({ url: '/api/transfers/ambiguous', ...options });
+
 export const unpairTransfer = <ThrowOnError extends boolean = false>(options: Options<UnpairTransferData, ThrowOnError>): RequestResult<UnpairTransferResponses, unknown, ThrowOnError> => (options.client ?? client).delete<UnpairTransferResponses, unknown, ThrowOnError>({ url: '/api/transfers/{outId}/{intoId}', ...options });
+
+export const pairTransfer = <ThrowOnError extends boolean = false>(options: Options<PairTransferData, ThrowOnError>): RequestResult<PairTransferResponses, unknown, ThrowOnError> => (options.client ?? client).post<PairTransferResponses, unknown, ThrowOnError>({ url: '/api/transfers/{outId}/{intoId}', ...options });

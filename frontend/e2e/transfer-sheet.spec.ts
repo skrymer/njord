@@ -4,10 +4,14 @@ import { handleMonthTransactions } from "@/api/generated/msw.gen"
 
 import { everyday } from "../test/mocks/handlers/accounts"
 import {
+  moneyThatPairs,
   moneyThatUnpairs,
+  oneOutTwoIn,
   pairedTransfer,
   pairOf,
+  rejectedPairOf,
   transaction,
+  unpairedAndTaken,
 } from "../test/mocks/handlers/money-in-out"
 import { expectToScroll, isCutShort } from "./support/layout"
 import { expect, test } from "./support/network"
@@ -93,18 +97,26 @@ test("a double-click on a Transfer's row opens its sheet and leaves it open and 
   }
 })
 
-test("only a Transfer's row looks clickable", async ({ page, network }) => {
-  // Given a month with a paired Transfer
-  network.use(...moneyThatUnpairs())
+test("only a row that opens a sheet looks clickable: a Transfer's, or one with a rejected match", async ({
+  page,
+  network,
+}) => {
+  // Given a month with a paired Transfer and a rejected match
+  const [received, transferred, out] = oneOutTwoIn()
+  network.use(
+    ...moneyThatPairs([
+      ...pairedTransfer(),
+      received,
+      ...rejectedPairOf(out, transferred),
+    ])
+  )
 
   // When the user looks at its rows
   await page.goto("/")
 
-  // Then the Transfer's shows the pointer over it, and another doesn't
-  await expect(page.getByRole("row", { name: /Transfer to xx4021/ })).toHaveCSS(
-    "cursor",
-    "pointer"
-  )
+  // Then each side of both shows the pointer over it, and no other does
+  for (const name of [/· Saver.*1,500\.00/, /Not a transfer · Saver/])
+    await expect(page.getByRole("row", { name })).toHaveCSS("cursor", "pointer")
   await expect(page.getByRole("row", { name: /Groceries/ })).not.toHaveCSS(
     "cursor",
     "pointer"
@@ -128,12 +140,12 @@ test("a click on a row that is no Transfer gives it no focus, which would look l
   await expect(row).not.toBeFocused()
 })
 
-test("an unpaired Transfer's row has the focus until it leaves, and a later click doesn't give it back", async ({
+test("an unpaired Transfer's row that opens nothing has the focus until it leaves, and a later click doesn't give it back", async ({
   page,
   network,
 }) => {
-  // Given a Transfer just unpaired, the focus on its row
-  network.use(...moneyThatUnpairs())
+  // Given a Transfer just unpaired whose match was then paired with another, the focus on its row
+  network.use(...moneyThatUnpairs(unpairedAndTaken()))
   await page.goto("/")
   const row = page.getByRole("row", { name: /Transfer to xx4021/ })
   await row.click()
@@ -284,10 +296,10 @@ test("a Transfer is unpaired by keyboard alone, from its row and back to it", as
   }).toPass()
   await page.keyboard.press("Enter")
 
-  // Then the sheet closes on the row, which is money out again and has the focus
+  // Then the sheet closes on the row, which is money out again, its description focused as before
   await expect(sheetOf(page)).toBeHidden()
   await expect(row).toContainText("−1,500.00")
-  await expect(row).toBeFocused()
+  await expect(row.getByRole("button")).toBeFocused()
 
   // And the month's card and the chart's total count it
   const moneyOut = (region: string) =>
@@ -296,6 +308,23 @@ test("a Transfer is unpaired by keyboard alone, from its row and back to it", as
       .getByRole("group", { name: "Money out" })
   await expect(moneyOut("December 2026")).toContainText("−2,073.45")
   await expect(moneyOut("Last 12 months")).toContainText("−2,153.45")
+})
+
+test("a Transfer's sheet is 448px wide, so its texts seldom wrap", async ({
+  page,
+  network,
+}) => {
+  // Given a Transfer
+  network.use(...moneyThatUnpairs())
+  await page.goto("/")
+
+  // When the user opens it
+  await page.getByRole("row", { name: /Transfer to xx4021/ }).click()
+
+  // Then its sheet is as wide as the design doc says, once it has slid in
+  await expect(sheetOf(page)).toBeInViewport({ ratio: 1 })
+  const { width } = (await sheetOf(page).boundingBox())!
+  expect(Math.abs(width - 448)).toBeLessThanOrEqual(1)
 })
 
 test("a sheet taller than the window scrolls to its Unpair", async ({

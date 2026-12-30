@@ -47,6 +47,23 @@ class TransferTest {
     }
 
     @Test
+    fun `a Transfer's sides are at most 5 days apart, or it is refused saying so`() {
+        // Given 500.00 out of Everyday, and 500.00 into Saver 5 or 6 days before or after it
+        val out = accountTransaction(everyday, DAY, -50_000)
+        val daysApart = listOf(-6L, -5L, 5L, 6L)
+
+        // When a Transfer is made of each
+        val refusals = daysApart.associateWith { days ->
+            runCatching { Transfer(out, accountTransaction(saver, DAY.plusDays(days), 50_000)) }
+                .exceptionOrNull()?.message
+        }
+
+        // Then only those 6 days apart are refused, with the reason
+        val tooFar = "These two transactions are 6 days apart, and a Transfer's are at most 5"
+        assertEquals(mapOf(-6L to tooFar, -5L to null, 5L to null, 6L to tooFar), refusals)
+    }
+
+    @Test
     fun `two transactions on the same Account never pair`() {
         // Given a purchase on Everyday and its refund there the same day
         val purchase = accountTransaction(everyday, DAY, -50_000)

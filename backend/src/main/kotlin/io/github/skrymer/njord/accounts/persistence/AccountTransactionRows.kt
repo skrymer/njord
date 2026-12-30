@@ -16,9 +16,9 @@ import org.jooq.impl.DSL.selectOne
 private val AS_OUT = TRANSFER.`as`("as_out")
 private val AS_INTO = TRANSFER.`as`("as_into")
 
-/** The Transfer's other side, and its Account; both are null for a transaction in no Transfer. */
-private val PARTNER = IMPORTED_TRANSACTION.`as`("partner")
-private val PARTNER_ACCOUNT = ACCOUNT.`as`("partner_account")
+/** The other side of a Transfer or of a rejected match, and its Account; both are null where there is none. */
+internal val PARTNER = IMPORTED_TRANSACTION.`as`("partner")
+internal val PARTNER_ACCOUNT = ACCOUNT.`as`("partner_account")
 
 /** Holds for a stored Imported transaction that is neither side of a Transfer. */
 internal val UNPAIRED: Condition =
@@ -38,13 +38,18 @@ internal fun DSLContext.selectAccountTransactions() =
 /** A row of [selectAccountTransactions]. */
 internal fun Record.toAccountTransaction(): AccountTransaction {
     val stored = into(IMPORTED_TRANSACTION)
-    val partner = into(PARTNER)
     return AccountTransaction(
         checkNotNull(stored.id) { "A stored transaction has an id" },
         into(ACCOUNT).toAccount(),
         stored.toImportedTransaction(),
-        transferWith = partner.id?.let { id ->
-            TransferSide(id, into(PARTNER_ACCOUNT).toAccount(), partner.toImportedTransaction())
-        },
+        transferWith = toPartner(),
     )
+}
+
+/** The row's [PARTNER] on its [PARTNER_ACCOUNT], or null when it has none. */
+internal fun Record.toPartner(): TransferSide? {
+    val partner = into(PARTNER)
+    return partner.id?.let { id ->
+        TransferSide(id, into(PARTNER_ACCOUNT).toAccount(), partner.toImportedTransaction())
+    }
 }

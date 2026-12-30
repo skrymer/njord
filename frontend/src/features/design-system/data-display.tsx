@@ -99,6 +99,7 @@ export function TransactionsTable({ rows }: { rows: SampleTransaction[] }) {
               <TransactionDescription
                 description={row.description}
                 transferWith={row.transferWith}
+                notTransferWith={row.notTransferWith}
               />
             </TableCell>
             <TableCell>

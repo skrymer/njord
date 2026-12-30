@@ -100,7 +100,10 @@ class MoneyInOutController(private val moneyInOut: MoneyInOutService) {
     }
 }
 
-/** The other side of the paired Transfer a transaction is in; it can be in another month. Its amount is signed. */
+/**
+ * The other side of the paired Transfer a transaction is in, or of a match the user rejected; it can be in another
+ * month. Its amount is signed.
+ */
 data class TransferResponse(
     val id: Long,
     val date: LocalDate,
@@ -117,7 +120,10 @@ data class TransferResponse(
     )
 }
 
-/** One of a month's transactions: its amount is signed, and one paired into a [transfer] is in no total. */
+/**
+ * One of a month's transactions: its amount is signed, and one paired into a [transfer] is in no total. Its
+ * [rejectedMatches] are those the user can still take back.
+ */
 data class MonthTransactionResponse(
     val id: Long,
     val date: LocalDate,
@@ -126,6 +132,7 @@ data class MonthTransactionResponse(
     val amountCents: Long,
     val category: String,
     val transfer: TransferResponse?,
+    val rejectedMatches: List<TransferResponse>,
 ) {
     constructor(month: MonthTransaction) : this(
         month.transaction.id,
@@ -135,5 +142,6 @@ data class MonthTransactionResponse(
         month.transaction.transaction.amount.value,
         month.category.name,
         month.transaction.transferWith?.let(::TransferResponse),
+        month.rejectedMatches.map(::TransferResponse),
     )
 }

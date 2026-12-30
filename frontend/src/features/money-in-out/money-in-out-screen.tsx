@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   keepPreviousData,
   useQuery,
@@ -12,7 +12,10 @@ import type {
   MonthTransactionResponse,
 } from "@/api/generated"
 import {
+  ambiguousTransfersOptions,
+  ambiguousTransfersQueryKey,
   moneyInOutOptions,
+  moneyInOutQueryKey,
   monthTransactionsOptions,
   monthTransactionsQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen"
@@ -53,7 +56,9 @@ import { ImportDialog } from "@/features/imports"
 import { MonthsChart } from "./months-chart"
 import { monthName } from "./months"
 import { SignedAmount } from "./signed-amount"
-import { type OpenedTransfer, TransactionRow } from "./transaction-row"
+import { RejectedMatchSheet } from "./rejected-match-sheet"
+import { type OpenedRow, TransactionRow } from "./transaction-row"
+import { TransferReview } from "./transfer-review"
 import { TransferSheet } from "./transfer-sheet"
 
 /** The screen's shape while its months load: the chart, the cards and the table's rows. */
@@ -189,8 +194,8 @@ function MonthTransactions({
   const standIn = useStandInRows(month, data, isPending)
   const isLoading = isPending && !standIn
   const transactions = data ?? standIn ?? []
-  // Held here, not in its row, which is no Transfer any more once it is unpaired.
-  const [opened, setOpened] = useState<OpenedTransfer>()
+  // Held here, not in its row, which may have nothing to open once its Transfer or match changes.
+  const [opened, setOpened] = useState<OpenedRow>()
   return (
     <>
       {/* Above the rows, which stay: they are what the cards' figures add up. */}
@@ -259,15 +264,35 @@ function MonthTransactions({
         </Table>
       </Card>
       {opened && (
-        <TransferSheet
+        <OpenedRowSheet
           transaction={opened.transaction}
-          onClosed={(outcome) => {
-            opened.returnFocus(outcome)
+          onClosed={() => {
+            opened.returnFocus()
             setOpened(undefined)
           }}
         />
       )}
     </>
+  )
+}
+
+/** The sheet of an opened row: its Transfer's, or its rejected matches'. */
+function OpenedRowSheet({
+  transaction,
+  onClosed,
+}: {
+  transaction: MonthTransactionResponse
+  onClosed: () => void
+}) {
+  const { transfer } = transaction
+  return transfer ? (
+    <TransferSheet
+      transaction={transaction}
+      transfer={transfer}
+      onClosed={onClosed}
+    />
+  ) : (
+    <RejectedMatchSheet transaction={transaction} onClosed={onClosed} />
   )
 }
 
@@ -291,12 +316,15 @@ function useToday() {
 /** The Money in & out screen: the last 12 months, ending with the user's current month. */
 export function MoneyInOutScreen() {
   const today = useToday()
+  const heading = useRef<HTMLHeadingElement>(null)
   const queryClient = useQueryClient()
-  const { data, isPending, isError, error, refetch } = useQuery({
+  const { data, isPending, isError, error } = useQuery({
     ...moneyInOutOptions({ query: { today } }),
     // The last day's months stay on screen while the new day's load.
     placeholderData: keepPreviousData,
   })
+  const toPair = useQuery(ambiguousTransfersOptions())
+  const screenFailed = isError || toPair.isError
   // And under the error when they fail: a failed query hands back no data, placeholder or not.
   const [lastLoaded, setLastLoaded] = useState(data)
   if (data && data !== lastLoaded) setLastLoaded(data)
@@ -305,10 +333,20 @@ export function MoneyInOutScreen() {
   const [chosen, setChosen] = useState<string>()
   // The current month until the user picks another.
   const selected = months.find((m) => m.month === chosen) ?? months.at(-1)
+  /** What this screen reads; a month's transactions only once there is a month. */
+  const figures = [
+    moneyInOutQueryKey({ query: { today } }),
+    ambiguousTransfersQueryKey(),
+    ...(selected
+      ? [monthTransactionsQueryKey({ query: { month: selected.month } })]
+      : []),
+  ]
   return (
     <div className="flex flex-col gap-6 p-6">
       <header className="flex items-center justify-between gap-4">
-        <h1 className="text-page-title">Money in & out</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-page-title">
+          Money in & out
+        </h1>
         <div className="flex items-center gap-2">
           {selected && (
             <MonthSelect
@@ -321,24 +359,27 @@ export function MoneyInOutScreen() {
         </div>
       </header>
       {isPending && <MonthsLoading />}
-      {isError && (
+      {screenFailed && (
         <LoadError
           title="Money in & out couldn't load"
-          error={error}
+          error={error ?? toPair.error}
           onRetry={() => {
-            void refetch()
             // The month's failure shows in this banner too, so its retry reads the month again.
-            if (selected)
-              void queryClient.refetchQueries({
-                queryKey: monthTransactionsQueryKey({
-                  query: { month: selected.month },
-                }),
-              })
+            for (const queryKey of figures)
+              void queryClient.refetchQueries({ queryKey })
           }}
         />
       )}
       {summary && selected && (
         <>
+          {toPair.data && (
+            <TransferReview
+              groups={toPair.data}
+              isStale={toPair.isError}
+              heading={heading}
+              figures={figures}
+            />
+          )}
           <MonthsChart
             months={months}
             totals={summary.totals}
@@ -346,7 +387,10 @@ export function MoneyInOutScreen() {
             onSelect={setChosen}
           />
           <MonthFigures month={selected} />
-          <MonthTransactions month={selected.month} screenFailed={isError} />
+          <MonthTransactions
+            month={selected.month}
+            screenFailed={screenFailed}
+          />
         </>
       )}
     </div>

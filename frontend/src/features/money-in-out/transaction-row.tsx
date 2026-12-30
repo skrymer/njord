@@ -10,14 +10,26 @@ import { Amount } from "@/components/amount"
 import { TableCell, TableRow } from "@/components/ui/table"
 
 import { SignedAmount } from "./signed-amount"
-import type { TransferTransaction } from "./transfer-sheet"
 
-/** Marks one side of a paired Transfer with the Account on its other side. */
-function TransferLabel({ accountName }: { accountName: string }) {
+/**
+ * Marks one side of a paired Transfer with the Account on its other side, or, when [rejected], one of
+ * a match the user said is none.
+ */
+function TransferLabel({
+  accountName,
+  rejected = false,
+}: {
+  accountName: string
+  rejected?: boolean
+}) {
   return (
     <span className="inline-flex max-w-full items-center gap-1 text-caption text-muted-foreground">
-      <ArrowLeftRightIcon aria-hidden className="size-3 shrink-0" />
-      <span className="shrink-0 whitespace-pre">Transfer · </span>
+      {!rejected && (
+        <ArrowLeftRightIcon aria-hidden className="size-3 shrink-0" />
+      )}
+      <span className="shrink-0 whitespace-pre">
+        {rejected ? "Not a transfer · " : "Transfer · "}
+      </span>
       <span className="truncate" title={accountName}>
         {accountName}
       </span>
@@ -38,23 +50,26 @@ function focusRow(row: HTMLTableRowElement) {
   row.addEventListener("blur", left)
 }
 
-/** Gives [button]'s focus to its row when it goes, as it does once its Transfer is unpaired. */
+/** Gives [button]'s focus to its row when it goes, as it does once the row has nothing to open. */
 const leaveFocusToRow = (button: HTMLButtonElement) => () => {
   const row = button.closest("tr")
   if (row && button === document.activeElement) focusRow(row)
 }
 
 /**
- * A transaction's description, with a Transfer's label when [transferWith] names its other Account.
- * Where the row it is in [opensSheet], it is a button whose click, by keyboard too, the row handles.
+ * A transaction's description, with a Transfer's label when [transferWith] names its other Account,
+ * and a rejected match's when [notTransferWith] does. Where the row it is in [opensSheet], it is a
+ * button whose click, by keyboard too, the row handles.
  */
 export function TransactionDescription({
   description,
   transferWith,
+  notTransferWith,
   opensSheet = false,
 }: {
   description: string
   transferWith?: string
+  notTransferWith?: string
   opensSheet?: boolean
 }) {
   return (
@@ -66,7 +81,7 @@ export function TransactionDescription({
           type="button"
           aria-haspopup="dialog"
           // A button's text can't be selected, to copy it, unless it says so.
-          className="max-w-full cursor-pointer truncate text-left select-text group-hover/transfer:underline"
+          className="max-w-full cursor-pointer truncate text-left select-text group-hover/row:underline"
           title={description}
         >
           {description}
@@ -77,6 +92,9 @@ export function TransactionDescription({
         </span>
       )}
       {transferWith && <TransferLabel accountName={transferWith} />}
+      {notTransferWith && (
+        <TransferLabel accountName={notTransferWith} rejected />
+      )}
     </div>
   )
 }
@@ -101,32 +119,40 @@ function selectedText(row: HTMLTableRowElement, down: Point, up: Point) {
   )
 }
 
-/** A Transfer opened from the row of [transaction], one of its sides. */
-export type OpenedTransfer = {
-  transaction: TransferTransaction
-  /** Gives the focus back to the row once the Transfer is closed. */
-  returnFocus: (outcome: { unpaired: boolean }) => void
+/** The Accounts of [matches], each once, or nothing when there are none. */
+function accountsOf(matches: TransferResponse[]) {
+  const names = new Set(matches.map(({ account }) => account.name))
+  return names.size > 0 ? [...names].join(", ") : undefined
+}
+
+/** The [transaction] whose row was opened: one of a Transfer's sides, or of a rejected match's. */
+export type OpenedRow = {
+  transaction: MonthTransactionResponse
+  /** Gives the focus back to the row once its sheet is closed. */
+  returnFocus: () => void
 }
 
 /**
- * One of the month's transactions; a paired Transfer's side is neither in nor out, and a click
- * anywhere on its row calls [onOpen].
+ * One of the month's transactions; a paired Transfer's side is neither in nor out. A click anywhere
+ * on its row, or on one with a rejected match, calls [onOpen].
  */
 export function TransactionRow({
   transaction,
   onOpen,
 }: {
   transaction: MonthTransactionResponse
-  onOpen: (opened: OpenedTransfer) => void
+  onOpen: (opened: OpenedRow) => void
 }) {
-  const { date, description, account, amountCents, transfer } = transaction
+  const { date, description, account, amountCents, transfer, rejectedMatches } =
+    transaction
+  const opensSheet = !!transfer || rejectedMatches.length > 0
   const pressedAt = useRef<Point>({ clientX: 0, clientY: 0 })
-  const open = (row: HTMLTableRowElement, transfer: TransferResponse) =>
+  const open = (row: HTMLTableRowElement) =>
     onOpen({
-      transaction: { ...transaction, transfer },
-      returnFocus: ({ unpaired }) => {
-        // Once unpaired, the description's button goes when the month is read again; the row stays.
-        const button = unpaired ? null : row.querySelector("button")
+      transaction,
+      returnFocus: () => {
+        // The description is no button any more when the row opens nothing now.
+        const button = row.querySelector("button")
         if (button) button.focus()
         else focusRow(row)
       },
@@ -137,15 +163,15 @@ export function TransactionRow({
       onMouseDown={({ clientX, clientY }) => {
         pressedAt.current = { clientX, clientY }
       }}
-      className={transfer ? "group/transfer cursor-pointer" : undefined}
+      className={opensSheet ? "group/row cursor-pointer" : undefined}
       onClick={
-        transfer
+        opensSheet
           ? (click) => {
               const row = click.currentTarget
               // By keyboard there is no press, so what is selected doesn't matter.
               const pressed = click.detail > 0
               if (pressed && selectedText(row, pressedAt.current, click)) return
-              open(row, transfer)
+              open(row)
             }
           : undefined
       }
@@ -157,7 +183,8 @@ export function TransactionRow({
         <TransactionDescription
           description={description}
           transferWith={transfer?.account.name}
-          opensSheet={!!transfer}
+          notTransferWith={accountsOf(rejectedMatches)}
+          opensSheet={opensSheet}
         />
       </TableCell>
       <TableCell className="max-w-0 truncate" title={account.name}>

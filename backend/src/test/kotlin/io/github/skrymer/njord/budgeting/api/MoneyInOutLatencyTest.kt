@@ -3,6 +3,8 @@ package io.github.skrymer.njord.budgeting.api
 import io.github.skrymer.njord.accounts.ROWS_A_YEAR
 import io.github.skrymer.njord.accounts.datesOver
 import io.github.skrymer.njord.accounts.domain.Account
+import io.github.skrymer.njord.accounts.domain.AmbiguousTransfers
+import io.github.skrymer.njord.accounts.domain.Transfer
 import io.github.skrymer.njord.accounts.importedTransaction
 import io.github.skrymer.njord.accounts.pairBetween
 import io.github.skrymer.njord.accounts.service.AccountRepository
@@ -24,17 +26,22 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.time.LocalDate
 import kotlin.math.ceil
 
 /**
  * The Money in & out screen's endpoints against ADR 0001's latency targets, at the backend over its socket: p95
  * under 200 ms and p99 under 500 ms over ten years of made-up data, 3 Accounts of 5,000 Imported transactions a year,
- * 500 of them a year paired Transfers between two of the Accounts.
+ * 500 of them a year paired Transfers between two of the Accounts, and each month one amount left to pair by hand and
+ * one rejected match.
  * It runs in `performanceTest`, on a database of its own, never in the fast suite.
  */
 @Tag("performance")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = ["app.data-dir=\${test.data-dir:build/test-data/default}/money-in-out-latency"],
+)
 class MoneyInOutLatencyTest {
     @LocalServerPort
     var port = 0
@@ -52,6 +59,11 @@ class MoneyInOutLatencyTest {
 
     @BeforeAll
     fun `ten years of made-up data`() {
+        val before = transfers.unpaired().size
+        check(before == 0) {
+            "The database already holds $before unpaired transactions, which each read would go over. After a run " +
+                "outside Gradle, delete build/test-data/default/money-in-out-latency"
+        }
         val (everyday, saver, other) = List(ACCOUNTS) { accounts.storeAccount() }
         for (year in LAST_YEAR - YEARS + 1..LAST_YEAR) {
             storeYear(everyday, year) { row -> transferCents(row)?.let { -it } }
@@ -61,6 +73,25 @@ class MoneyInOutLatencyTest {
         transfers.pairBetween(everyday, saver)
         val unpaired = transfers.unpaired().count { it.account == everyday }
         check(unpaired == YEARS * ROWS_A_YEAR * 9 / 10) { "$unpaired of Everyday's transactions are unpaired" }
+        storeToPairByHand(everyday, saver, other)
+    }
+
+    /** Stores for each month an amount out of [from] that fits [to] and [orTo], and a rejected match with [to]. */
+    private fun storeToPairByHand(from: Account, to: Account, orTo: Account) {
+        val months = List(YEARS * 12) { LocalDate.of(LAST_YEAR - YEARS + 1, 1, 15).plusMonths(it.toLong()) }
+        val ambiguous = months.mapIndexed { month, date -> importedTransaction(date, 20_000L + month) }
+        val toReject = months.mapIndexed { month, date -> importedTransaction(date, 30_000L + month) }
+        val outs = (ambiguous + toReject).map { importedTransaction(it.date, -it.amount.value) }
+        imports.storeImport(from, *outs.toTypedArray())
+        imports.storeImport(to, *(ambiguous + toReject).toTypedArray())
+        imports.storeImport(orTo, *ambiguous.toTypedArray())
+        val couldPair = transfers.unpairedWithOpposite().filter { it.account in listOf(from, to, orTo) }
+        val rejected = Transfer.unambiguousAmong(couldPair, rejected = emptySet())
+        rejected.forEach { transfers.reject(it.match) }
+        val groups = AmbiguousTransfers.among(couldPair, transfers.rejected())
+        check(groups.size == months.size && rejected.size == months.size) {
+            "${groups.size} amounts are left to pair, and ${rejected.size} matches rejected"
+        }
     }
 
     /** Stores a year of [account]'s transactions; where [transferSide] gives a row's cents, it is a Transfer's side. */
@@ -87,6 +118,16 @@ class MoneyInOutLatencyTest {
         // Given ten years of data, and a warmed-up backend
         // When a month's transactions are asked for over and over
         val timings = timed("/api/money-in-out/transactions?month=2026-12")
+
+        // Then it meets ADR 0001's dashboard targets
+        assertMeetsTargets(timings)
+    }
+
+    @Test
+    fun `what is left for the user to pair answers at p95 under 200 ms and p99 under 500 ms`() {
+        // Given ten years of data, and a warmed-up backend
+        // When the ambiguous Transfers are asked for over and over
+        val timings = timed("/api/transfers/ambiguous")
 
         // Then it meets ADR 0001's dashboard targets
         assertMeetsTargets(timings)

@@ -261,8 +261,7 @@ class UnpairTransferTest {
     /** Unpairs the one transaction [from] holds and the one [to] holds, as the Transfer's sheet does. */
     private fun unpair(from: Account, to: Account) = unpair(transactionOf(from), transactionOf(to))
 
-    private fun unpair(out: Long, into: Long) =
-        mvc.delete().uri("/api/transfers/$out/$into").with(localCaller()).exchange()
+    private fun unpair(out: Long, into: Long) = mvc.requestUnpair(Match(out, into))
 
     private fun transactionOf(account: Account) = mvc.transactionsOf(account, MONTH).single()
 

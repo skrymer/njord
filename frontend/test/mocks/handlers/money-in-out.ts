@@ -1,15 +1,20 @@
 import { HttpResponse } from "msw"
 
 import type {
+  AmbiguousTransfersResponse,
   Import,
   MoneyInOutResponse,
   MonthInOutResponse,
   MonthTransactionResponse,
   TotalInOutResponse,
+  UnpairedTransactionResponse,
 } from "@/api/generated"
 import {
+  handleAmbiguousTransfers,
   handleMoneyInOut,
   handleMonthTransactions,
+  handlePairTransfer,
+  handleRejectMatch,
   handleUnpairTransfer,
 } from "@/api/generated/msw.gen"
 
@@ -23,6 +28,9 @@ const saver = {
   name: "Saver",
   institution: "COMMBANK",
 } as const
+
+/** A third, whose money in can fit the same money out as [saver]'s. */
+const rabo = { id: 3, name: "Rabo", institution: "COMMBANK" } as const
 
 export function transaction(
   id: number,
@@ -39,7 +47,19 @@ export function transaction(
     amountCents,
     category: "Uncategorised",
     transfer: null,
+    rejectedMatches: [],
   }
+}
+
+/** [transaction] as another names it: the other side of its Transfer or of its rejected match. */
+function sideOf({
+  id,
+  date,
+  description,
+  account,
+  amountCents,
+}: MonthTransactionResponse) {
+  return { id, date, description, account, amountCents }
 }
 
 /** The two sides of a paired Transfer of 1,500.00 from Everyday to [into], as December lists them. */
@@ -57,22 +77,20 @@ export function pairOf(
   out: MonthTransactionResponse,
   into: MonthTransactionResponse
 ): MonthTransactionResponse[] {
-  const side = ({
-    id,
-    date,
-    description,
-    account,
-    amountCents,
-  }: MonthTransactionResponse) => ({
-    id,
-    date,
-    description,
-    account,
-    amountCents,
-  })
   return [
-    { ...out, transfer: side(into) },
-    { ...into, transfer: side(out) },
+    { ...out, transfer: sideOf(into), rejectedMatches: [] },
+    { ...into, transfer: sideOf(out), rejectedMatches: [] },
+  ]
+}
+
+/** [out] and [into] unpaired, their match rejected, each carrying the other as the backend sends it. */
+export function rejectedPairOf(
+  out: MonthTransactionResponse,
+  into: MonthTransactionResponse
+): MonthTransactionResponse[] {
+  return [
+    { ...out, transfer: null, rejectedMatches: [sideOf(into)] },
+    { ...into, transfer: null, rejectedMatches: [sideOf(out)] },
   ]
 }
 
@@ -220,39 +238,41 @@ export function moneyThatShrinksOnUndo() {
 export const notPairedReason =
   "These two transactions are no longer paired as a Transfer"
 
+/** The months, whose December also has [rows]: those in no Transfer count in its totals. */
+function decemberWith(rows: () => MonthTransactionResponse[]) {
+  const december = totalsByMonth["2026-12"]
+  const counted = (sign: 1 | -1) =>
+    rows()
+      .filter((row) => !row.transfer && row.amountCents * sign > 0)
+      .reduce((sum, row) => sum + row.amountCents, 0)
+  return moneyInOutOf(
+    () => ({
+      ...totalsByMonth,
+      "2026-12": {
+        moneyInCents: december.moneyInCents + counted(1),
+        moneyOutCents: december.moneyOutCents + counted(-1),
+        netCents: december.netCents + counted(1) + counted(-1),
+      },
+    }),
+    () => ({
+      ...transactionsByMonth,
+      "2026-12": [...rows(), ...transactionsByMonth["2026-12"]],
+    })
+  )
+}
+
 /**
  * A backend whose December also has [pairedTransfer], until it is unpaired: [after] is then in its
- * place, by default the same two in no Transfer. Any other unpair, a second one included, is refused
- * (409), as the backend refuses it.
+ * place, by default the same two in no Transfer, their match rejected. Any other unpair, a second
+ * one included, is refused (409), as the backend refuses it.
  */
 export function moneyThatUnpairs(
-  after: MonthTransactionResponse[] = pairedTransfer().map((side) => ({
-    ...side,
-    transfer: null,
-  }))
+  after: MonthTransactionResponse[] = unpairedTransfer()
 ) {
   let sides = pairedTransfer()
   const [out, into] = sides
-  const december = totalsByMonth["2026-12"]
-  const counted = (sign: 1 | -1) =>
-    sides
-      .filter((side) => !side.transfer && side.amountCents * sign > 0)
-      .reduce((sum, side) => sum + side.amountCents, 0)
   return [
-    ...moneyInOutOf(
-      () => ({
-        ...totalsByMonth,
-        "2026-12": {
-          moneyInCents: december.moneyInCents + counted(1),
-          moneyOutCents: december.moneyOutCents + counted(-1),
-          netCents: december.netCents + counted(1) + counted(-1),
-        },
-      }),
-      () => ({
-        ...transactionsByMonth,
-        "2026-12": [...sides, ...transactionsByMonth["2026-12"]],
-      })
-    ),
+    ...decemberWith(() => sides),
     handleUnpairTransfer(({ params }) => {
       const isPair =
         params.outId === String(out.id) && params.intoId === String(into.id)
@@ -263,7 +283,173 @@ export function moneyThatUnpairs(
   ]
 }
 
-export const moneyInOutHandlers = moneyInOutOf(
-  () => totalsByMonth,
-  () => transactionsByMonth
-)
+/** [pairedTransfer]'s two once the user has unpaired them. */
+export function unpairedTransfer(): MonthTransactionResponse[] {
+  const [out, into] = pairedTransfer()
+  return rejectedPairOf(out, into)
+}
+
+/**
+ * [pairedTransfer]'s two once unpaired, and its money in paired with Rabo's money out since: its money
+ * out is then in no Transfer, and its rejected match is no longer one to pair.
+ */
+export function unpairedAndTaken(): MonthTransactionResponse[] {
+  const [out, into] = pairedTransfer()
+  const taker = transaction(23, "2026-12-08", "To Saver", -150_000, rabo)
+  return [{ ...out, transfer: null }, ...pairOf(taker, into)]
+}
+
+/** 500.00 out of Everyday that fits both Saver's and Rabo's money in. */
+export function oneOutTwoIn(): MonthTransactionResponse[] {
+  return [
+    transaction(33, "2026-12-03", "Payment received", 50_000, rabo),
+    transaction(32, "2026-12-02", "Transfer from xx1187", 50_000, saver),
+    transaction(31, "2026-12-01", "Transfer to xx4021", -50_000),
+  ]
+}
+
+/** [oneOutTwoIn], the user having rejected both its matches. */
+export function oneOutRejectedWithTwo(): MonthTransactionResponse[] {
+  const [ofRabo, ofSaver, out] = oneOutTwoIn()
+  return [
+    rejectedPairOf(out, ofRabo)[1],
+    rejectedPairOf(out, ofSaver)[1],
+    { ...out, rejectedMatches: [sideOf(ofRabo), sideOf(ofSaver)] },
+  ]
+}
+
+/** 80.00 out of Everyday and out of Saver, each fitting both of Rabo's money in. */
+export function twoOutTwoIn(): MonthTransactionResponse[] {
+  return [
+    transaction(44, "2026-12-08", "Second top-up", 8_000, rabo),
+    transaction(43, "2026-12-07", "First top-up", 8_000, rabo),
+    transaction(42, "2026-12-06", "To Rabo from savings", -8_000, saver),
+    transaction(41, "2026-12-05", "To Rabo", -8_000),
+  ]
+}
+
+/** The backend's refusal of a pair or a rejection of two that are no longer both unpaired. */
+export const cannotPairReason =
+  "One of these two transactions is already paired, or its Import was undone"
+
+type Pair = readonly [
+  out: MonthTransactionResponse,
+  into: MonthTransactionResponse,
+]
+
+/** Those of [possible] of one amount, as one group each: all such rows here fit each other somehow. */
+function groupsOf(possible: Pair[]): AmbiguousTransfersResponse[] {
+  const amounts = new Set(possible.map(([, into]) => into.amountCents))
+  return [...amounts]
+    .map((amount) => possible.filter(([, into]) => into.amountCents === amount))
+    .filter((group) => group.length > 1)
+    .map((group) => {
+      const listed = (side: 0 | 1): UnpairedTransactionResponse[] =>
+        [...new Set(group.map((pair) => pair[side]))]
+          .toSorted((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
+          .map(({ id, date, description, account }) => ({
+            id,
+            date,
+            description,
+            account,
+            candidateIds: group
+              .filter((pair) => pair[side].id === id)
+              .map((pair) => pair[1 - side].id),
+          }))
+      return {
+        amountCents: group[0][1].amountCents,
+        outs: listed(0),
+        intos: listed(1),
+      }
+    })
+    .toSorted((a, b) => newest(b).localeCompare(newest(a)))
+}
+
+const newest = ({ outs, intos }: AmbiguousTransfersResponse) =>
+  [...outs, ...intos]
+    .map(({ date }) => date)
+    .toSorted()
+    .at(-1)!
+
+/**
+ * A backend whose December also has [rows], all within 5 days where they fit, and which pairs and
+ * rejects them as the backend does: after each it pairs any two left with only each other. A pair
+ * or a rejection of two that aren't both unpaired is refused (409), in the backend's words.
+ */
+export function moneyThatPairs(rows: MonthTransactionResponse[]) {
+  let held = rows
+  const possible = (): Pair[] => {
+    const unpaired = held.filter((row) => !row.transfer)
+    return unpaired
+      .filter((out) => out.amountCents < 0)
+      .flatMap((out) =>
+        unpaired
+          .filter(
+            (into) =>
+              into.amountCents === -out.amountCents &&
+              into.account.id !== out.account.id &&
+              !out.rejectedMatches.some(({ id }) => id === into.id)
+          )
+          .map((into) => [out, into] as const)
+      )
+  }
+  const replace = (changed: MonthTransactionResponse[]) => {
+    held = held.map((row) => changed.find(({ id }) => id === row.id) ?? row)
+  }
+  const pairThoseLeft = () => {
+    const all = possible()
+    const alone = all.filter(
+      ([out, into]) =>
+        all.filter((pair) => pair[0] === out || pair[1] === into).length === 1
+    )
+    alone.forEach(([out, into]) => replace(pairOf(out, into)))
+    return HttpResponse.json({
+      thenPaired: alone.map(([out, into]) => ({
+        out: { account: out.account, date: out.date },
+        into: { account: into.account, date: into.date },
+      })),
+    })
+  }
+  const unpairedTwo = (params: { outId: string; intoId: string }) => {
+    const two = [params.outId, params.intoId].map((id) =>
+      held.find((row) => String(row.id) === id && !row.transfer)
+    )
+    return two[0] && two[1] ? ([two[0], two[1]] as const) : undefined
+  }
+  return [
+    // A rejected match is on neither row once either is paired.
+    ...decemberWith(() =>
+      held.map((row) => ({
+        ...row,
+        rejectedMatches: row.rejectedMatches.filter(
+          ({ id }) => !held.find((other) => other.id === id)?.transfer
+        ),
+      }))
+    ),
+    handleAmbiguousTransfers(() => HttpResponse.json(groupsOf(possible()))),
+    handlePairTransfer(({ params }) => {
+      const two = unpairedTwo(params)
+      if (!two) return problem(409, cannotPairReason)
+      replace(pairOf(...two))
+      return pairThoseLeft()
+    }),
+    handleRejectMatch(({ params }) => {
+      const two = unpairedTwo(params)
+      if (!two) return problem(409, cannotPairReason)
+      const [out, into] = two
+      replace([
+        { ...out, rejectedMatches: [...out.rejectedMatches, sideOf(into)] },
+        { ...into, rejectedMatches: [...into.rejectedMatches, sideOf(out)] },
+      ])
+      return pairThoseLeft()
+    }),
+  ]
+}
+
+export const moneyInOutHandlers = [
+  handleAmbiguousTransfers({ body: [] }),
+  ...moneyInOutOf(
+    () => totalsByMonth,
+    () => transactionsByMonth
+  ),
+]
