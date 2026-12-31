@@ -16,9 +16,7 @@ import {
 } from "node:fs"
 import { request } from "node:http"
 import { connect, createServer, type Socket } from "node:net"
-import { dirname, join } from "node:path"
-import { UNPACKED } from "../scripts/installers.ts"
-import { packageName } from "../scripts/packaged.ts"
+import { join } from "node:path"
 import { BACKEND_PORT } from "../src/main/port.ts"
 import { bootJarIn } from "../src/main/settings.ts"
 import { mainWindowSize } from "../src/main/windows.ts"
@@ -630,34 +628,6 @@ test("Settings ▸ Design page opens the design page in one window of its own, w
 
   // Then the design page's window closed with it, so the app has quit
   await closed
-})
-
-test("the installed app has njord's icon for the launcher and the dock, at every size they ask for", () => {
-  const folder = subject.packaged ? dirname(subject.executable) : ""
-  test.skip(
-    ["", join(root, UNPACKED)].includes(folder),
-    "an app unpacked from no installer has no launcher icon"
-  )
-  // Given the icons its installer lays down: in the system's folder for an app installed in /opt, else
-  // in the folder it was unpacked to, never another install's
-  const above = (path: string): string[] =>
-    dirname(path) === path ? [] : [path, ...above(dirname(path))]
-  const icons =
-    (folder.startsWith("/opt/") ? ["/"] : above(folder))
-      .map((at) => join(at, "usr", "share", "icons", "hicolor"))
-      .find((at) => existsSync(at)) ?? ""
-
-  // When the sizes that hold njord's own picture are listed
-  const sizes = [16, 32, 48, 64, 128, 256, 512]
-  const installed = sizes.filter((size) => {
-    const name = `${size}x${size}`
-    const file = join(icons, name, "apps", `${packageName(root)}.png`)
-    const own = join(root, "build-resources", "icons", `${name}.png`)
-    return existsSync(file) && readFileSync(file).equals(readFileSync(own))
-  })
-
-  // Then they are all there, from a list's to a launcher's
-  expect(installed).toEqual(sizes)
 })
 
 test("the main window opens at 1280 × 800, or what the screen has of it, and can't be made narrower than the layout supports", async ({

@@ -10,12 +10,20 @@ export default defineConfig({
           test: ['pnpm', 'exec', 'vitest', 'run', '-t', '{testPattern}', '--reporter=default', '--reporter=junit', '--outputFile.junit={report}'],
           files: ['scripts/dev-backend.test.ts'],
         },
-        // The end-to-end tests, which build and package the app first. On a port of their own, so an open njord keeps its.
+        // The end-to-end tests, which build and package the app first. On a port of their own, so an open njord keeps
+        // its, and two runs side by side each take one.
         'desktop-e2e': {
           test: ['pnpm', 'test:e2e', '-g', '{testTitle}', '--retries=0', '--reporter=list,junit'],
           testName: { form: "the test's own name, on one line, with no file or project name: each window carries njord's icon", unknown: 'No tests found' },
-          files: ['e2e/**/*.spec.ts'],
-          env: { DESKTOP_BACKEND_PORT: '47608', PLAYWRIGHT_JUNIT_OUTPUT_FILE: '{report}' },
+          files: ['e2e/app.spec.ts', 'e2e/greeting.spec.ts', 'e2e/imports.spec.ts'],
+          env: { DESKTOP_BACKEND_PORT: process.env.DESKTOP_BACKEND_PORT ?? '47608', PLAYWRIGHT_JUNIT_OUTPUT_FILE: '{report}' },
+        },
+        // What only an installer lays down, against the AppImage and the deb, built first.
+        'desktop-smoke': {
+          test: ['bash', '-c', 'pnpm package && pnpm smoke "$@"', 'smoke', '-g', '{testTitle}', '--retries=0', '--reporter=list,junit'],
+          testName: { form: "the test's own name, on one line, with no file or project name: the installed app has njord's icon", unknown: 'No tests found' },
+          files: ['e2e/installed.spec.ts'],
+          env: { DESKTOP_BACKEND_PORT: process.env.DESKTOP_BACKEND_PORT ?? '47608', PLAYWRIGHT_JUNIT_OUTPUT_FILE: '{report}' },
         },
       },
     },
