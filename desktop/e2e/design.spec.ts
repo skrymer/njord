@@ -61,7 +61,7 @@ test("Settings ▸ Design page opens the design page in one window of its own, w
   await closed
 })
 
-test("Settings ▸ Design page opens nothing where njord's settings can't be read, since it can't serve the page then", async ({
+test("Settings ▸ Design page opens nothing where njord's settings can't be read, since it has no page to show", async ({
   launch,
 }) => {
   // Given an app whose port isn't one, so it stops at its settings
