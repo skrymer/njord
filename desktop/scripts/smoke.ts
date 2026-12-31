@@ -32,7 +32,11 @@ function step(command: string, args: string[], options: SpawnSyncOptions = {}) {
 function drive(executable: string, what: string) {
   console.log(`\nDriving the ${what}: ${executable}`)
   step(process.execPath, ["scripts/e2e.ts", ...process.argv.slice(2)], {
-    env: { ...process.env, DESKTOP_E2E_EXECUTABLE: executable },
+    env: {
+      ...process.env,
+      DESKTOP_E2E_EXECUTABLE: executable,
+      DESKTOP_E2E_INSTALLER: "1",
+    },
   })
 }
 
