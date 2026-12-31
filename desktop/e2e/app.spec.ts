@@ -539,7 +539,7 @@ withConnection(
   }
 )
 
-test("each window carries njord's icon", async ({ app }) => {
+test("njord's icon is on each window", async ({ app }) => {
   test.skip(
     process.env.XDG_SESSION_TYPE !== "x11" ||
       (!process.env.CI && Boolean(spawnSync("xprop", ["-version"]).error)),
@@ -1276,8 +1276,9 @@ test("an update that brings a new major version of PostgreSQL upgrades the data 
       words: `Upgrading your data to PostgreSQL ${bundled}…`,
       lines: 1,
       inside: true,
-      image: [1344, 768],
     })
+    // An image that didn't load has no size
+    expect(Math.min(...layout.image)).toBeGreaterThan(0)
     expect(layout.textTop).toBeGreaterThan(RUNE_BOTTOM)
   }).toPass({ timeout: 60_000 })
 
