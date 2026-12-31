@@ -285,12 +285,31 @@ function window(options: { show: boolean; preload?: string; large: boolean }) {
       args: [`--desktop-version=${app.getVersion()}`],
     }),
   })
-  // GNOME on Wayland adds the window's shadow to its minimum width, so, maximized with one, it would
-  // be wider than a screen of that width.
-  const [minWidth, minHeight] = next.getMinimumSize() as [number, number]
-  next.on("maximize", () => next.setMinimumSize(0, 0))
-  next.on("unmaximize", () => next.setMinimumSize(minWidth, minHeight))
+  keepOnScreen(next)
   return next
+}
+
+/** Keeps [window] within its screen as it is maximized and un-maximized, which GNOME on Wayland doesn't. */
+function keepOnScreen(window: BrowserWindow) {
+  // GNOME adds the window's shadow to its minimum width, so, maximized with one, it would be wider
+  // than a screen of that width.
+  const [minWidth, minHeight] = window.getMinimumSize() as [number, number]
+  window.on("maximize", () => window.setMinimumSize(0, 0))
+  window.on("unmaximize", () => window.setMinimumSize(minWidth, minHeight))
+  // The screen's work area counts its bars as free there, so only the maximized size shows the room.
+  let room: [number, number] | null = null
+  window.on("resize", () => {
+    const [width, height] = window.getSize() as [number, number]
+    if (window.isMaximized()) {
+      room = [width, height]
+      return
+    }
+    if (!room) return
+    const [roomWidth, roomHeight] = room
+    room = null
+    if (width > roomWidth || height > roomHeight)
+      window.setSize(Math.min(width, roomWidth), Math.min(height, roomHeight))
+  })
 }
 
 const preload = (name: string) =>

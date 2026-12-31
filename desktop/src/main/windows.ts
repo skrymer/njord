@@ -7,7 +7,7 @@ export type Beside = (typeof BESIDE)[number]
 /** The app's windows by role: the three screens, and those beside them. */
 export type Role = "splash" | "main" | "failed" | Beside
 
-/** The size the main window opens at. */
+/** The main window's size when it isn't maximized, which it opens as. */
 export const OPENING_SIZE = { width: 1280, height: 800 }
 /** The narrowest width the design document supports, which the main window can't be made narrower than. */
 export const MIN_WIDTH = 1024

@@ -639,23 +639,29 @@ test("njord's icon is on each window", async ({ app }) => {
 })
 
 /**
- * Notes each showing of the windows [app] makes from now on, by its page, and whether it asked to be
- * maximized: the tests' virtual display has no window manager to maximize it. Read with [showings].
+ * Notes each showing of the windows [app] makes from now on, by its page, "new" where it shows before it
+ * has one, and whether it asked to be maximized: the tests' virtual display has no window manager to do
+ * it. Read with [showings].
  */
 const noteShowings = (app: ElectronApplication) =>
   app.evaluate(({ app }) => {
     const notes: string[] = []
     Object.assign(globalThis, { showings: notes })
     app.on("browser-window-created", (_event, next) => {
+      const note = (how: string) => {
+        const url = next.webContents.getURL() || "new"
+        notes.push(`${url.startsWith("data:") ? "splash" : url} ${how}`)
+      }
       const maximize = next.maximize.bind(next)
-      let how = "at its own size"
+      let maximizing = false
       next.maximize = () => {
-        how = "maximized"
+        note("maximized")
+        maximizing = true
         maximize()
+        maximizing = false
       }
       next.on("show", () => {
-        const url = next.webContents.getURL()
-        notes.push(`${url.startsWith("data:") ? "splash" : url} ${how}`)
+        if (!maximizing) note("at its own size")
       })
     })
   })
@@ -680,32 +686,98 @@ test("the main window opens maximized, never showing at a smaller size first, an
     .toEqual(["app://app/ maximized", "app://app/design at its own size"])
 })
 
+test("the main window opens maximized on a later start too", async ({
+  launch,
+}) => {
+  // Given an app that has run before and quit, started again on the same data
+  const first = await launch()
+  await mainWindow(first)
+  await first.close()
+  const app = await launch()
+  await noteShowings(app)
+
+  // When the main window shows
+  await mainWindow(app)
+
+  // Then it showed once, maximized
+  expect(await showings(app)).toEqual(["app://app/ maximized"])
+})
+
 withConnection(
-  "the main window opens maximized after Restart too, and the splash before it at its own size",
+  "the main window opens maximized after Restart too, and neither the failure window nor the splash before it",
   async ({ launch, connection: { port, end } }) => {
-    // Given the failure window of an app whose port was held, and the next windows' showings noted
+    // Given an app waiting for a port that is held, its windows' showings noted
     const app = await launch({ env: { DESKTOP_BACKEND_PORT: String(port) } })
-    const failed = await failureWindow(app)
     await noteShowings(app)
 
-    // When the port is free, and Restart is clicked
+    // When the failure window shows, the port is freed, and Restart is clicked
+    const failed = await failureWindow(app)
     end()
     await failed.getByRole("button", { name: "Restart" }).click()
     await mainWindow(app)
 
-    // Then the splash showed at its own size, and the main window once, maximized
+    // Then the failure window and the splash showed at their own size, and the main window once, maximized
     expect(await showings(app)).toEqual([
+      "new at its own size",
       "splash at its own size",
       "app://app/ maximized",
     ])
   }
 )
 
+test("the API key window opens at 560 × 380, and the design page's at the main window's un-maximized size", async ({
+  app,
+}) => {
+  // Given the main window, the next windows' showings noted
+  await mainWindow(app)
+  await noteShowings(app)
+
+  // When Settings ▸ API key… and Settings ▸ Design page are chosen
+  await choose(app, "api-key")
+  await windowAt(app, "app://api-key/")
+  await choose(app, "design-page")
+  await windowAt(app, "app://app/design")
+  const { keys, design, screen } = await app.evaluate(
+    ({ BrowserWindow, screen }) => {
+      const sizeOf = (url: string) =>
+        BrowserWindow.getAllWindows()
+          .find((window) => window.webContents.getURL().startsWith(url))!
+          .getSize() as [number, number]
+      return {
+        keys: sizeOf("app://api-key/"),
+        design: sizeOf("app://app/design"),
+        screen: screen.getPrimaryDisplay().workArea,
+      }
+    }
+  )
+
+  // Then each has its size, within the pixel a window manager rounds, and none was maximized
+  const size = mainWindowSize(screen)
+  expect(Math.abs(keys[0] - 560)).toBeLessThanOrEqual(1)
+  expect(Math.abs(keys[1] - 380)).toBeLessThanOrEqual(1)
+  expect(Math.abs(design[0] - size.width)).toBeLessThanOrEqual(1)
+  expect(Math.abs(design[1] - size.height)).toBeLessThanOrEqual(1)
+  await expect
+    .poll(() => showings(app))
+    .toEqual(["new at its own size", "app://app/design at its own size"])
+})
+
 test("the main window, un-maximized, is 1280 × 800, or what the screen has of it, and can't be made narrower than the layout supports", async ({
   app,
 }) => {
-  // Given the main window of a fresh app, which this display, with no window manager, leaves un-maximized
+  // Given the main window of a fresh app, un-maximized where a window manager maximized it
   await mainWindow(app)
+  await app.evaluate(async ({ BrowserWindow }) => {
+    const main = BrowserWindow.getAllWindows().find((window) =>
+      window.webContents.getURL().startsWith("app://app/")
+    )!
+    if (!main.isMaximized()) return
+    const resized = new Promise<void>((resolve) =>
+      main.once("resize", () => resolve())
+    )
+    main.unmaximize()
+    await resized
+  })
 
   // When its size is read as it opened, and again once it is made as small as it goes
   const { opened, narrowed, screen } = await app.evaluate(
@@ -730,7 +802,35 @@ test("the main window, un-maximized, is 1280 × 800, or what the screen has of i
   expect(Math.abs(narrowed - size.minWidth)).toBeLessThanOrEqual(1)
 })
 
-test("the main window has no narrowest width while maximized, so it fits a screen no wider than that", async ({
+test("the main window, un-maximized, is no larger than it was maximized, which is all the room the screen has", async ({
+  app,
+}) => {
+  // Given the main window, on a screen whose bars leave less room than it says it has free
+  await mainWindow(app)
+
+  // When a window manager gives it that room, maximized, and then its own size back
+  const size = await app.evaluate(async ({ BrowserWindow }) => {
+    const main = BrowserWindow.getAllWindows().find((window) =>
+      window.webContents.getURL().startsWith("app://app/")
+    )!
+    const resized = async (maximized: boolean, to: [number, number]) => {
+      main.isMaximized = () => maximized
+      const done = new Promise<void>((resolve) =>
+        main.once("resize", () => setImmediate(resolve))
+      )
+      main.setSize(...to)
+      await done
+    }
+    await resized(true, [1100, 700])
+    await resized(false, [1200, 750])
+    return main.getSize()
+  })
+
+  // Then it is made to fit it
+  expect(size).toEqual([1100, 700])
+})
+
+test("the main window has no narrowest width while maximized", async ({
   app,
 }) => {
   // Given the main window, whose narrowest width GNOME on Wayland adds the window's shadow to
@@ -778,7 +878,7 @@ withHeldPort(
 )
 
 withHeldPort(
-  "the failure window opens at the main window's size",
+  "the failure window opens at the main window's un-maximized size",
   async ({ launch, heldPort: port }) => {
     // Given an app that can't start its backend, since something else holds its port
     const app = await launch({ env: { DESKTOP_BACKEND_PORT: String(port) } })
@@ -798,7 +898,7 @@ withHeldPort(
       }
     )
 
-    // Then its size is the main window's, within the pixel a window manager rounds
+    // Then its size is the main window's un-maximized, within the pixel a window manager rounds
     const size = mainWindowSize(screen)
     expect(Math.abs(opened.width - size.width)).toBeLessThanOrEqual(1)
     expect(Math.abs(opened.height - size.height)).toBeLessThanOrEqual(1)
