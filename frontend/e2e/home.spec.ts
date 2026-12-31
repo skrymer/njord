@@ -79,6 +79,40 @@ test("the workspace is headed by njord's rune beside its name, in the name's own
   expect(dark.rune).not.toBe(light.rune)
 })
 
+test("the rune beside njord's name is drawn whole", async ({ page }) => {
+  // Given a point on each of the rune's ten strokes that no other stroke covers, and one between them
+  const strokes = [
+    [512, 56],
+    [252, 200],
+    [284, 396],
+    [248, 408],
+    [284, 632],
+    [256, 824],
+    [776, 408],
+    [444, 164],
+    [548, 792],
+    [548, 880],
+  ]
+  const between = [400, 900]
+
+  // When the app shows its name
+  await page.goto("/")
+  // eslint-disable-next-line playwright/no-restricted-locators -- The rune is hidden from the accessibility tree, so no role, label or text finds it.
+  const rune = page.getByText("njord", { exact: true }).getByTestId("rune")
+  const drawn = await rune.evaluate(
+    (shape, points) =>
+      points.map(([x, y]) =>
+        Array.from(shape.children).some((part) =>
+          (part as SVGPathElement).isPointInFill(new DOMPoint(x, y))
+        )
+      ),
+    [...strokes, between]
+  )
+
+  // Then every stroke is painted, and what lies between them is not
+  expect(drawn).toEqual([...strokes.map(() => true), false])
+})
+
 test("the page is titled njord, with njord's logo as its icon", async ({
   page,
 }) => {
