@@ -363,8 +363,20 @@ const screens = {
 /** Brings the window in [role] forward when it is open already, else opens the one [create] makes. */
 function openBeside(role: Beside, create: () => BrowserWindow) {
   const already = windows.get(role)
-  if (already) return already.focus()
+  if (already) return bringForward(already)
   open(role, create())
+}
+
+/**
+ * Hides [window] and shows it again: GNOME on Wayland puts a window shown anew in front, and refuses
+ * one that asks for the focus from a menu. One not shown yet shows itself once its page is painted.
+ */
+function bringForward(window: BrowserWindow) {
+  // Restoring a window that isn't minimized would undo its being maximized.
+  if (window.isMinimized()) window.restore()
+  else if (!window.isVisible()) return
+  window.hide()
+  window.show()
 }
 
 const openApiKey = () =>
