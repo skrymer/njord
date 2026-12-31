@@ -115,6 +115,33 @@ export async function mainWindow(app: ElectronApplication): Promise<Page> {
   return page
 }
 
+/** The failure window, once it shows. */
+export const failureWindow = (app: ElectronApplication) =>
+  windowAt(app, "app://failure/")
+
+/**
+ * Every Content Security Policy violation any window of [app] reports from now on, as Chromium logs it
+ * to the console: a <style> element or style attribute the shell's CSP blocks, say (skrymer-ai ADR 0041).
+ */
+export function cspViolations(app: ElectronApplication): string[] {
+  const seen: string[] = []
+  const watch = (page: Page) =>
+    page.on("console", (message) => {
+      if (/Content Security Policy/i.test(message.text()))
+        seen.push(`${page.url()}: ${message.text()}`)
+    })
+  app.windows().forEach(watch)
+  app.on("window", watch)
+  return seen
+}
+
+/** Clicks the menu's item [id] in [app]. */
+export const choose = (app: ElectronApplication, id: string) =>
+  app.evaluate(
+    ({ Menu }, id) => Menu.getApplicationMenu()?.getMenuItemById(id)?.click(),
+    id
+  )
+
 /** A running process: its pid and the process group it is in. */
 type Running = { pid: number; group: number }
 

@@ -22,9 +22,12 @@ import { bootJarIn } from "../src/main/settings.ts"
 import { mainWindowSize } from "../src/main/windows.ts"
 import { alive } from "./support/alive.ts"
 import {
+  choose,
   command,
+  cspViolations,
   dirsIn,
   expect,
+  failureWindow,
   mainWindow,
   release,
   root,
@@ -145,22 +148,6 @@ function backendCopy(dir: string): string {
 }
 
 /**
- * Every Content Security Policy violation any window of [app] reports from now on, as Chromium logs it
- * to the console: a <style> element or style attribute the shell's CSP blocks, say (skrymer-ai ADR 0041).
- */
-function cspViolations(app: ElectronApplication): string[] {
-  const seen: string[] = []
-  const watch = (page: Page) =>
-    page.on("console", (message) => {
-      if (/Content Security Policy/i.test(message.text()))
-        seen.push(`${page.url()}: ${message.text()}`)
-    })
-  app.windows().forEach(watch)
-  app.on("window", watch)
-  return seen
-}
-
-/**
  * What the SPA's page in [page] does with two injected style elements, as Radix and other libraries
  * inject one: the page's nonce, and whether the element carrying it applied and the bare one did.
  */
@@ -184,10 +171,6 @@ const injectedStyles = (page: Page) =>
       bare: root.getPropertyValue("--bare").trim(),
     }
   })
-
-/** The failure window, once it shows. */
-const failureWindow = (app: ElectronApplication) =>
-  windowAt(app, "app://failure/")
 
 /** Where the rune and its ring end in njord's splash image, as a share of its height. */
 const RUNE_BOTTOM = 0.775
@@ -593,41 +576,6 @@ test("each window carries njord's icon", async ({ app }) => {
     const centre = pixels[Math.floor(height / 2) * width + width / 2]!
     expect(((centre >> 16) & 255) - (centre & 255)).toBeGreaterThan(60)
   }
-})
-
-test("Settings ▸ Design page opens the design page in one window of its own, which closes with the main window", async ({
-  app,
-}) => {
-  // Given the main window
-  const main = await mainWindow(app)
-  const violations = cspViolations(app)
-  const open = () =>
-    app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
-
-  // When Settings ▸ Design page is chosen
-  await choose(app, "design-page")
-
-  // Then the design page shows, in a window beside the main one
-  const design = await windowAt(app, "app://app/design")
-  await expect(
-    design.getByRole("heading", { name: "njord design system" })
-  ).toBeVisible()
-  expect(main.url()).toBe("app://app/")
-  expect(await open()).toBe(2)
-
-  // When it is chosen again
-  await choose(app, "design-page")
-
-  // Then no second one opens, and nothing violated the shell's Content Security Policy
-  expect(await open()).toBe(2)
-  expect(violations).toEqual([])
-
-  // When the main window closes
-  const closed = app.waitForEvent("close")
-  await main.close()
-
-  // Then the design page's window closed with it, so the app has quit
-  await closed
 })
 
 test("the main window opens at 1280 × 800, or what the screen has of it, and can't be made narrower than the layout supports", async ({
@@ -1101,13 +1049,6 @@ const lastDetail = (app: ElectronApplication) =>
   app.evaluate(
     () =>
       (globalThis as { boxes?: { detail?: string }[] }).boxes?.at(-1)?.detail
-  )
-
-/** Clicks the menu's item [id] in [app]. */
-const choose = (app: ElectronApplication, id: string) =>
-  app.evaluate(
-    ({ Menu }, id) => Menu.getApplicationMenu()?.getMenuItemById(id)?.click(),
-    id
   )
 
 test("File ▸ Back up… saves the data, and File ▸ Restore… brings it back on a fresh data folder once confirmed, the old key with it, keeping a safety copy", async ({
