@@ -66,7 +66,7 @@ The environment overrides each setting:
 
 ## The main window's size
 
-The main window opens at 1280 × 800, or as much of it as the screen has room for. It can't be made narrower than 1024, the narrowest width the design document supports, or than the screen where that is less. Both are constants in `src/main/windows.ts`: change `MIN_WIDTH`, and the test beside it, with the design document. The failure window has the same size.
+The main window opens maximized, on every start and after Restart. Un-maximized, it is 1280 × 800, or as much of it as the screen has room for. It can't be made narrower than 1024, the narrowest width the design document supports, or than the screen where that is less. Both are constants in `src/main/windows.ts`: change `MIN_WIDTH`, and the test beside it, with the design document. The failure window and the design page's open at that size, not maximized.
 
 ## Who may call the API
 

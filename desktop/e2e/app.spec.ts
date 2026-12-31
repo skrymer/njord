@@ -638,10 +638,73 @@ test("njord's icon is on each window", async ({ app }) => {
   }
 })
 
-test("the main window opens at 1280 × 800, or what the screen has of it, and can't be made narrower than the layout supports", async ({
+/**
+ * Notes each showing of the windows [app] makes from now on, by its page, and whether it asked to be
+ * maximized: the tests' virtual display has no window manager to maximize it. Read with [showings].
+ */
+const noteShowings = (app: ElectronApplication) =>
+  app.evaluate(({ app }) => {
+    const notes: string[] = []
+    Object.assign(globalThis, { showings: notes })
+    app.on("browser-window-created", (_event, next) => {
+      const maximize = next.maximize.bind(next)
+      let how = "at its own size"
+      next.maximize = () => {
+        how = "maximized"
+        maximize()
+      }
+      next.on("show", () => {
+        const url = next.webContents.getURL()
+        notes.push(`${url.startsWith("data:") ? "splash" : url} ${how}`)
+      })
+    })
+  })
+
+const showings = (app: ElectronApplication) =>
+  app.evaluate(() => (globalThis as unknown as { showings: string[] }).showings)
+
+test("the main window opens maximized, never showing at a smaller size first, and the design page's window at its own size", async ({
+  launch,
+}) => {
+  // Given an app still on its splash, its windows' showings noted
+  const app = await launch()
+  await noteShowings(app)
+
+  // When the main window shows, and Settings ▸ Design page is chosen
+  await mainWindow(app)
+  await choose(app, "design-page")
+
+  // Then the main window showed once, maximized, and the design page's at its own size
+  await expect
+    .poll(() => showings(app))
+    .toEqual(["app://app/ maximized", "app://app/design at its own size"])
+})
+
+withConnection(
+  "the main window opens maximized after Restart too, and the splash before it at its own size",
+  async ({ launch, connection: { port, end } }) => {
+    // Given the failure window of an app whose port was held, and the next windows' showings noted
+    const app = await launch({ env: { DESKTOP_BACKEND_PORT: String(port) } })
+    const failed = await failureWindow(app)
+    await noteShowings(app)
+
+    // When the port is free, and Restart is clicked
+    end()
+    await failed.getByRole("button", { name: "Restart" }).click()
+    await mainWindow(app)
+
+    // Then the splash showed at its own size, and the main window once, maximized
+    expect(await showings(app)).toEqual([
+      "splash at its own size",
+      "app://app/ maximized",
+    ])
+  }
+)
+
+test("the main window, un-maximized, is 1280 × 800, or what the screen has of it, and can't be made narrower than the layout supports", async ({
   app,
 }) => {
-  // Given the main window of a fresh app
+  // Given the main window of a fresh app, which this display, with no window manager, leaves un-maximized
   await mainWindow(app)
 
   // When its size is read as it opened, and again once it is made as small as it goes
@@ -665,6 +728,35 @@ test("the main window opens at 1280 × 800, or what the screen has of it, and ca
   expect(Math.abs(opened.width - size.width)).toBeLessThanOrEqual(1)
   expect(Math.abs(opened.height - size.height)).toBeLessThanOrEqual(1)
   expect(Math.abs(narrowed - size.minWidth)).toBeLessThanOrEqual(1)
+})
+
+test("the main window has no narrowest width while maximized, so it fits a screen no wider than that", async ({
+  app,
+}) => {
+  // Given the main window, whose narrowest width GNOME on Wayland adds the window's shadow to
+  await mainWindow(app)
+
+  // When a window manager maximizes it, and then un-maximizes it
+  const { maximized, unmaximized, screen } = await app.evaluate(
+    ({ BrowserWindow, screen }) => {
+      const main = BrowserWindow.getAllWindows().find((window) =>
+        window.webContents.getURL().startsWith("app://app/")
+      )!
+      const narrowestAfter = (event: "maximize" | "unmaximize") => {
+        main.emit(event)
+        return main.getMinimumSize()[0]!
+      }
+      return {
+        maximized: narrowestAfter("maximize"),
+        unmaximized: narrowestAfter("unmaximize"),
+        screen: screen.getPrimaryDisplay().workArea,
+      }
+    }
+  )
+
+  // Then it has none until it is un-maximized
+  expect(maximized).toBe(0)
+  expect(unmaximized).toBe(mainWindowSize(screen).minWidth)
 })
 
 withHeldPort(

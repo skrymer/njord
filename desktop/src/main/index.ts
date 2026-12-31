@@ -272,7 +272,7 @@ function serveApp() {
 }
 
 function window(options: { show: boolean; preload?: string; large: boolean }) {
-  return new BrowserWindow({
+  const next = new BrowserWindow({
     ...(options.large
       ? mainWindowSize(screen.getPrimaryDisplay().workArea)
       : // The splash: its image's proportions, and its colour behind its page.
@@ -285,6 +285,12 @@ function window(options: { show: boolean; preload?: string; large: boolean }) {
       args: [`--desktop-version=${app.getVersion()}`],
     }),
   })
+  // GNOME on Wayland adds the window's shadow to its minimum width, so, maximized with one, it would
+  // be wider than a screen of that width.
+  const [minWidth, minHeight] = next.getMinimumSize() as [number, number]
+  next.on("maximize", () => next.setMinimumSize(0, 0))
+  next.on("unmaximize", () => next.setMinimumSize(minWidth, minHeight))
+  return next
 }
 
 const preload = (name: string) =>
@@ -331,7 +337,8 @@ const screens = {
     const next = window({ show: false, preload: preload("index"), large: true })
     openScreen("main", next)
     next.once("ready-to-show", () => {
-      next.show()
+      // Shows the hidden window too, so it is maximized from the start.
+      next.maximize()
       windows.closeAllBut(next)
     })
     await next.loadURL(current?.devUrl ?? `${APP_ORIGIN}/`)
