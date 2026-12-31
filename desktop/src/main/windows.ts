@@ -47,7 +47,7 @@ export class Windows<W extends Window> {
     this.open[role] = window
   }
 
-  /** Destroys every window but [keep], those beside the main one among them, and forgets them. */
+  /** Destroys every window but [keep], those beside a screen among them, and forgets them. */
   closeAllBut(keep: W | null) {
     for (const [role, window] of Object.entries(this.open) as [Role, W][]) {
       if (window === keep) continue

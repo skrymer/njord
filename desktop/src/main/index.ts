@@ -117,7 +117,7 @@ const TAIL_LINES = 60
 /** The machine's glibc version, read once, however often the backend starts. */
 const runtimeGlibc = glibcReader(process.report)
 
-/** The splash, main and failure windows, and those beside the main one, which close with it. */
+/** The splash, main and failure windows, and those beside a screen, which close with it. */
 const windows = new Windows<BrowserWindow>()
 /** The key the API key window showed, which Copy copies and closing the window forgets. */
 let shownKey: string | null = null
@@ -296,12 +296,21 @@ const showSplash = (splash: BrowserWindow | null, doing: string | null) => {
   void splash?.loadURL(splashUrl(app.getName(), shown, splashImage))
 }
 
-/** Makes [next] the window in [role] until it closes, when those that belong to it close too, so window-all-closed quits the app. */
+/** Makes [next] the window in [role] until it closes, when those that belong to it close too. */
 function open(role: Role, next: BrowserWindow) {
   windows.set(role, next)
   next.once("closed", () => {
     if (windows.get(role) === null) windows.closed(role)
   })
+}
+
+/**
+ * Opens [next] as the screen in [role]. The user closing it quits the app, whatever is open beside it
+ * or still hidden: window-all-closed waits for those too. The app's own destroy() is no such close.
+ */
+function openScreen(role: Exclude<Role, Beside>, next: BrowserWindow) {
+  open(role, next)
+  next.once("close", () => app.quit())
 }
 
 // Each screen shows its own window before the last closes, so the app always has one on screen; the
@@ -316,11 +325,11 @@ const screens = {
       windows.get("failed")?.destroy()
     })
     showSplash(next, null)
-    open("splash", next)
+    openScreen("splash", next)
   },
   async main() {
     const next = window({ show: false, preload: preload("index"), large: true })
-    open("main", next)
+    openScreen("main", next)
     next.once("ready-to-show", () => {
       next.show()
       windows.closeAllBut(next)
@@ -347,7 +356,7 @@ const screens = {
     })
     void next.loadURL(FAILURE_URL)
     windows.closeAllBut(null)
-    open("failed", next)
+    openScreen("failed", next)
   },
 }
 

@@ -509,9 +509,12 @@ withConnection(
 withConnection(
   "the splash's window shows only once its page is painted, so it never flashes white",
   async ({ launch, connection: { port } }) => {
-    // Given the failure window, the port still held, and the next window's first painted page watched for
+    // Given the failure window with the API key window beside it, the port still held, and the next window's first
+    // painted page watched for
     const app = await launch({ env: { DESKTOP_BACKEND_PORT: String(port) } })
     const failed = await failureWindow(app)
+    await choose(app, "api-key")
+    await windowAt(app, "app://api-key/")
     await app.evaluate(({ app, BrowserWindow }) => {
       app.once("browser-window-created", (_event, splash) => {
         splash.once("ready-to-show", () => {
@@ -541,13 +544,58 @@ withConnection(
     await failed.getByRole("button", { name: "Restart" }).click()
 
     // Then its window was hidden until its page was painted, the failure window still on screen, and takes
-    // that one's place from then on
+    // its place and the API key window's from then on
     expect(await painted).toEqual({
       shownBefore: false,
       anyBefore: true,
       shownAfter: true,
       left: 1,
     })
+  }
+)
+
+withConnection(
+  "closing the failure window after Restart quits the app too, before the splash has taken its place",
+  async ({ launch, connection: { port } }) => {
+    // Given the failure window, the port still held
+    const app = await launch({ env: { DESKTOP_BACKEND_PORT: String(port) } })
+    const failed = await failureWindow(app)
+    const closed = app.waitForEvent("close")
+
+    // When Restart is clicked, and the failure window closed as soon as the splash is made, not yet painted
+    await app.evaluate(({ app, BrowserWindow }) => {
+      const [failure] = BrowserWindow.getAllWindows()
+      app.once("browser-window-created", () =>
+        setImmediate(() => failure!.close())
+      )
+    })
+    await failed.getByRole("button", { name: "Restart" }).click()
+
+    // Then the app has quit, rather than going on to start
+    await closed
+  }
+)
+
+withConnection(
+  "closing the splash quits the app, with the design page open beside it",
+  async ({ dirs, launch, connection: { port } }) => {
+    // Given the splash of an app waiting for its port, and the design page opened beside it
+    const app = await launch({ env: { DESKTOP_BACKEND_PORT: String(port) } })
+    await waitingForPort(dirs, port)
+    await windowAt(app, "data:")
+    await choose(app, "design-page")
+    await windowAt(app, "app://app/design")
+
+    // When the user closes the splash, as its close button does and Playwright's page.close() doesn't
+    const closed = app.waitForEvent("close")
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .find((window) => window.webContents.getURL().startsWith("data:"))!
+        .close()
+    )
+
+    // Then the app has quit, rather than going on to start
+    await closed
   }
 )
 
