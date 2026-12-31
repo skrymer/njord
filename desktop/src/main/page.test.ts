@@ -10,6 +10,17 @@ describe("the shell's own pages", () => {
     // When it is read
 
     // Then it denies everything by default, scripts included, and allows only inline styles
+    expect(PAGE_CSP).toMatch(/^default-src 'none';/)
+    expect(PAGE_CSP).not.toMatch(/script-src/)
+    expect(PAGE_CSP).toContain("style-src 'unsafe-inline'")
+  })
+
+  it("allow no image, which the splash's policy alone does", () => {
+    // Given the policy the failure and API key pages are served with
+
+    // When it is read
+
+    // Then it is these directives and no other
     expect(PAGE_CSP).toBe(
       "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     )
