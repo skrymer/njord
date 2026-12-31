@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/table"
 
 import { ColorPair } from "./color-pair"
+import { Logo } from "./logo"
 import { Block, BlockGrid, Example, Frame, Section } from "./showcase"
 
 const pairs = [
@@ -283,6 +284,7 @@ export function Foundations() {
       lead="Neutral surfaces on a cool grey, one teal-blue accent, and colour reserved for the direction money moves."
     >
       <BlockGrid>
+        <Logo />
         <ColorRoles />
         <Palette />
         <Typography />

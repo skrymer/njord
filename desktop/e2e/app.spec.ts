@@ -22,9 +22,12 @@ import { bootJarIn } from "../src/main/settings.ts"
 import { mainWindowSize } from "../src/main/windows.ts"
 import { alive } from "./support/alive.ts"
 import {
+  choose,
   command,
+  cspViolations,
   dirsIn,
   expect,
+  failureWindow,
   mainWindow,
   release,
   root,
@@ -48,7 +51,8 @@ import {
 const withHeldPort = test.extend<{ heldPort: number }>({
   // eslint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from its destructured first argument.
   heldPort: async ({}, use) => {
-    const holder = createServer()
+    // A caller is hung up on, or its open connection would keep the server from closing.
+    const holder = createServer((caller) => caller.destroy())
     await new Promise<void>((resolve) => holder.listen(0, "127.0.0.1", resolve))
     await use((holder.address() as { port: number }).port)
     await new Promise((resolve) => holder.close(resolve))
@@ -145,22 +149,6 @@ function backendCopy(dir: string): string {
 }
 
 /**
- * Every Content Security Policy violation any window of [app] reports from now on, as Chromium logs it
- * to the console: a <style> element or style attribute the shell's CSP blocks, say (skrymer-ai ADR 0041).
- */
-function cspViolations(app: ElectronApplication): string[] {
-  const seen: string[] = []
-  const watch = (page: Page) =>
-    page.on("console", (message) => {
-      if (/Content Security Policy/i.test(message.text()))
-        seen.push(`${page.url()}: ${message.text()}`)
-    })
-  app.windows().forEach(watch)
-  app.on("window", watch)
-  return seen
-}
-
-/**
  * What the SPA's page in [page] does with two injected style elements, as Radix and other libraries
  * inject one: the page's nonce, and whether the element carrying it applied and the bare one did.
  */
@@ -185,9 +173,84 @@ const injectedStyles = (page: Page) =>
     }
   })
 
-/** The failure window, once it shows. */
-const failureWindow = (app: ElectronApplication) =>
-  windowAt(app, "app://failure/")
+/** Where the rune and its ring end in njord's splash image, as a share of its height. */
+const RUNE_BOTTOM = 0.775
+
+/**
+ * What the splash in [page] shows, once its text is there: the window's size, its image's own and how
+ * it is fitted to the window, the text, the lines it takes, how far down it starts as a share of the
+ * height, and whether it lies wholly in the window.
+ */
+const splashLayout = async (page: Page) => {
+  await page.locator("p").waitFor()
+  return page.evaluate(async () => {
+    const page = getComputedStyle(document.documentElement)
+    const image = new Image()
+    image.src = page.backgroundImage.replace(/^url\("(.*)"\)$/, "$1")
+    await image.decode().catch(() => undefined)
+    const range = document.createRange()
+    range.selectNodeContents(document.querySelector("p")!)
+    const text = range.getBoundingClientRect()
+    return {
+      window: [innerWidth, innerHeight],
+      image: [image.naturalWidth, image.naturalHeight] as [number, number],
+      fit: [
+        page.backgroundSize,
+        page.backgroundPosition,
+        page.backgroundRepeat,
+      ],
+      words: range.toString(),
+      lines: range.getClientRects().length,
+      textTop: text.top / innerHeight,
+      inside:
+        text.left >= 0 &&
+        text.right <= innerWidth &&
+        text.bottom <= innerHeight,
+    }
+  })
+}
+
+/**
+ * The splash as [app] paints it: the window's own colour before its page, the red, green and blue at
+ * its centre, where the rune is, and the lightest colour beside its text, on the text's own rows.
+ */
+const splashPaint = (app: ElectronApplication) =>
+  app.evaluate(async ({ BrowserWindow }) => {
+    const splash = BrowserWindow.getAllWindows().find((window) =>
+      window.webContents.getURL().startsWith("data:")
+    )!
+    const shot = await splash.webContents.capturePage()
+    const { width, height } = shot.getSize()
+    const bitmap = shot.toBitmap()
+    const at = (x: number, y: number) => {
+      const i = (Math.round(y) * width + Math.round(x)) * 4
+      return [bitmap[i + 2]!, bitmap[i + 1]!, bitmap[i]!]
+    }
+    const beside = Array.from({ length: 100 }, (_, i) => i / 100)
+      .filter((x) => x < 0.2 || x > 0.8)
+      .flatMap((x) => [0.9, 0.94, 0.98].map((y) => at(x * width, y * height)))
+    const sum = (colour: number[]) => colour.reduce((a, b) => a + b, 0)
+    return {
+      before: splash.getBackgroundColor(),
+      centre: at(width / 2, height / 2),
+      beside: beside.reduce((a, b) => (sum(b) > sum(a) ? b : a)),
+    }
+  })
+
+/** The contrast between two colours, as WCAG 2 measures it. */
+function contrast(one: number[], other: number[]): number {
+  const luminance = (colour: number[]) => {
+    const [r, g, b] = colour.map((value) => {
+      const c = value / 255
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    }) as [number, number, number]
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const [light, dark] = [luminance(one), luminance(other)].sort(
+    (a, b) => b - a
+  ) as [number, number]
+  return (light + 0.05) / (dark + 0.05)
+}
 
 /** The backend's health, as the renderer of [page] gets it through /api. */
 const health = (page: Page) =>
@@ -395,6 +458,186 @@ withConnection(
   }
 )
 
+withConnection(
+  "the splash shows njord's image over its whole window with the text below the rune, and again on Restart",
+  async ({ dirs, launch, connection: { port } }) => {
+    // Given a connection holding a loopback port for good, and the app waiting for that port behind its splash
+    const app = await launch({ env: { DESKTOP_BACKEND_PORT: String(port) } })
+    const violations = cspViolations(app)
+    await waitingForPort(dirs, port)
+    const splash = await windowAt(app, "data:")
+
+    // When the splash is read, as laid out and as painted
+    const layout = await splashLayout(splash)
+    const paint = await splashPaint(app)
+    const colour = await splash
+      .locator("p")
+      .evaluate((text) => getComputedStyle(text).color)
+
+    // Then its image has the window's own proportions and fills it, so nothing is cut off or stretched
+    const [width, height] = layout.image
+    expect(layout.window).toEqual([630, 360])
+    expect(layout.fit).toEqual(["contain", "50% 50%", "no-repeat"])
+    expect(width / height).toBeCloseTo(630 / 360, 2)
+    // And the gold rune is painted at its centre
+    const [red, , blue] = paint.centre as [number, number, number]
+    expect(red - blue).toBeGreaterThan(60)
+    // And it says the app is starting, on one line below the rune, light enough to read on what is behind it
+    expect(layout).toMatchObject({
+      words: "Starting njord…",
+      lines: 1,
+      inside: true,
+    })
+    expect(layout.textTop).toBeGreaterThan(RUNE_BOTTOM)
+    const text = colour.match(/\d+/g)!.map(Number)
+    expect(contrast(text, paint.beside)).toBeGreaterThan(4.5)
+    // And the window is dark before its page shows
+    const before = paint.before.match(/\w\w/g)!.map((hex) => parseInt(hex, 16))
+    expect(Math.max(...before)).toBeLessThan(80)
+
+    // When the wait is over, and Restart is clicked on the failure window
+    const failed = await failureWindow(app)
+    await failed.getByRole("button", { name: "Restart" }).click()
+
+    // Then the same splash shows, and no window violated the shell's Content Security Policy
+    const again = await windowAt(app, "data:")
+    expect(await splashLayout(again)).toEqual(layout)
+    expect(violations).toEqual([])
+  }
+)
+
+withConnection(
+  "the splash's window shows only once its page is painted, so it never flashes white",
+  async ({ launch, connection: { port } }) => {
+    // Given the failure window with the API key window beside it, the port still held, and the next window's first
+    // painted page watched for
+    const app = await launch({ env: { DESKTOP_BACKEND_PORT: String(port) } })
+    const failed = await failureWindow(app)
+    await choose(app, "api-key")
+    await windowAt(app, "app://api-key/")
+    await app.evaluate(({ app, BrowserWindow }) => {
+      app.once("browser-window-created", (_event, splash) => {
+        splash.once("ready-to-show", () => {
+          const shownBefore = splash.isVisible()
+          const anyBefore = BrowserWindow.getAllWindows().some((window) =>
+            window.isVisible()
+          )
+          setImmediate(() =>
+            app.emit("splash-painted", {
+              shownBefore,
+              anyBefore,
+              shownAfter: splash.isVisible(),
+              left: BrowserWindow.getAllWindows().length,
+            })
+          )
+        })
+      })
+    })
+    const painted = app.evaluate(
+      ({ app }) =>
+        new Promise((resolve) =>
+          app.once("splash-painted" as "ready", resolve as () => void)
+        )
+    )
+
+    // When Restart opens the splash
+    await failed.getByRole("button", { name: "Restart" }).click()
+
+    // Then its window was hidden until its page was painted, the failure window still on screen, and takes
+    // its place and the API key window's from then on
+    expect(await painted).toEqual({
+      shownBefore: false,
+      anyBefore: true,
+      shownAfter: true,
+      left: 1,
+    })
+  }
+)
+
+withConnection(
+  "closing the failure window after Restart quits the app too, before the splash has taken its place",
+  async ({ launch, connection: { port } }) => {
+    // Given the failure window, the port still held
+    const app = await launch({ env: { DESKTOP_BACKEND_PORT: String(port) } })
+    const failed = await failureWindow(app)
+    const closed = app.waitForEvent("close")
+
+    // When Restart is clicked, and the failure window closed as soon as the splash is made, not yet painted
+    await app.evaluate(({ app, BrowserWindow }) => {
+      const [failure] = BrowserWindow.getAllWindows()
+      app.once("browser-window-created", () =>
+        setImmediate(() => failure!.close())
+      )
+    })
+    await failed.getByRole("button", { name: "Restart" }).click()
+
+    // Then the app has quit, rather than going on to start
+    await closed
+  }
+)
+
+withConnection(
+  "closing the splash quits the app, with the design page open beside it",
+  async ({ dirs, launch, connection: { port } }) => {
+    // Given the splash of an app waiting for its port, and the design page opened beside it
+    const app = await launch({ env: { DESKTOP_BACKEND_PORT: String(port) } })
+    await waitingForPort(dirs, port)
+    await windowAt(app, "data:")
+    await choose(app, "design-page")
+    await windowAt(app, "app://app/design")
+
+    // When the user closes the splash, as its close button does and Playwright's page.close() doesn't
+    const closed = app.waitForEvent("close")
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .find((window) => window.webContents.getURL().startsWith("data:"))!
+        .close()
+    )
+
+    // Then the app has quit, rather than going on to start
+    await closed
+  }
+)
+
+test("njord's icon is on each window", async ({ app }) => {
+  test.skip(
+    process.env.XDG_SESSION_TYPE !== "x11" ||
+      (!process.env.CI && Boolean(spawnSync("xprop", ["-version"]).error)),
+    "a window's icon is read from an X server, with xprop, which CI must have"
+  )
+  // Given the main window, and the API key window opened from the menu
+  await mainWindow(app)
+  await choose(app, "api-key")
+  await windowAt(app, "app://api-key/")
+
+  // When the icon the X server holds for each is read
+  const ids = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows().map((window) =>
+      window.getNativeWindowHandle().readUInt32LE()
+    )
+  )
+  const icons = ids.map((id) =>
+    execFileSync(
+      "xprop",
+      ["-id", `${id}`, "-len", "8000000", "-notype", "32c", "_NET_WM_ICON"],
+      { encoding: "utf8", maxBuffer: 64 * 1024 ** 2 }
+    )
+  )
+
+  // Then both windows have one, the gold rune at its centre
+  expect(icons).toHaveLength(2)
+  for (const icon of icons) {
+    expect(icon.slice(0, 40)).toMatch(/^_NET_WM_ICON = \d+, \d+, /)
+    const [width, height, ...pixels] = icon.match(/\d+/g)!.map(Number) as [
+      number,
+      number,
+      ...number[],
+    ]
+    const centre = pixels[Math.floor(height / 2) * width + width / 2]!
+    expect(((centre >> 16) & 255) - (centre & 255)).toBeGreaterThan(60)
+  }
+})
+
 test("the main window opens at 1280 × 800, or what the screen has of it, and can't be made narrower than the layout supports", async ({
   app,
 }) => {
@@ -423,6 +666,24 @@ test("the main window opens at 1280 × 800, or what the screen has of it, and ca
   expect(Math.abs(opened.height - size.height)).toBeLessThanOrEqual(1)
   expect(Math.abs(narrowed - size.minWidth)).toBeLessThanOrEqual(1)
 })
+
+withHeldPort(
+  "closing the failure window quits the app, with the API key window open beside it",
+  async ({ launch, heldPort: port }) => {
+    // Given an app that can't start its backend, and the API key window opened from the failure window's menu
+    const app = await launch({ env: { DESKTOP_BACKEND_PORT: String(port) } })
+    const failed = await failureWindow(app)
+    await choose(app, "api-key")
+    await windowAt(app, "app://api-key/")
+
+    // When the failure window closes
+    const closed = app.waitForEvent("close")
+    await failed.close()
+
+    // Then the API key window closed with it, so the app has quit
+    await closed
+  }
+)
 
 withHeldPort(
   "the failure window opens at the main window's size",
@@ -868,13 +1129,6 @@ const lastDetail = (app: ElectronApplication) =>
       (globalThis as { boxes?: { detail?: string }[] }).boxes?.at(-1)?.detail
   )
 
-/** Clicks the File menu's item [id] in [app]. */
-const choose = (app: ElectronApplication, id: string) =>
-  app.evaluate(
-    ({ Menu }, id) => Menu.getApplicationMenu()?.getMenuItemById(id)?.click(),
-    id
-  )
-
 test("File ▸ Back up… saves the data, and File ▸ Restore… brings it back on a fresh data folder once confirmed, the old key with it, keeping a safety copy", async ({
   dirs,
   launch,
@@ -1091,9 +1345,25 @@ test("an update that brings a new major version of PostgreSQL upgrades the data 
 
   // When the updated app, on its own PostgreSQL, starts on it
   const updated = await launch()
+  const splash = await windowAt(updated, "data:")
+
+  // Then the splash says it is upgrading the data, on one line below its image's rune
+  await expect(async () => {
+    const layout = await splashLayout(splash)
+    expect(layout).toMatchObject({
+      words: `Upgrading your data to PostgreSQL ${bundled}…`,
+      lines: 1,
+      inside: true,
+    })
+    // An image that didn't load has no size
+    expect(Math.min(...layout.image)).toBeGreaterThan(0)
+    expect(layout.textTop).toBeGreaterThan(RUNE_BOTTOM)
+  }).toPass({ timeout: 60_000 })
+
+  // When the upgrade is over
   await mainWindow(updated)
 
-  // Then the splash said it was upgrading the data, the cluster is the new major's, and the key still works
+  // Then the log has what the splash said, the cluster is the new major's, and the key still works
   expect(readFileSync(join(dirs.logDir, "desktop.log"), "utf8")).toContain(
     `Upgrading your data to PostgreSQL ${bundled}…`
   )

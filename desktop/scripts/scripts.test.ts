@@ -94,14 +94,15 @@ describe("the end-to-end run", () => {
   })
 
   /**
-   * What `pnpm test:e2e` prints on a machine with the X [display] and [programs], stand-ins that run
-   * their script in [scripts], or print the command they were started by. It drives an app already
-   * built, so it builds nothing.
+   * What `pnpm test:e2e` prints on a machine with the X [display], [ci] or not, and [programs],
+   * stand-ins that run their script in [scripts], or print the command they were started by. It
+   * drives an app already built, so it builds nothing.
    */
   const testE2e = (
     programs: string[],
     scripts: Record<string, string> = {},
-    display = ":0"
+    display = ":0",
+    ci = false
   ) => {
     const bin = mkdtempSync(join(tmpdir(), "e2e-run-"))
     for (const tool of ["env", "bash", "setsid", "sleep", "ps"]) {
@@ -119,7 +120,12 @@ describe("the end-to-end run", () => {
       [join(import.meta.dirname, "e2e.ts")],
       {
         encoding: "utf8",
-        env: { PATH: bin, DISPLAY: display, DESKTOP_E2E_EXECUTABLE: "/app" },
+        env: {
+          PATH: bin,
+          DISPLAY: display,
+          DESKTOP_E2E_EXECUTABLE: "/app",
+          ...(ci && { CI: "true" }),
+        },
       }
     )
     rmSync(bin, { recursive: true })
@@ -156,6 +162,33 @@ describe("the end-to-end run", () => {
       expect(
         printed.map((text) => text.includes("DESKTOP_E2E_DISPLAY=real"))
       ).toEqual([true, false])
+    }
+  )
+
+  it.runIf(process.platform === "linux")(
+    "installs xprop, which reads a window's icon, on CI alone, and only where it is missing",
+    () => {
+      // Given CI without xprop, CI with it, and a developer's machine without it
+      const machines = [
+        { programs: ["sudo", "pnpm"], ci: true },
+        { programs: ["sudo", "pnpm", "xprop"], ci: true },
+        { programs: ["sudo", "pnpm"], ci: false },
+      ]
+
+      // When the end-to-end tests are run on each
+      const printed = machines.map(({ programs, ci }) =>
+        testE2e(programs, {}, ":0", ci)
+      )
+
+      // Then only the first installs the package that holds it, before the tests start
+      expect(printed[0]).toMatch(
+        /^sudo apt-get install .*x11-utils\npnpm exec /m
+      )
+      expect(printed.map((text) => text.includes("sudo"))).toEqual([
+        true,
+        false,
+        false,
+      ])
     }
   )
 

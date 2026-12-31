@@ -5,6 +5,7 @@ import {
   dialog,
   ipcMain,
   Menu,
+  nativeImage,
   net,
   protocol,
   screen,
@@ -64,7 +65,10 @@ import {
 import { lifecycle, type Running } from "./lifecycle.ts"
 import { LogTail, RotatingLog } from "./log.ts"
 import { menuTemplate } from "./menu.ts"
-import { PAGE_CSP, splashUrl } from "./page.ts"
+import { PAGE_CSP, SPLASH_COLOUR, splashUrl } from "./page.ts"
+// Built into the bundle as data URLs, so the packaged app has them with no file to find.
+import windowIcon from "../../build-resources/icons/256x256.png?inline"
+import splashImage from "./splash.jpeg?inline"
 import {
   APP_ORIGIN,
   SCHEME,
@@ -95,7 +99,7 @@ import {
   type Settings,
 } from "./settings.ts"
 import { bearer, tokensFor, type Tokens } from "./token.ts"
-import { mainWindowSize, Windows } from "./windows.ts"
+import { mainWindowSize, Windows, type Beside, type Role } from "./windows.ts"
 
 // app:// is a standard, secure scheme, so the SPA gets an origin of its own, fetch, and relative
 // /api calls (https://www.electronjs.org/docs/latest/api/protocol#protocolregisterschemesasprivilegedcustomschemes).
@@ -113,7 +117,7 @@ const TAIL_LINES = 60
 /** The machine's glibc version, read once, however often the backend starts. */
 const runtimeGlibc = glibcReader(process.report)
 
-/** The splash, main and failure windows, and the API key window, which closes with the main one. */
+/** The splash, main and failure windows, and those beside a screen, which close with it. */
 const windows = new Windows<BrowserWindow>()
 /** The key the API key window showed, which Copy copies and closing the window forgets. */
 let shownKey: string | null = null
@@ -182,6 +186,13 @@ function harden(ses: Session) {
       ),
     })
   })
+}
+
+// Every window has njord's icon, which X11 takes from the window itself. Wayland takes it from the
+// installed app's launcher entry, and macOS from the app, where a window has none to set.
+if (process.platform !== "darwin") {
+  const icon = nativeImage.createFromDataURL(windowIcon)
+  app.on("browser-window-created", (_event, window) => window.setIcon(icon))
 }
 
 // Every window, the splash included, is guarded with the settings resolved at launch.
@@ -264,7 +275,8 @@ function window(options: { show: boolean; preload?: string; large: boolean }) {
   return new BrowserWindow({
     ...(options.large
       ? mainWindowSize(screen.getPrimaryDisplay().workArea)
-      : { width: 420, height: 240 }),
+      : // The splash: its image's proportions, and its colour behind its page.
+        { width: 630, height: 360, backgroundColor: SPLASH_COLOUR }),
     show: options.show,
     frame: options.large,
     webPreferences: webPreferences({
@@ -278,22 +290,46 @@ function window(options: { show: boolean; preload?: string; large: boolean }) {
 const preload = (name: string) =>
   join(import.meta.dirname, `../preload/${name}.cjs`)
 
-// Each screen opens its own window before the last closes, so the app never has none; the API key
-// window goes with every screen change.
+/** Shows the splash in [splash], saying what the app is [doing]: starting, when null. */
+const showSplash = (splash: BrowserWindow | null, doing: string | null) => {
+  const shown = doing ?? `Starting ${app.getName()}…`
+  void splash?.loadURL(splashUrl(app.getName(), shown, splashImage))
+}
+
+/** Makes [next] the window in [role] until it closes, when those that belong to it close too. */
+function open(role: Role, next: BrowserWindow) {
+  windows.set(role, next)
+  next.once("closed", () => {
+    if (windows.get(role) === null) windows.closed(role)
+  })
+}
+
+/**
+ * Opens [next] as the screen in [role]. The user closing it quits the app, whatever is open beside it
+ * or still hidden: window-all-closed waits for those too. The app's own destroy() is no such close.
+ */
+function openScreen(role: Exclude<Role, Beside>, next: BrowserWindow) {
+  open(role, next)
+  next.once("close", () => app.quit())
+}
+
+// Each screen shows its own window before the last closes, so the app always has one on screen; the
+// windows beside a screen go with it.
 const screens = {
   splash() {
-    const next = window({ show: true, large: false })
-    void next.loadURL(splashUrl(app.getName(), `Starting ${app.getName()}…`))
-    windows.closeAllBut(null)
-    windows.set("splash", next)
+    // Hidden until its page is painted: X11 shows a window near-white before its own colour. The
+    // failure window that Restart was clicked on stays until then.
+    const next = window({ show: false, large: false })
+    next.once("ready-to-show", () => {
+      next.show()
+      windows.get("failed")?.destroy()
+    })
+    showSplash(next, null)
+    openScreen("splash", next)
   },
   async main() {
     const next = window({ show: false, preload: preload("index"), large: true })
-    windows.set("main", next)
-    // Closing the main window closes the API key window too, so window-all-closed quits the app.
-    next.once("closed", () => {
-      if (windows.get("main") === null) windows.closed("main")
-    })
+    openScreen("main", next)
     next.once("ready-to-show", () => {
       next.show()
       windows.closeAllBut(next)
@@ -320,29 +356,59 @@ const screens = {
     })
     void next.loadURL(FAILURE_URL)
     windows.closeAllBut(null)
-    windows.set("failed", next)
+    openScreen("failed", next)
   },
 }
 
-/** Opens the API key window, or brings it forward when it is open already. */
-function openApiKey() {
-  const open = windows.get("keys")
-  if (open) return open.focus()
-  const next = new BrowserWindow({
-    width: 560,
-    height: 380,
-    title: `${app.getName()}: API key`,
-    webPreferences: webPreferences({
-      preload: preload("api-key"),
-      dev: current?.devUrl != null,
-    }),
+/** Brings the window in [role] forward when it is open already, else opens the one [create] makes. */
+function openBeside(role: Beside, create: () => BrowserWindow) {
+  const already = windows.get(role)
+  if (already) return bringForward(already)
+  open(role, create())
+}
+
+/**
+ * Hides [window] and shows it again: GNOME on Wayland puts a window shown anew in front, and refuses
+ * one that asks for the focus from a menu. One not shown yet shows itself once its page is painted.
+ */
+function bringForward(window: BrowserWindow) {
+  // Restoring a window that isn't minimized would undo its being maximized.
+  if (window.isMinimized()) window.restore()
+  else if (!window.isVisible()) return
+  window.hide()
+  window.show()
+}
+
+const openApiKey = () =>
+  openBeside("keys", () => {
+    const next = new BrowserWindow({
+      width: 560,
+      height: 380,
+      title: `${app.getName()}: API key`,
+      webPreferences: webPreferences({
+        preload: preload("api-key"),
+        dev: current?.devUrl != null,
+      }),
+    })
+    next.once("closed", () => (shownKey = null))
+    void next.loadURL(API_KEY_URL)
+    return next
   })
-  windows.set("keys", next)
-  next.once("closed", () => {
-    if (windows.get("keys") === null) windows.closed("keys")
-    shownKey = null
+
+/** Opens the design page, which the SPA holds, so there is none until the settings say where that is. */
+const openDesignPage = () => {
+  if (!current) return
+  openBeside("design", () => {
+    const next = window({ show: false, preload: preload("index"), large: true })
+    // The page names itself as the main window's does, so the window keeps a title of its own.
+    next.on("page-title-updated", (event) => event.preventDefault())
+    next.setTitle(`${app.getName()}: Design page`)
+    next.once("ready-to-show", () => next.show())
+    void next.loadURL(
+      new URL("/design", current?.devUrl ?? APP_ORIGIN).toString()
+    )
+    return next
   })
-  void next.loadURL(API_KEY_URL)
 }
 
 /** The main window, which the backup and restore dialogs belong to, when it is open. */
@@ -561,8 +627,7 @@ async function start(signal: AbortSignal): Promise<Running> {
       },
       onBusy: (doing) => {
         if (doing) say(doing)
-        const shown = doing ?? `Starting ${app.getName()}…`
-        void windows.get("splash")?.loadURL(splashUrl(app.getName(), shown))
+        showSplash(windows.get("splash"), doing)
       },
     })
   } catch (error) {
@@ -670,6 +735,7 @@ if (!app.requestSingleInstanceLock()) {
       Menu.buildFromTemplate(
         menuTemplate({
           openApiKey,
+          openDesignPage,
           backUp: () => void backups.backUp(),
           restore: () => void backups.restore(),
           mac: process.platform === "darwin",

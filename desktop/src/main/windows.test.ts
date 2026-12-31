@@ -48,6 +48,38 @@ describe("the app's windows", () => {
     expect(windows.get("keys")).toBeNull()
   })
 
+  it("close the design page's window with the main window too", () => {
+    // Given the main window, and the design page's beside it
+    const windows = new Windows<ReturnType<typeof win>>()
+    const [main, design] = [win("main"), win("design")]
+    windows.set("main", main)
+    windows.set("design", design)
+
+    // When the main window closes
+    main.destroy()
+    windows.closed("main")
+
+    // Then the design page's is closed and forgotten too
+    expect(design.isDestroyed()).toBe(true)
+    expect(windows.get("design")).toBeNull()
+  })
+
+  it("close those beside the failure window with it too, so none keeps an app that didn't start alive", () => {
+    // Given the failure window, and the design page's beside it
+    const windows = new Windows<ReturnType<typeof win>>()
+    const [failed, design] = [win("failed"), win("design")]
+    windows.set("failed", failed)
+    windows.set("design", design)
+
+    // When the failure window closes
+    failed.destroy()
+    windows.closed("failed")
+
+    // Then the design page's is closed and forgotten too
+    expect(design.isDestroyed()).toBe(true)
+    expect(windows.get("design")).toBeNull()
+  })
+
   it("show a second launch the failure, main or splash window first, and the API key window only when it's all there is", () => {
     // Given the API key window open, then the main window too
     const windows = new Windows<ReturnType<typeof win>>()
@@ -62,6 +94,22 @@ describe("the app's windows", () => {
     // Then it is the main window, and was the key window when that was all
     expect(shown).toBe(main)
     expect(alone).toBe(keys)
+  })
+
+  it("show a second launch the design page only when no other screen is left", () => {
+    // Given the design page's window alone, then the main window too
+    const windows = new Windows<ReturnType<typeof win>>()
+    const [main, design] = [win("main"), win("design")]
+    windows.set("design", design)
+    const alone = windows.shown()
+    windows.set("main", main)
+
+    // When a second launch asks which window to focus
+    const shown = windows.shown()
+
+    // Then it is the main window, and was the design page's when that was all
+    expect(shown).toBe(main)
+    expect(alone).toBe(design)
   })
 
   it("forget a window destroyed behind their back", () => {

@@ -14,6 +14,9 @@ async function lint(className: string) {
 }
 
 describe("the frontend's lint", () => {
+  // The first text linted loads the whole config, which takes a busy machine more than a test's own five seconds.
+  beforeAll(() => lint(""), 60_000)
+
   it.each([
     ["a stock colour", "bg-red-500", "A stock Tailwind colour"],
     ["a stock text size", "text-sm", "A stock Tailwind text size"],

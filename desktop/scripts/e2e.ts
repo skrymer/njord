@@ -20,6 +20,19 @@ else {
 // Driving an app already built builds nothing, the download included: the test then skips, saying why.
 if (build && process.platform === "linux" && process.arch === "x64")
   run("./gradlew", ["previousPostgresqlBinaries"], { cwd: "../backend" })
+// A test reads each window's icon with xprop, which GitHub's runners lack.
+if (
+  process.env.CI &&
+  process.platform === "linux" &&
+  spawnSync("xprop", ["-version"]).error
+)
+  run("sudo", [
+    "apt-get",
+    "install",
+    "--yes",
+    "--no-install-recommends",
+    "x11-utils",
+  ])
 const playwright = [
   "pnpm",
   "exec",

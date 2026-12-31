@@ -21,6 +21,7 @@ function find(
 /** Menu actions that do nothing. */
 const NONE = {
   openApiKey: () => {},
+  openDesignPage: () => {},
   backUp: () => {},
   restore: () => {},
 }
@@ -90,6 +91,26 @@ describe("the app's menu", () => {
     ).toBe(item)
     expect(item?.label).toBe("API key…")
     expect(opened).toBe(1)
+  })
+
+  it("has Settings ▸ Design page below the API key's, which opens the design page", () => {
+    // Given a menu whose design page item is recorded instead of opening a window
+    let opened = 0
+    const template = menuTemplate({
+      ...NONE,
+      openDesignPage: () => opened++,
+      mac: false,
+    })
+
+    // When its design page item is clicked
+    const item = find(template, "design-page")
+    ;(item?.click as undefined | (() => void))?.()
+
+    // Then it opened the page, and Settings has it after the API key's
+    expect(opened).toBe(1)
+    const settings = template.find(({ label }) => label === "Settings")
+    const items = settings?.submenu as MenuItemConstructorOptions[]
+    expect(items.map(({ label }) => label)).toEqual(["API key…", "Design page"])
   })
 
   it("keeps Electron's own menus beside File and Settings, the app menu first on macOS", () => {

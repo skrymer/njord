@@ -35,3 +35,108 @@ test("the design page is still reachable on its own route", async ({
     page.getByRole("heading", { level: 1, name: "njord design system" })
   ).toBeVisible()
 })
+
+test("the workspace is headed by njord's rune beside its name, in the name's own colour in light and dark mode", async ({
+  page,
+}) => {
+  // Given the workspace in light mode
+  await page.goto("/")
+  await expect(page.locator("html")).toHaveClass(/light/)
+  const name = page.getByText("njord", { exact: true })
+  // eslint-disable-next-line playwright/no-restricted-locators -- The rune is hidden from the accessibility tree, so no role, label or text finds it.
+  const rune = name.getByTestId("rune")
+  const colours = async () => ({
+    rune: await rune.evaluate((shape) => getComputedStyle(shape).fill),
+    name: await name.evaluate((text) => getComputedStyle(text).color),
+  })
+
+  // When the rune is looked for
+  await expect(rune).toBeVisible()
+  const light = await colours()
+  const [shape, wordmark] = await Promise.all([
+    rune.boundingBox(),
+    name.boundingBox(),
+  ])
+
+  // Then it has the name's colour
+  expect(light.rune).toBe(light.name)
+  // And it is in the window's top-left corner, at the start of the name's own line
+  const middle = (box: { y: number; height: number }) => box.y + box.height / 2
+  expect(shape!.x + shape!.width).toBeLessThan(100)
+  expect(shape!.y + shape!.height).toBeLessThan(100)
+  expect(Math.abs(shape!.x - wordmark!.x)).toBeLessThanOrEqual(1)
+  expect(wordmark!.width).toBeGreaterThan(shape!.width + 20)
+  expect(Math.abs(middle(shape!) - middle(wordmark!))).toBeLessThanOrEqual(1)
+  expect(wordmark!.height).toBeLessThan(shape!.height * 1.5)
+
+  // When the user turns dark mode on
+  await page.keyboard.press("d")
+  await expect(page.locator("html")).toHaveClass(/dark/)
+
+  // Then the rune has followed the name to its other colour
+  const dark = await colours()
+  expect(dark.rune).toBe(dark.name)
+  expect(dark.rune).not.toBe(light.rune)
+})
+
+test("the rune beside njord's name is drawn whole", async ({ page }) => {
+  // Given a point on each of the rune's ten strokes that no other stroke covers, and one between them
+  const strokes = [
+    [512, 56],
+    [252, 200],
+    [284, 396],
+    [248, 408],
+    [284, 632],
+    [256, 824],
+    [776, 408],
+    [444, 164],
+    [548, 792],
+    [548, 880],
+  ]
+  const between = [400, 900]
+
+  // When the app shows its name
+  await page.goto("/")
+  // eslint-disable-next-line playwright/no-restricted-locators -- The rune is hidden from the accessibility tree, so no role, label or text finds it.
+  const rune = page.getByText("njord", { exact: true }).getByTestId("rune")
+  const drawn = await rune.evaluate(
+    (shape, points) =>
+      points.map(([x, y]) =>
+        Array.from(shape.children).some((part) =>
+          (part as SVGPathElement).isPointInFill(new DOMPoint(x, y))
+        )
+      ),
+    [...strokes, between]
+  )
+
+  // Then every stroke is painted, and what lies between them is not
+  expect(drawn).toEqual([...strokes.map(() => true), false])
+})
+
+test("the page is titled njord, with njord's logo as its icon", async ({
+  page,
+}) => {
+  // Given the app, When the user opens it
+  await page.goto("/")
+
+  // Then its tab says njord
+  await expect(page).toHaveTitle("njord")
+  // And the icon it names is a picture that loads, with the gold rune on the logo's dark blue
+  const { middle, side } = await page.evaluate(async () => {
+    const icon = new Image()
+    icon.src = document.querySelector<HTMLLinkElement>("link[rel=icon]")!.href
+    await icon.decode()
+    const canvas = document.createElement("canvas")
+    canvas.width = canvas.height = 64
+    const context = canvas.getContext("2d")!
+    context.drawImage(icon, 0, 0, 64, 64)
+    const at = (x: number, y: number) => {
+      const [red, , blue, alpha] = context.getImageData(x, y, 1, 1).data
+      return { goldness: red - blue, alpha }
+    }
+    return { middle: at(32, 32), side: at(4, 16) }
+  })
+  expect(middle.goldness).toBeGreaterThan(40)
+  expect(side.goldness).toBeLessThan(-10)
+  expect(side.alpha).toBe(255)
+})

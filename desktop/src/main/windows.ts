@@ -1,7 +1,11 @@
 import { shownWindow } from "./lifecycle.ts"
 
-/** The app's windows by role: the three screens, and the API key window beside them. */
-export type Role = "splash" | "main" | "failed" | "keys"
+/** The windows beside a screen, which close with it: the API key's and the design page's. */
+const BESIDE = ["keys", "design"] as const
+export type Beside = (typeof BESIDE)[number]
+
+/** The app's windows by role: the three screens, and those beside them. */
+export type Role = "splash" | "main" | "failed" | Beside
 
 /** The size the main window opens at. */
 export const OPENING_SIZE = { width: 1280, height: 800 }
@@ -20,12 +24,12 @@ export const mainWindowSize = (workArea: {
 
 type Window = { isDestroyed(): boolean; isVisible(): boolean; destroy(): void }
 
-/** The order a second launch looks for a window to focus in: a screen first, the API key window last. */
-const FOCUS: Role[] = ["failed", "main", "splash", "keys"]
+/** The order a second launch looks for a window to focus in: a screen first, those beside it last. */
+const FOCUS: Role[] = ["failed", "main", "splash", ...BESIDE]
 
 /**
- * The app's open windows. The API key window belongs to the main window: it closes with it and
- * whenever the screen changes, so it never keeps the app alive alone once the main window is gone
+ * The app's open windows. Those beside a screen belong to it: they close with the main or the
+ * failure window and whenever the screen changes, so none keeps the app alive alone
  * (window-all-closed quits the app).
  */
 export class Windows<W extends Window> {
@@ -43,7 +47,7 @@ export class Windows<W extends Window> {
     this.open[role] = window
   }
 
-  /** Destroys every window but [keep], the API key window among them, and forgets them. */
+  /** Destroys every window but [keep], those beside a screen among them, and forgets them. */
   closeAllBut(keep: W | null) {
     for (const [role, window] of Object.entries(this.open) as [Role, W][]) {
       if (window === keep) continue
@@ -52,12 +56,14 @@ export class Windows<W extends Window> {
     }
   }
 
-  /** Forgets the window in [role], which closed; with the main window goes the API key window. */
+  /** Forgets the window in [role], which closed; with the main or the failure window go those beside it. */
   closed(role: Role) {
     delete this.open[role]
-    if (role !== "main") return
-    this.get("keys")?.destroy()
-    delete this.open.keys
+    if (role !== "main" && role !== "failed") return
+    for (const beside of BESIDE) {
+      this.get(beside)?.destroy()
+      delete this.open[beside]
+    }
   }
 
   /** The window a second launch focuses: the first shown in FOCUS's order. */

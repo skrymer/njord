@@ -1,5 +1,6 @@
 import { Kbd } from "@/components/ui/kbd"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { Wordmark } from "@/components/wordmark"
 
 import { Actions } from "./actions"
 import { DataDisplay } from "./data-display"
@@ -27,7 +28,7 @@ function Header() {
   return (
     <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur">
       <div className="mx-auto flex h-12 max-w-6xl items-center gap-6 px-8">
-        <span className="text-section-title">njord</span>
+        <Wordmark />
         <nav
           aria-label="Sections"
           className="flex flex-1 items-center gap-4 overflow-x-auto"

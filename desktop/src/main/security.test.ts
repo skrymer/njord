@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { EventEmitter } from "node:events"
+import { progressPage } from "./backup.ts"
 import { PAGE_CSP, splashUrl } from "./page.ts"
 import {
   CSP,
@@ -118,9 +119,27 @@ describe("the policy each response carries", () => {
     ])
   })
 
-  it("is the shell's own pages' for a page it writes as a data URL, as the splash, in a built app and in dev", () => {
-    // Given the splash, a data URL with an inline style, which the session's hook also answers
-    const splash = splashUrl("njord", "Starting njord…")
+  it("is the shell's own pages' for a page it writes as a data URL, as the restore's progress, in a built app and in dev", () => {
+    // Given the restore's progress page, a data URL with an inline style, which the session's hook also answers
+    const progress = progressPage("njord")
+
+    // When its response's policy is worked out, built and in dev
+    const policies = [
+      cspFor(progress, null),
+      cspFor(progress, "http://localhost:5173"),
+    ]
+
+    // Then it is the shell's pages' policy, which lets its inline style through, never the SPA's
+    expect(policies).toEqual([PAGE_CSP, PAGE_CSP])
+  })
+
+  it("lets the splash alone show an image built into its page, in a built app and in dev", () => {
+    // Given the splash, with its image as a data URL
+    const splash = splashUrl(
+      "njord",
+      "Starting njord…",
+      "data:image/jpeg;base64,/9j/4A=="
+    )
 
     // When its response's policy is worked out, built and in dev
     const policies = [
@@ -128,8 +147,9 @@ describe("the policy each response carries", () => {
       cspFor(splash, "http://localhost:5173"),
     ]
 
-    // Then it is the shell's pages' policy, which lets its inline style through, never the SPA's
-    expect(policies).toEqual([PAGE_CSP, PAGE_CSP])
+    // Then it is the shell's pages' policy with images from data URLs added
+    const withImages = `${PAGE_CSP}; img-src data:`
+    expect(policies).toEqual([withImages, withImages])
   })
 })
 
