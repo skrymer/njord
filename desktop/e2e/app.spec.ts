@@ -51,7 +51,8 @@ import {
 const withHeldPort = test.extend<{ heldPort: number }>({
   // eslint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from its destructured first argument.
   heldPort: async ({}, use) => {
-    const holder = createServer()
+    // A caller is hung up on, or its open connection would keep the server from closing.
+    const holder = createServer((caller) => caller.destroy())
     await new Promise<void>((resolve) => holder.listen(0, "127.0.0.1", resolve))
     await use((holder.address() as { port: number }).port)
     await new Promise((resolve) => holder.close(resolve))
@@ -511,14 +512,19 @@ withConnection(
     // Given the failure window, the port still held, and the next window's first painted page watched for
     const app = await launch({ env: { DESKTOP_BACKEND_PORT: String(port) } })
     const failed = await failureWindow(app)
-    await app.evaluate(({ app }) => {
+    await app.evaluate(({ app, BrowserWindow }) => {
       app.once("browser-window-created", (_event, splash) => {
         splash.once("ready-to-show", () => {
           const shownBefore = splash.isVisible()
+          const anyBefore = BrowserWindow.getAllWindows().some((window) =>
+            window.isVisible()
+          )
           setImmediate(() =>
             app.emit("splash-painted", {
               shownBefore,
+              anyBefore,
               shownAfter: splash.isVisible(),
+              left: BrowserWindow.getAllWindows().length,
             })
           )
         })
@@ -534,8 +540,14 @@ withConnection(
     // When Restart opens the splash
     await failed.getByRole("button", { name: "Restart" }).click()
 
-    // Then its window was hidden until its page was painted, and shows from then on
-    expect(await painted).toEqual({ shownBefore: false, shownAfter: true })
+    // Then its window was hidden until its page was painted, the failure window still on screen, and takes
+    // that one's place from then on
+    expect(await painted).toEqual({
+      shownBefore: false,
+      anyBefore: true,
+      shownAfter: true,
+      left: 1,
+    })
   }
 )
 
@@ -606,6 +618,24 @@ test("the main window opens at 1280 × 800, or what the screen has of it, and ca
   expect(Math.abs(opened.height - size.height)).toBeLessThanOrEqual(1)
   expect(Math.abs(narrowed - size.minWidth)).toBeLessThanOrEqual(1)
 })
+
+withHeldPort(
+  "closing the failure window quits the app, with the API key window open beside it",
+  async ({ launch, heldPort: port }) => {
+    // Given an app that can't start its backend, and the API key window opened from the failure window's menu
+    const app = await launch({ env: { DESKTOP_BACKEND_PORT: String(port) } })
+    const failed = await failureWindow(app)
+    await choose(app, "api-key")
+    await windowAt(app, "app://api-key/")
+
+    // When the failure window closes
+    const closed = app.waitForEvent("close")
+    await failed.close()
+
+    // Then the API key window closed with it, so the app has quit
+    await closed
+  }
+)
 
 withHeldPort(
   "the failure window opens at the main window's size",

@@ -64,6 +64,22 @@ describe("the app's windows", () => {
     expect(windows.get("design")).toBeNull()
   })
 
+  it("close those beside the failure window with it too, so none keeps an app that didn't start alive", () => {
+    // Given the failure window, and the design page's beside it
+    const windows = new Windows<ReturnType<typeof win>>()
+    const [failed, design] = [win("failed"), win("design")]
+    windows.set("failed", failed)
+    windows.set("design", design)
+
+    // When the failure window closes
+    failed.destroy()
+    windows.closed("failed")
+
+    // Then the design page's is closed and forgotten too
+    expect(design.isDestroyed()).toBe(true)
+    expect(windows.get("design")).toBeNull()
+  })
+
   it("show a second launch the failure, main or splash window first, and the API key window only when it's all there is", () => {
     // Given the API key window open, then the main window too
     const windows = new Windows<ReturnType<typeof win>>()

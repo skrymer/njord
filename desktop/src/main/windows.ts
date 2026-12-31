@@ -1,6 +1,6 @@
 import { shownWindow } from "./lifecycle.ts"
 
-/** The windows beside the main one, which close with it: the API key's and the design page's. */
+/** The windows beside a screen, which close with it: the API key's and the design page's. */
 const BESIDE = ["keys", "design"] as const
 export type Beside = (typeof BESIDE)[number]
 
@@ -28,8 +28,8 @@ type Window = { isDestroyed(): boolean; isVisible(): boolean; destroy(): void }
 const FOCUS: Role[] = ["failed", "main", "splash", ...BESIDE]
 
 /**
- * The app's open windows. Those beside the main window belong to it: they close with it and
- * whenever the screen changes, so none keeps the app alive alone once the main window is gone
+ * The app's open windows. Those beside a screen belong to it: they close with the main or the
+ * failure window and whenever the screen changes, so none keeps the app alive alone
  * (window-all-closed quits the app).
  */
 export class Windows<W extends Window> {
@@ -56,10 +56,10 @@ export class Windows<W extends Window> {
     }
   }
 
-  /** Forgets the window in [role], which closed; with the main window go those beside it. */
+  /** Forgets the window in [role], which closed; with the main or the failure window go those beside it. */
   closed(role: Role) {
     delete this.open[role]
-    if (role !== "main") return
+    if (role !== "main" && role !== "failed") return
     for (const beside of BESIDE) {
       this.get(beside)?.destroy()
       delete this.open[beside]

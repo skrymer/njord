@@ -99,7 +99,7 @@ import {
   type Settings,
 } from "./settings.ts"
 import { bearer, tokensFor, type Tokens } from "./token.ts"
-import { mainWindowSize, Windows, type Beside } from "./windows.ts"
+import { mainWindowSize, Windows, type Beside, type Role } from "./windows.ts"
 
 // app:// is a standard, secure scheme, so the SPA gets an origin of its own, fetch, and relative
 // /api calls (https://www.electronjs.org/docs/latest/api/protocol#protocolregisterschemesasprivilegedcustomschemes).
@@ -296,24 +296,31 @@ const showSplash = (splash: BrowserWindow | null, doing: string | null) => {
   void splash?.loadURL(splashUrl(app.getName(), shown, splashImage))
 }
 
-// Each screen opens its own window before the last closes, so the app never has none; the API key
-// window goes with every screen change.
+/** Makes [next] the window in [role] until it closes, when those that belong to it close too, so window-all-closed quits the app. */
+function open(role: Role, next: BrowserWindow) {
+  windows.set(role, next)
+  next.once("closed", () => {
+    if (windows.get(role) === null) windows.closed(role)
+  })
+}
+
+// Each screen shows its own window before the last closes, so the app always has one on screen; the
+// windows beside a screen go with it.
 const screens = {
   splash() {
-    // Hidden until its page is painted: X11 shows a window near-white before its own colour.
+    // Hidden until its page is painted: X11 shows a window near-white before its own colour. The
+    // failure window that Restart was clicked on stays until then.
     const next = window({ show: false, large: false })
-    next.once("ready-to-show", () => next.show())
+    next.once("ready-to-show", () => {
+      next.show()
+      windows.get("failed")?.destroy()
+    })
     showSplash(next, null)
-    windows.closeAllBut(null)
-    windows.set("splash", next)
+    open("splash", next)
   },
   async main() {
     const next = window({ show: false, preload: preload("index"), large: true })
-    windows.set("main", next)
-    // Closing the main window closes those beside it too, so window-all-closed quits the app.
-    next.once("closed", () => {
-      if (windows.get("main") === null) windows.closed("main")
-    })
+    open("main", next)
     next.once("ready-to-show", () => {
       next.show()
       windows.closeAllBut(next)
@@ -340,19 +347,15 @@ const screens = {
     })
     void next.loadURL(FAILURE_URL)
     windows.closeAllBut(null)
-    windows.set("failed", next)
+    open("failed", next)
   },
 }
 
 /** Brings the window in [role] forward when it is open already, else opens the one [create] makes. */
 function openBeside(role: Beside, create: () => BrowserWindow) {
-  const open = windows.get(role)
-  if (open) return open.focus()
-  const next = create()
-  windows.set(role, next)
-  next.once("closed", () => {
-    if (windows.get(role) === null) windows.closed(role)
-  })
+  const already = windows.get(role)
+  if (already) return already.focus()
+  open(role, create())
 }
 
 const openApiKey = () =>
@@ -371,15 +374,21 @@ const openApiKey = () =>
     return next
   })
 
-const openDesignPage = () =>
+/** Opens the design page, which the SPA holds, so there is none until the settings say where that is. */
+const openDesignPage = () => {
+  if (!current) return
   openBeside("design", () => {
     const next = window({ show: false, preload: preload("index"), large: true })
+    // The page names itself as the main window's does, so the window keeps a title of its own.
+    next.on("page-title-updated", (event) => event.preventDefault())
+    next.setTitle(`${app.getName()}: Design page`)
     next.once("ready-to-show", () => next.show())
     void next.loadURL(
       new URL("/design", current?.devUrl ?? APP_ORIGIN).toString()
     )
     return next
   })
+}
 
 /** The main window, which the backup and restore dialogs belong to, when it is open. */
 const mainWindow = () => windows.get("main")
