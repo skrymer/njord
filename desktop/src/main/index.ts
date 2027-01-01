@@ -272,7 +272,7 @@ function serveApp() {
 }
 
 function window(options: { show: boolean; preload?: string; large: boolean }) {
-  return new BrowserWindow({
+  const next = new BrowserWindow({
     ...(options.large
       ? mainWindowSize(screen.getPrimaryDisplay().workArea)
       : // The splash: its image's proportions, and its colour behind its page.
@@ -284,6 +284,33 @@ function window(options: { show: boolean; preload?: string; large: boolean }) {
       dev: current?.devUrl != null,
       args: [`--desktop-version=${app.getVersion()}`],
     }),
+  })
+  keepOnScreen(next)
+  return next
+}
+
+/** Keeps [window] within its screen as it is maximized and un-maximized, which GNOME on Wayland doesn't. */
+function keepOnScreen(window: BrowserWindow) {
+  // GNOME adds the window's shadow to its minimum width, so, maximized with one, it would be wider
+  // than a screen of that width.
+  const [minWidth, minHeight] = window.getMinimumSize() as [number, number]
+  window.on("maximize", () => window.setMinimumSize(0, 0))
+  window.on("unmaximize", () => window.setMinimumSize(minWidth, minHeight))
+  // The screen's work area counts its bars as free there, so only the maximized size shows the room.
+  let room: [number, number] | null = null
+  window.on("resize", () => {
+    // Full screen covers the bars, so it is larger than the room, and comes between the two sizes.
+    if (window.isFullScreen()) return
+    const [width, height] = window.getSize() as [number, number]
+    if (window.isMaximized()) {
+      room = [width, height]
+      return
+    }
+    if (!room) return
+    const [roomWidth, roomHeight] = room
+    room = null
+    if (width > roomWidth || height > roomHeight)
+      window.setSize(Math.min(width, roomWidth), Math.min(height, roomHeight))
   })
 }
 
@@ -331,7 +358,8 @@ const screens = {
     const next = window({ show: false, preload: preload("index"), large: true })
     openScreen("main", next)
     next.once("ready-to-show", () => {
-      next.show()
+      // Shows the hidden window too, so it is maximized from the start.
+      next.maximize()
       windows.closeAllBut(next)
     })
     await next.loadURL(current?.devUrl ?? `${APP_ORIGIN}/`)
