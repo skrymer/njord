@@ -851,10 +851,9 @@ test("the main window takes the whole screen in full screen, and still fits its 
       return main.getSize()
     }
     await resized("maximized", [1100, 700])
-    return {
-      full: await resized("full screen", [1150, 760]),
-      unmaximized: await resized("un-maximized", [1200, 750]),
-    }
+    const full = await resized("full screen", [1150, 760])
+    await resized("maximized", [1100, 700])
+    return { full, unmaximized: await resized("un-maximized", [1200, 750]) }
   })
 
   // Then it keeps the whole screen, and after that is made to fit its room
