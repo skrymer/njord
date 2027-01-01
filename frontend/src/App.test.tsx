@@ -9,6 +9,14 @@ import { backendUnavailable } from "../test/mocks/responses"
 import { renderWithProviders } from "../test/render"
 import { App } from "./App"
 
+beforeEach(() => {
+  // The month the mocked transactions are in. Only the date: the queries' and Testing Library's
+  // timers run as usual.
+  vi.useFakeTimers({ toFake: ["Date"] })
+  vi.setSystemTime(new Date(2026, 11, 20, 9, 30))
+})
+afterEach(() => vi.useRealTimers())
+
 it("opens on the workspace: a sidebar with the screens and the user's Accounts", async () => {
   // Given the app opened at /, as the shell loads it, for a user with an Everyday Account
   window.history.pushState({}, "", "/")
