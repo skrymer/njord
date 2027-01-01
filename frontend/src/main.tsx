@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
 import "./index.css"
+// Before App, whose modules build their Zod schemas as they load.
+import "./zod-config.ts"
 import App from "./App.tsx"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { applyStyleNonce } from "./style-nonce.ts"

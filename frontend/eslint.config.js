@@ -80,24 +80,6 @@ export default defineConfig([
       ],
     },
   },
-  {
-    files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/lib/zod.ts"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              regex: "^zod(/|$)",
-              message:
-                "Import z from @/lib/zod, which keeps Zod from generating code, as the desktop app's Content Security Policy blocks it.",
-            },
-          ],
-        },
-      ],
-    },
-  },
   ...mswBans({ generatedHandlers: true }),
   ...spaRules(),
   ...themeRules({ tailwind, radii: RADII }),
