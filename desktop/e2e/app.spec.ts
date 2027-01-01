@@ -767,36 +767,32 @@ test("the main window, un-maximized, is 1280 × 800, or what the screen has of i
 }) => {
   // Given the main window of a fresh app, un-maximized where a window manager maximized it
   await mainWindow(app)
-  await app.evaluate(async ({ BrowserWindow }) => {
+  const room = await app.evaluate(async ({ BrowserWindow, screen }) => {
     const main = BrowserWindow.getAllWindows().find((window) =>
       window.webContents.getURL().startsWith("app://app/")
     )!
-    if (!main.isMaximized()) return
-    const resized = new Promise<void>((resolve) =>
-      main.once("resize", () => resolve())
-    )
+    if (!main.isMaximized()) return screen.getPrimaryDisplay().workArea
+    const [width, height] = main.getSize() as [number, number]
     main.unmaximize()
-    await resized
+    // It can take a second resize to fit a screen whose bars its work area doesn't count
+    do
+      await new Promise<void>((resolve) => main.once("resize", () => resolve()))
+    while (main.getSize()[0]! > width || main.getSize()[1]! > height)
+    return { width, height }
   })
 
   // When its size is read as it opened, and again once it is made as small as it goes
-  const { opened, narrowed, screen } = await app.evaluate(
-    ({ BrowserWindow, screen }) => {
-      const main = BrowserWindow.getAllWindows().find((window) =>
-        window.webContents.getURL().startsWith("app://app/")
-      )!
-      const [width, height] = main.getSize() as [number, number]
-      main.setSize(200, height)
-      return {
-        opened: { width, height },
-        narrowed: main.getSize()[0]!,
-        screen: screen.getPrimaryDisplay().workArea,
-      }
-    }
-  )
+  const { opened, narrowed } = await app.evaluate(({ BrowserWindow }) => {
+    const main = BrowserWindow.getAllWindows().find((window) =>
+      window.webContents.getURL().startsWith("app://app/")
+    )!
+    const [width, height] = main.getSize() as [number, number]
+    main.setSize(200, height)
+    return { opened: { width, height }, narrowed: main.getSize()[0]! }
+  })
 
   // Then each is what the screen allows, within the pixel a window manager rounds
-  const size = mainWindowSize(screen)
+  const size = mainWindowSize(room)
   expect(Math.abs(opened.width - size.width)).toBeLessThanOrEqual(1)
   expect(Math.abs(opened.height - size.height)).toBeLessThanOrEqual(1)
   expect(Math.abs(narrowed - size.minWidth)).toBeLessThanOrEqual(1)
@@ -828,6 +824,41 @@ test("the main window, un-maximized, is no larger than it was maximized, which i
 
   // Then it is made to fit it
   expect(size).toEqual([1100, 700])
+})
+
+test("the main window takes the whole screen in full screen, and still fits its room once un-maximized after", async ({
+  app,
+}) => {
+  // Given the main window, maximized within the screen's bars
+  await mainWindow(app)
+
+  // When a window manager gives it the whole screen in full screen, then its room back, then its own size
+  const sizes = await app.evaluate(async ({ BrowserWindow }) => {
+    const main = BrowserWindow.getAllWindows().find((window) =>
+      window.webContents.getURL().startsWith("app://app/")
+    )!
+    const resized = async (
+      state: "maximized" | "full screen" | "un-maximized",
+      to: [number, number]
+    ) => {
+      main.isMaximized = () => state === "maximized"
+      main.isFullScreen = () => state === "full screen"
+      const done = new Promise<void>((resolve) =>
+        main.once("resize", () => setImmediate(resolve))
+      )
+      main.setSize(...to)
+      await done
+      return main.getSize()
+    }
+    await resized("maximized", [1100, 700])
+    return {
+      full: await resized("full screen", [1150, 760]),
+      unmaximized: await resized("un-maximized", [1200, 750]),
+    }
+  })
+
+  // Then it keeps the whole screen, and after that is made to fit its room
+  expect(sizes).toEqual({ full: [1150, 760], unmaximized: [1100, 700] })
 })
 
 test("the main window has no narrowest width while maximized", async ({

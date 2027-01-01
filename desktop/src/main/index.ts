@@ -299,6 +299,8 @@ function keepOnScreen(window: BrowserWindow) {
   // The screen's work area counts its bars as free there, so only the maximized size shows the room.
   let room: [number, number] | null = null
   window.on("resize", () => {
+    // Full screen covers the bars, so it is larger than the room, and comes between the two sizes.
+    if (window.isFullScreen()) return
     const [width, height] = window.getSize() as [number, number]
     if (window.isMaximized()) {
       room = [width, height]
