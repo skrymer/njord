@@ -175,16 +175,16 @@ function LatestFailure({
 const NEW_ACCOUNT = "new"
 
 const newAccountSchema = z.object({ name: z.string().trim().min(1) })
-type NewAccount = z.infer<typeof newAccountSchema>
+type NewAccountForm = z.infer<typeof newAccountSchema>
 
 function NewAccountFields({
   onCreate,
   creating,
 }: {
-  onCreate: (newAccount: NewAccount) => void
+  onCreate: (newAccount: NewAccountForm) => void
   creating: boolean
 }) {
-  const [name, setName] = useState<NewAccount["name"]>("")
+  const [name, setName] = useState<NewAccountForm["name"]>("")
   const newAccount = newAccountSchema.safeParse({ name })
   return (
     <FieldGroup>

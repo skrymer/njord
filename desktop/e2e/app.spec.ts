@@ -387,8 +387,6 @@ test("the SPA sets off no policy violation the console doesn't show, such as a l
       seen.push(`${violation.effectiveDirective} ${violation.blockedURI}`)
     )
   })
-  const violations = () =>
-    page.evaluate(() => (window as unknown as { seen: string[] }).seen)
   await page.reload()
 
   // When the import dialog opens, whose forms a schema checks
@@ -396,7 +394,10 @@ test("the SPA sets off no policy violation the console doesn't show, such as a l
   await expect(page.getByRole("dialog", { name: "Import CSV" })).toBeVisible()
 
   // Then none was reported
-  expect(await violations()).toEqual([])
+  const violations = await page.evaluate(
+    () => (window as unknown as { seen: string[] }).seen
+  )
+  expect(violations).toEqual([])
 })
 
 withHeldPort(
