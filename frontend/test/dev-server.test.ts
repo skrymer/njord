@@ -29,7 +29,7 @@ describe("the dev server", () => {
       // When the dev server starts there, as vite.config.ts sets it up
       const start = async () => {
         const vite = await createServer({
-          server: { port, host: own },
+          server: { port, host: own, watch: null },
           logLevel: "silent",
         })
         try {
@@ -60,7 +60,7 @@ describe("the dev server", () => {
     const customLogger = createLogger("silent")
     customLogger.error = (message) => errors.push(message)
     const vite = await createServer({
-      server: { port, host: true },
+      server: { port, host: true, watch: null },
       customLogger,
     })
     await vite.listen()

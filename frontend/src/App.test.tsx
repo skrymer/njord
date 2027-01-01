@@ -93,31 +93,37 @@ it("retries the Accounts from the sidebar's mark, on a screen with no Accounts b
 })
 
 it("leaves the sidebar's Accounts as they were when Money in & out's error is retried", async () => {
-  // Given December listed, then an Import whose re-read of the months fails
-  window.history.pushState({}, "", "/")
-  const user = userEvent.setup()
-  renderWithProviders(<App />)
-  const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
-  await within(sidebar).findByText("Everyday")
-  await screen.findByRole("cell", { name: "Rent" })
-  server.use(handleMoneyInOut(() => backendUnavailable(), { once: true }))
-  await importIntoEveryday(user)
-  const alert = await screen.findByRole("alert", {
-    name: "Money in & out couldn't load",
-  })
-  await within(sidebar).findByText("Everyday")
+  vi.useFakeTimers({ toFake: ["Date"] })
+  vi.setSystemTime(new Date(2026, 11, 20, 9, 30))
+  try {
+    // Given December listed, then an Import whose re-read of the months fails
+    window.history.pushState({}, "", "/")
+    const user = userEvent.setup()
+    renderWithProviders(<App />)
+    const sidebar = await screen.findByRole("navigation", { name: "Workspace" })
+    await within(sidebar).findByText("Everyday")
+    await screen.findByRole("cell", { name: "Rent" })
+    server.use(handleMoneyInOut(() => backendUnavailable(), { once: true }))
+    await importIntoEveryday(user)
+    const alert = await screen.findByRole("alert", {
+      name: "Money in & out couldn't load",
+    })
+    await within(sidebar).findByText("Everyday")
 
-  // When the Accounts would now fail, and the user retries from the screen's error
-  server.use(handleListAccounts(() => backendUnavailable()))
-  await user.click(within(alert).getByRole("button", { name: "Retry" }))
-  await waitFor(() =>
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
-  )
-  await screen.findByRole("cell", { name: "Rent" })
+    // When the Accounts would now fail, and the user retries from the screen's error
+    server.use(handleListAccounts(() => backendUnavailable()))
+    await user.click(within(alert).getByRole("button", { name: "Retry" }))
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    )
+    await screen.findByRole("cell", { name: "Rent" })
 
-  // Then the sidebar still lists the Accounts, with no mark
-  expect(within(sidebar).getByText("Everyday")).toBeVisible()
-  expect(within(sidebar).queryAllByRole("img")).toEqual([])
+    // Then the sidebar still lists the Accounts, with no mark
+    expect(within(sidebar).getByText("Everyday")).toBeVisible()
+    expect(within(sidebar).queryAllByRole("img")).toEqual([])
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it("marks the sidebar's Accounts heading while the Accounts can't load", async () => {
