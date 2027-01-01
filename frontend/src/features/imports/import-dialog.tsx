@@ -257,9 +257,8 @@ function ImportForm() {
     ...listed,
     ...created.filter((account) => !listed.some(({ id }) => id === account.id)),
   ]
-  // The chosen Account, if the select names one: "New account…" names none until it is created.
-  const account = accounts.find(({ id }) => id === choice)
-  const fields = importSchema.safeParse({ file, accountId: account?.id })
+  // "New account…" is no Account's id, so the schema refuses it until the Account is created.
+  const fields = importSchema.safeParse({ file, accountId: choice })
 
   if (importFile.data) {
     return (
