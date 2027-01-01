@@ -73,7 +73,7 @@ function Accounts() {
 export function WorkspaceLayout() {
   return (
     <SidebarProvider>
-      <Sidebar collapsible="none" className="h-svh border-r">
+      <Sidebar collapsible="none" className="sticky top-0 h-svh border-r">
         <SidebarHeader className="px-4">
           <Wordmark />
         </SidebarHeader>
