@@ -1,4 +1,5 @@
 import { once } from "node:events"
+import fs from "node:fs"
 import { createServer as createHolder, type AddressInfo } from "node:net"
 import { networkInterfaces } from "node:os"
 
@@ -50,7 +51,16 @@ describe("the dev server", () => {
   )
 
   it("restarts on the port it holds itself, on every address", async () => {
-    // Given the dev server listening on every address, as `pnpm dev --host` starts it
+    // Given a computer out of file watchers, which polling takes none of
+    vi.spyOn(fs, "watch").mockImplementation(() => {
+      throw Object.assign(new Error("EMFILE: too many open files, watch"), {
+        code: "EMFILE",
+      })
+    })
+    onTestFinished(() => {
+      vi.restoreAllMocks()
+    })
+    // And the dev server listening on every address, as `pnpm dev --host` starts it
     const holder = createHolder().listen(0)
     await once(holder, "listening")
     const { port } = holder.address() as AddressInfo
@@ -60,7 +70,6 @@ describe("the dev server", () => {
     const customLogger = createLogger("silent")
     customLogger.error = (message) => errors.push(message)
     const vite = await createServer({
-      // A computer can be out of file watchers, which polling takes none of.
       server: { port, host: true, watch: { usePolling: true } },
       customLogger,
     })
