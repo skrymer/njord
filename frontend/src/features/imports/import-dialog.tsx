@@ -305,7 +305,11 @@ function ImportForm() {
             value={String(choice ?? "")}
             onValueChange={(value) => {
               choosesCreated.current = false
-              setChoice(value === NEW_ACCOUNT ? value : Number(value))
+              setChoice(
+                value === NEW_ACCOUNT
+                  ? value
+                  : accounts.find(({ id }) => String(id) === value)?.id
+              )
             }}
           >
             <SelectTrigger id="import-account">
