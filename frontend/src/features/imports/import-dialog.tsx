@@ -10,6 +10,7 @@ import {
   FileUpIcon,
   TriangleAlertIcon,
 } from "lucide-react"
+import { z } from "zod"
 
 import type {
   Account,
@@ -173,14 +174,18 @@ function LatestFailure({
 /** The Account select's value for "New account…", which no Account id can take. */
 const NEW_ACCOUNT = "new"
 
+const newAccountSchema = z.object({ name: z.string().trim().min(1) })
+type NewAccountForm = z.infer<typeof newAccountSchema>
+
 function NewAccountFields({
   onCreate,
   creating,
 }: {
-  onCreate: (name: string) => void
+  onCreate: (newAccount: NewAccountForm) => void
   creating: boolean
 }) {
-  const [name, setName] = useState("")
+  const [name, setName] = useState<NewAccountForm["name"]>("")
+  const newAccount = newAccountSchema.safeParse({ name })
   return (
     <FieldGroup>
       <Field>
@@ -205,8 +210,8 @@ function NewAccountFields({
       <Button
         type="button"
         variant="outline"
-        disabled={!name.trim() || creating}
-        onClick={() => onCreate(name.trim())}
+        disabled={!newAccount.success || creating}
+        onClick={() => newAccount.success && onCreate(newAccount.data)}
       >
         Create account
       </Button>
@@ -214,9 +219,17 @@ function NewAccountFields({
   )
 }
 
+const importSchema = z.object({
+  file: z.instanceof(File),
+  accountId: z.number(),
+})
+type ImportFields = z.infer<typeof importSchema>
+
 function ImportForm() {
-  const [file, setFile] = useState<File>()
-  const [accountId, setAccountId] = useState("")
+  const [file, setFile] = useState<ImportFields["file"]>()
+  const [choice, setChoice] = useState<
+    ImportFields["accountId"] | typeof NEW_ACCOUNT
+  >()
   const accountsQuery = useQuery(listAccountsOptions())
   const queryClient = useQueryClient()
   const importFile = useDialogMutation({
@@ -233,7 +246,7 @@ function ImportForm() {
     // Not awaited: the create has succeeded whether or not the Accounts can be read again.
     onSuccess: (account) => {
       setCreated((earlier) => [...earlier, account])
-      if (choosesCreated.current) setAccountId(String(account.id))
+      if (choosesCreated.current) setChoice(account.id)
       void queryClient.invalidateQueries({ queryKey: listAccountsQueryKey() })
     },
   })
@@ -244,8 +257,8 @@ function ImportForm() {
     ...listed,
     ...created.filter((account) => !listed.some(({ id }) => id === account.id)),
   ]
-  // The chosen Account, if the select names one: "New account…" names none until it is created.
-  const account = accounts.find(({ id }) => String(id) === accountId)
+  // "New account…" is no Account's id, so the schema refuses it until the Account is created.
+  const fields = importSchema.safeParse({ file, accountId: choice })
 
   if (importFile.data) {
     return (
@@ -264,11 +277,9 @@ function ImportForm() {
       className="flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault()
-        if (file && account) {
-          importFile.mutate({
-            path: { accountId: account.id },
-            body: { file },
-          })
+        if (fields.success) {
+          const { file, accountId } = fields.data
+          importFile.mutate({ path: { accountId }, body: { file } })
         }
       }}
     >
@@ -290,10 +301,14 @@ function ImportForm() {
         <Field>
           <FieldLabel htmlFor="import-account">Account</FieldLabel>
           <Select
-            value={accountId}
+            value={String(choice ?? "")}
             onValueChange={(value) => {
               choosesCreated.current = false
-              setAccountId(value)
+              setChoice(
+                value === NEW_ACCOUNT
+                  ? value
+                  : accounts.find(({ id }) => String(id) === value)?.id
+              )
             }}
           >
             <SelectTrigger id="import-account">
@@ -309,12 +324,12 @@ function ImportForm() {
             </SelectContent>
           </Select>
         </Field>
-        {accountId === NEW_ACCOUNT && (
+        {choice === NEW_ACCOUNT && (
           <NewAccountFields
-            onCreate={(name) => {
+            onCreate={(newAccount) => {
               choosesCreated.current = true
               createAccount.mutate({
-                body: { name, institution: INSTITUTION },
+                body: { ...newAccount, institution: INSTITUTION },
               })
             }}
             creating={createAccount.isPending}
@@ -324,7 +339,7 @@ function ImportForm() {
       <DialogFooter>
         <Button
           type="submit"
-          disabled={!file || !account || importFile.isPending}
+          disabled={!fields.success || importFile.isPending}
         >
           Import
         </Button>

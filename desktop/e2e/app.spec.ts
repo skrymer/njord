@@ -375,6 +375,31 @@ test("the styles the SPA's components inject apply in the built app: the design 
   expect(violations).toEqual([])
 })
 
+test("the SPA sets off no policy violation the console doesn't show, such as a library's caught try at generating code", async ({
+  app,
+}) => {
+  // Given the main window, loaded again with its policy violations listened for from the start
+  const page = await mainWindow(app)
+  await page.addInitScript(() => {
+    const seen: string[] = []
+    Object.assign(window, { seen })
+    document.addEventListener("securitypolicyviolation", (violation) =>
+      seen.push(`${violation.effectiveDirective} ${violation.blockedURI}`)
+    )
+  })
+  await page.reload()
+
+  // When the import dialog opens, whose forms a schema checks
+  await page.getByRole("button", { name: "Import CSV" }).click()
+  await expect(page.getByRole("dialog", { name: "Import CSV" })).toBeVisible()
+
+  // Then none was reported
+  const violations = await page.evaluate(
+    () => (window as unknown as { seen: string[] }).seen
+  )
+  expect(violations).toEqual([])
+})
+
 withHeldPort(
   "a port something else holds shows the failure window naming it, and Quit exits with no Java started",
   async ({ dirs, launch, heldPort: port }) => {

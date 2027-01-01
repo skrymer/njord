@@ -140,6 +140,24 @@ describe("the import dialog", () => {
     ).toBeDisabled()
   })
 
+  it("asks for an Account again once the form is reset", async () => {
+    // Given the form with Everyday chosen
+    const user = userEvent.setup()
+    renderWithProviders(<ImportsScreen />)
+    await user.click(screen.getByRole("button", { name: "Import CSV" }))
+    const dialog = await screen.findByRole("dialog", { name: "Import CSV" })
+    const account = within(dialog).getByRole("combobox", { name: "Account" })
+    await user.click(account)
+    await user.click(await screen.findByRole("option", { name: "Everyday" }))
+    expect(account).toHaveTextContent("Everyday")
+
+    // When the form is reset, on which the select goes back to naming no Account
+    fireEvent.reset(account)
+
+    // Then it asks for one again, rather than showing a blank
+    expect(account).toHaveTextContent("Choose an Account")
+  })
+
   it("offers Close beside a refusal, and no Retry, since the same file is refused again", async () => {
     // Given a file refused on its way into Everyday
     server.use(...importsThatRefuse())
