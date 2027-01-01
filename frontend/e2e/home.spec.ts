@@ -60,8 +60,8 @@ test("the sidebar stays beside a long page as it scrolls, as tall as the window"
   })
   await expect(sidebar.getByText("Everyday")).toBeInViewport({ ratio: 1 })
   // And its background runs from the window's top to its bottom
-  // eslint-disable-next-line playwright/no-raw-locators -- the sidebar's own box has no role or name
-  const box = await page.locator("[data-slot=sidebar]").boundingBox()
+  // eslint-disable-next-line playwright/no-restricted-locators -- The box with the background has no role, label or text of its own.
+  const box = await page.getByTestId("sidebar").boundingBox()
   expect(Math.abs(box!.y)).toBeLessThanOrEqual(1)
   expect(
     Math.abs(box!.height - page.viewportSize()!.height)
