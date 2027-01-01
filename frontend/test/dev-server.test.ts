@@ -60,7 +60,8 @@ describe("the dev server", () => {
     const customLogger = createLogger("silent")
     customLogger.error = (message) => errors.push(message)
     const vite = await createServer({
-      server: { port, host: true },
+      // A computer can be out of file watchers, which polling takes none of.
+      server: { port, host: true, watch: { usePolling: true } },
       customLogger,
     })
     await vite.listen()
