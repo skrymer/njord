@@ -1,3 +1,7 @@
+import { handleMonthTransactions } from "@/api/generated/msw.gen"
+
+import { transaction } from "../test/mocks/handlers/money-in-out"
+import { expectToScroll } from "./support/layout"
 import { expect, test } from "./support/network"
 
 test("the app opens on the workspace's Money in & out screen", async ({
@@ -23,6 +27,45 @@ test("the app opens on the workspace's Money in & out screen", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "Imports" })
   ).toBeVisible()
+})
+
+test("the sidebar stays beside a long page as it scrolls, as tall as the window", async ({
+  page,
+  network,
+}) => {
+  // Given a month of 40 transactions, a page longer than the window
+  network.use(
+    handleMonthTransactions({
+      body: Array.from({ length: 40 }, (_, i) =>
+        transaction(100 + i, "2026-12-09", `Groceries ${40 - i}`, -1_000 - i)
+      ),
+    })
+  )
+  await page.goto("/")
+  const lastRow = page.getByRole("row", { name: /Groceries 1 / })
+  await expect(lastRow).toBeAttached()
+  await expectToScroll(page)
+
+  // When the user scrolls to its end
+  await page.keyboard.press("End")
+  await expect(lastRow).toBeInViewport()
+
+  // Then the sidebar's name, screens and Accounts are still in view
+  const sidebar = page.getByRole("navigation", { name: "Workspace" })
+  await expect(page.getByText("njord", { exact: true })).toBeInViewport({
+    ratio: 1,
+  })
+  await expect(sidebar.getByRole("link", { name: "Imports" })).toBeInViewport({
+    ratio: 1,
+  })
+  await expect(sidebar.getByText("Everyday")).toBeInViewport({ ratio: 1 })
+  // And its background runs from the window's top to its bottom
+  // eslint-disable-next-line playwright/no-restricted-locators -- The box with the background has no role, label or text of its own.
+  const box = await page.getByTestId("sidebar").boundingBox()
+  expect(Math.abs(box!.y)).toBeLessThanOrEqual(1)
+  expect(
+    Math.abs(box!.height - page.viewportSize()!.height)
+  ).toBeLessThanOrEqual(1)
 })
 
 test("the design page is still reachable on its own route", async ({
